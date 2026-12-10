@@ -2,6 +2,9 @@ const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const https = require("node:https");
+const { spawn } = require("node:child_process");
+const os = require("node:os");
 
 const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup"]);
 const SETTINGS_FILENAME = "directories.json";
@@ -201,9 +204,100 @@ function verifySettingsPassword(password) {
   return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(SETTINGS_PASSWORD_HASH));
 }
 
+async function downloadPortableUpdate(zipUrl, latestVersion) {
+  const appDirectory = path.dirname(process.resourcesPath);
+  const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
+  const zipPath = path.join(tempDirectory, "plancheck-update.zip");
+  await new Promise((resolve, reject) => {
+    const download = (url) => {
+      https.get(url, (response) => {
+        if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+          download(response.headers.location);
+          return;
+        }
+        if (response.statusCode !== 200) {
+          reject(new Error(`Stažení aktualizace skončilo kódem ${response.statusCode}.`));
+          return;
+        }
+        const file = require("node:fs").createWriteStream(zipPath);
+        response.pipe(file);
+        file.on("finish", () => file.close(resolve));
+        file.on("error", reject);
+      }).on("error", reject);
+    };
+    download(zipUrl);
+  });
+
+  const extractDirectory = path.join(tempDirectory, "extracted");
+  await fs.mkdir(extractDirectory, { recursive: true });
+  await require("extract-zip")(zipPath, { dir: extractDirectory });
+  let sourceDirectory = extractDirectory;
+  const entries = await fs.readdir(extractDirectory, { withFileTypes: true });
+  if (entries.length === 1 && entries[0].isDirectory()) {
+    sourceDirectory = path.join(extractDirectory, entries[0].name);
+  }
+
+  const executablePath = process.execPath;
+  const scriptPath = path.join(tempDirectory, "apply-update.ps1");
+  const script = [
+    "Start-Sleep -Seconds 3",
+    `$root = ${JSON.stringify(appDirectory)}`,
+    `$source = ${JSON.stringify(sourceDirectory)}`,
+    `$exe = ${JSON.stringify(executablePath)}`,
+    "Get-ChildItem -LiteralPath $root -Force | Remove-Item -Recurse -Force",
+    "Copy-Item -LiteralPath (Join-Path $source '*') -Destination $root -Recurse -Force",
+    "Start-Process -FilePath $exe",
+  ].join("\r\n");
+  await fs.writeFile(scriptPath, script, "utf8");
+  spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true
+  }).unref();
+  app.quit();
+  return { status: "started", version: latestVersion };
+}
+
 async function checkForUpdates() {
   if (!app.isPackaged) {
     return { status: "development", message: "Automatická kontrola je v instalované aplikaci dostupná." };
+  }
+  const appDirectory = path.dirname(process.resourcesPath);
+  if (fs && await fs.stat(path.join(appDirectory, "portable.marker")).then(() => true).catch(() => false)) {
+    try {
+      const latestUrl = "https://github.com/Gunbustercz/Schlote-Mereni-Updates/releases/latest/download/latest.yml";
+      const latestText = await new Promise((resolve, reject) => {
+        https.get(latestUrl, (response) => {
+          if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+            https.get(response.headers.location, (redirected) => {
+              let data = "";
+              redirected.on("data", (chunk) => { data += chunk; });
+              redirected.on("end", () => resolve(data));
+            }).on("error", reject);
+            return;
+          }
+          let data = "";
+          response.on("data", (chunk) => { data += chunk; });
+          response.on("end", () => resolve(data));
+        }).on("error", reject);
+      });
+      const versionMatch = latestText.match(/^version:\s*(.+)$/m);
+      const latestVersion = versionMatch ? versionMatch[1].trim() : null;
+      if (!latestVersion) {
+        throw new Error("Metadata aktualizace neobsahují verzi.");
+      }
+      const currentVersion = app.getVersion();
+      if (latestVersion === currentVersion) {
+        return { status: "none", message: "Používaná verze je aktuální." };
+      }
+      return {
+        status: "portable-available",
+        version: latestVersion,
+        zipUrl: `https://github.com/Gunbustercz/Schlote-Mereni-Updates/releases/latest/download/plancheck-portable-${latestVersion}.zip`
+      };
+    } catch (error) {
+      return { status: "error", message: error.message };
+    }
   }
   try {
     if (!autoUpdater) {
@@ -238,7 +332,8 @@ function createWindow() {
     height: 900,
     minWidth: 760,
     minHeight: 600,
-    title: "Měření drsnosti",
+    title: "PlanCheck",
+    icon: path.join(__dirname, "app-icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -270,6 +365,7 @@ ipcMain.handle("settings:verifyPassword", (_event, password) => verifySettingsPa
 ipcMain.handle("updates:check", () => checkForUpdates());
 ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
 ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
+ipcMain.handle("updates:portable", (_event, zipUrl, latestVersion) => downloadPortableUpdate(zipUrl, latestVersion));
 
 app.whenReady().then(() => {
   createWindow();

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   checkForUpdates: () => ipcRenderer.invoke("updates:check"),
   downloadUpdate: () => ipcRenderer.invoke("updates:download"),
   installUpdate: () => ipcRenderer.invoke("updates:install"),
+  downloadPortableUpdate: (zipUrl, latestVersion) => ipcRenderer.invoke("updates:portable", zipUrl, latestVersion),
   onUpdateAvailable: (callback) => ipcRenderer.on("updates:available", (_event, version) => callback(version)),
   onUpdateNone: (callback) => ipcRenderer.on("updates:none", (_event, version) => callback(version)),
   onUpdateDownloaded: (callback) => ipcRenderer.on("updates:downloaded", () => callback()),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Protokol měření drsnosti</title>
+  <title>PlanCheck</title>
   <style>
     :root {
       color-scheme: light;
@@ -874,6 +874,13 @@
       align-items: center;
       gap: 8px;
     }
+    #language-select {
+      width: 64px;
+      min-height: 44px;
+      padding: 0 8px;
+      text-align: center;
+      font-weight: 800;
+    }
     .toolbar #toggle-theme span { display: none; }
     .toolbar #show-manual,
     .toolbar #show-license { width: 44px; padding: 0; }
@@ -1115,13 +1122,13 @@
 
     <nav class="toolbar" aria-label="Navigace">
       <button id="show-measurement" class="secondary" type="button" aria-pressed="true">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg>Měření
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="measurement">Měření</span>
       </button>
       <button id="show-pdf-preview" class="secondary" type="button">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8.5 12h7m-7 3h7"/></svg>Náhled PDF
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8.5 12h7m-7 3h7"/></svg><span data-i18n="previewPdf">Náhled PDF</span>
       </button>
       <button id="show-settings" class="secondary" type="button" aria-pressed="false">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>Nastavení
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span data-i18n="settings">Nastavení</span>
       </button>
       <div class="toolbar-utility-actions" role="group" aria-label="Informace a vzhled">
         <button id="show-about" class="secondary" type="button" title="O aplikaci">
@@ -1130,9 +1137,11 @@
         <button id="show-manual" class="secondary" type="button" title="Manuál" aria-label="Manuál">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5zm16 0A2.5 2.5 0 0 0 17.5 3H13v16h4.5A2.5 2.5 0 0 1 20 21.5z"/></svg><span>Manuál</span>
         </button>
-        <button id="show-license" class="secondary" type="button" title="Licence" aria-label="Licence">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h4"/></svg><span>Licence</span>
-        </button>
+        <select id="language-select" aria-label="Jazyk" title="Jazyk">
+          <option value="cs">CS</option>
+          <option value="de">DE</option>
+          <option value="en">EN</option>
+        </select>
         <button id="toggle-theme" class="secondary" type="button" aria-pressed="false" title="Tmavý režim" aria-label="Tmavý režim">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Tmavý režim</span>
         </button>
@@ -1146,11 +1155,15 @@
           <button id="close-about" class="secondary" type="button">Zavřít</button>
         </div>
         <div class="about-details">
-          <p><strong>Aplikace:</strong> Měření drsnosti – Zkušební plán</p>
+          <p><strong>Aplikace:</strong> PlanCheck</p>
           <p><strong>Verze:</strong> <span id="about-version"></span></p>
           <p><strong>Autor:</strong> Štěpán Koranda</p>
           <p><strong>Určení:</strong> Zadávání výsledků měření a tvorba souborů DFQ a protokolů PDF.</p>
         </div>
+        <details>
+          <summary>Licence GNU GPL v3</summary>
+          <pre id="about-license" class="documentation-content"></pre>
+        </details>
         <div class="settings-toolbar">
           <button id="check-for-updates" class="secondary" type="button">Zkontrolovat aktualizace</button>
         </div>
@@ -1199,30 +1212,30 @@
     </section>
 
     <section id="measurement-page">
-      <p class="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
+      <p class="intro" data-i18n="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
       <form id="measurement-form" novalidate>
         <section class="header-section">
-          <h2>Výrobek</h2>
+          <h2 data-i18n="product">Výrobek</h2>
           <div class="variant-grid">
             <div class="field">
-              <label for="part-select">Označení výrobku</label>
+              <label for="part-select" data-i18n="productName">Označení výrobku</label>
               <select id="part-select" name="partId"></select>
             </div>
           </div>
         </section>
 
         <section class="header-section">
-          <h2>Údaje měření</h2>
+          <h2 data-i18n="measurementData">Údaje měření</h2>
           <div class="header-grid">
             <div class="field required-field">
-              <label for="operator">Obsluha</label>
+              <label for="operator" data-i18n="operator">Obsluha</label>
               <select id="operator" name="operator" required></select>
-              <p class="required-hint">Povinný údaj před měřením.</p>
+              <p class="required-hint" data-i18n="requiredOperator">Povinný údaj před měřením.</p>
             </div>
             <div class="field required-field">
-              <label for="serial-number">Sériové číslo</label>
+              <label for="serial-number" data-i18n="serialNumber">Sériové číslo</label>
               <input id="serial-number" name="serialNumber" autocomplete="off" required>
-              <p class="required-hint">Doplňte identifikační číslo měřeného kusu.</p>
+              <p class="required-hint" data-i18n="requiredSerial">Doplňte identifikační číslo měřeného kusu.</p>
             </div>
           </div>
         </section>
@@ -1427,8 +1440,13 @@
     </section>
   </main>
 
+  <script src="./i18n.js"></script>
   <script>
     "use strict";
+
+    document.querySelector("#language-select").addEventListener("change", (event) => {
+      window.PlanCheckI18n.applyLanguage(event.target.value);
+    });
 
     const form = document.querySelector("#measurement-form");
     const measurements = document.querySelector("#measurements");
@@ -1440,7 +1458,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.6.0.10";
+    const APP_VERSION = "0.6.1.0";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1519,7 +1537,7 @@
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.6.0.10";
+    const APPLICATION_VERSION = "0.6.1.0";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -3991,6 +4009,20 @@
     document.querySelector("#show-about").addEventListener("click", () => {
       document.querySelector("#about-modal").hidden = false;
       document.querySelector("#close-about").focus();
+      const license = document.querySelector("#about-license");
+      if (!license.textContent) {
+        if (window.electronAPI?.readDocumentation) {
+          window.electronAPI.readDocumentation("license").then((text) => {
+            license.textContent = text;
+          }).catch((error) => {
+            license.textContent = error.message;
+          });
+        } else {
+          fetch("./LICENSE.txt").then((response) => response.ok ? response.text() : Promise.reject(new Error("Licence se nepodařila načíst.")))
+            .then((text) => { license.textContent = text; })
+            .catch((error) => { license.textContent = error.message; });
+        }
+      }
     });
     document.querySelector("#check-for-updates").addEventListener("click", async () => {
       const updateStatus = document.querySelector("#update-status");
@@ -4004,6 +4036,10 @@
         const result = await window.electronAPI.checkForUpdates();
         updateStatus.className = result.status === "error" ? "hint error" : "hint";
         updateStatus.textContent = result.message;
+        if (result.status === "portable-available" && window.confirm(`Je dostupná portable aktualizace ${result.version}. Stáhnout ZIP, rozbalit ji a restartovat aplikaci?`)) {
+          updateStatus.textContent = "Stahuji portable aktualizaci…";
+          await window.electronAPI.downloadPortableUpdate(result.zipUrl, result.version);
+        }
       } catch (error) {
         updateStatus.className = "hint error";
         updateStatus.textContent = `Kontrola aktualizace se nepodařila: ${error.message}`;
@@ -4070,7 +4106,6 @@
       }
     }
 
-    document.querySelector("#show-license").addEventListener("click", () => openDocumentation("license"));
     document.querySelector("#show-manual").addEventListener("click", () => openDocumentation("manual"));
     document.querySelector("#close-documentation").addEventListener("click", () => {
       document.querySelector("#documentation-modal").hidden = true;

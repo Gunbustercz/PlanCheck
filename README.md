@@ -2,7 +2,7 @@
 
 Uživatelský návod najdete v [MANUAL.md](./MANUAL.md). Úplné znění licence GNU GPL v3 je přiloženo v souboru [LICENSE.txt](./LICENSE.txt) a je dostupné také ke stažení v okně „O aplikaci“. Oba soubory jsou součástí instalačního balíčku.
 
-## Vytvoření instalační aplikace pro Windows
+## Vytvoření Instalační aplikace pro Windows
 
 Na Windows nainstalujte Node.js LTS a v této složce spusťte:
 

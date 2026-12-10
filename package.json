@@ -1,28 +1,31 @@
 {
-  "name": "schlote-mereni-drsnosti",
-  "version": "0.6.10",
-  "description": "Aplikace pro měření drsnosti a tvorbu souborů DFQ a protokolů PDF",
+  "name": "plancheck",
+  "version": "0.6.11",
+  "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "main": "main.cjs",
   "private": true,
   "license": "GPL-3.0-only",
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --x64",
-    "test": "node tests/app-check.cjs"
+    "test": "node tests/app-check.cjs",
+    "portable": "node scripts/package-portable.cjs"
   },
   "devDependencies": {
     "electron": "^36.0.0",
     "electron-builder": "^26.0.12"
   },
   "dependencies": {
-    "electron-updater": "^6.6.2"
+    "electron-updater": "^6.6.2",
+    "extract-zip": "^2.0.1"
   },
   "build": {
-    "appId": "cz.schlote.merenidrsnosti",
-    "productName": "Měření drsnosti",
+    "appId": "cz.plancheck",
+    "productName": "PlanCheck",
     "compression": "maximum",
     "electronLanguages": [
       "cs",
+      "de",
       "en-US"
     ],
     "files": [
@@ -33,6 +36,7 @@
       "MANUAL.md",
       "LICENSE.txt",
       "Příprava nového dílu.html",
+      "i18n.js",
       "app-icon.png",
       "app-icon.ico",
       "app-icon.svg",
@@ -53,7 +57,7 @@
     "icon": "app-icon.ico",
     "win": {
       "target": "nsis",
-      "artifactName": "schlote-mereni-drsnosti-setup-0.6.10.${ext}"
+      "artifactName": "plancheck-setup-0.6.1.0.${ext}"
     },
     "nsis": {
       "oneClick": false,
