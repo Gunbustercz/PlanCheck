@@ -1574,7 +1574,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.7.4";
+    const APP_VERSION = "0.7.5";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1654,7 +1654,7 @@
     const DEFAULT_PDF_HEADER_TITLE = "Protokol měření";
     const DEFAULT_PDF_HEADER_SUBTITLE = "Měření drsnosti";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.7.4";
+    const APPLICATION_VERSION = "0.7.5";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -4592,7 +4592,7 @@
         const content = JSON.stringify(backup, null, 2);
         const now = new Date();
         const timestamp = `${now.toISOString().slice(0, 10)}_${String(now.getHours()).padStart(2, "0")}-${String(now.getMinutes()).padStart(2, "0")}-${String(now.getSeconds()).padStart(2, "0")}-${String(now.getMilliseconds()).padStart(3, "0")}`;
-        const filename = `schlote-nastaveni-${timestamp}.json`;
+        const filename = `plancheck-zaloha-${timestamp}.json`;
         if (window.electronAPI?.saveBackup) {
           const savedPath = await window.electronAPI.saveBackup(filename, content);
           backupStatus.textContent = `Záloha byla stažena do: ${savedPath}`;

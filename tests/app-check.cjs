@@ -13,7 +13,7 @@ assert.doesNotMatch(html, /settings-password|exportUnlocked|pendingProtectedTab/
 assert.doesNotMatch(main, /SETTINGS_PASSWORD_HASH|verifySettingsPassword|settings:verifyPassword/, "Electron nesmí ověřovat heslo nastavení.");
 assert.doesNotMatch(fs.readFileSync(path.join(root, "preload.cjs"), "utf8"), /verifySettingsPassword/, "Preload nesmí zpřístupňovat ověření hesla.");
 assert.match(html, /Vrátit zpět/, "Musí existovat možnost vrátit mazání zpět.");
-assert.match(html, /schlote-nastaveni/, "Kontrola názvu zálohy.");
+assert.match(html, /plancheck-zaloha-/, "Záloha musí používat nový výchozí název souboru.");
 assert.match(html, /id="pdf-header-title"/, "Nastavení PDF musí umožňovat upravit hlavní nadpis.");
 assert.match(html, /id="pdf-header-subtitle"/, "Nastavení PDF musí umožňovat upravit podnadpis.");
 assert.match(html, /function persistPdfHeader/, "Hlavička PDF musí mít vlastní ukládání.");
