@@ -1,6 +1,6 @@
 {
   "name": "schlote-mereni-drsnosti",
-  "version": "0.6.0",
+  "version": "0.6.10",
   "description": "Aplikace pro měření drsnosti a tvorbu souborů DFQ a protokolů PDF",
   "main": "main.cjs",
   "private": true,
@@ -46,14 +46,14 @@
       {
         "provider": "github",
         "owner": "Gunbustercz",
-        "repo": "Schlote-Mereni-Electron",
-        "private": true
+        "repo": "Schlote-Mereni-Updates",
+        "private": false
       }
     ],
     "icon": "app-icon.ico",
     "win": {
       "target": "nsis",
-      "artifactName": "${productName}-0.6.0.10-Setup.${ext}"
+      "artifactName": "schlote-mereni-drsnosti-setup-0.6.10.${ext}"
     },
     "nsis": {
       "oneClick": false,
