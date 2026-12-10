@@ -17,6 +17,7 @@ assert.match(html, /Vrátit zpět/, "Musí existovat možnost vrátit mazání z
 assert.match(html, /plancheck-zaloha-/, "Záloha musí používat nový výchozí název souboru.");
 assert.match(html, /id="pdf-header-title"/, "Nastavení PDF musí umožňovat upravit hlavní nadpis.");
 assert.match(html, /id="pdf-header-subtitle"/, "Nastavení PDF musí umožňovat upravit podnadpis.");
+assert.doesNotMatch(html, /Artikelnummer|Zeichnungsnummer|Zeichnungsstand/, "Hlavička dílu nesmí zobrazovat německé popisky v závorkách.");
 assert.deepEqual(defaultSettings.parts, [], "Výchozí instalace nesmí obsahovat předvyplněné díly.");
 assert.deepEqual(defaultSettings.operators, [], "Výchozí instalace nesmí obsahovat předvyplněné obsluhy.");
 assert.match(html, /function updateMeasurementAvailability/, "Prázdný seznam dílů a obsluh musí zobrazit pokyny pro první nastavení.");
