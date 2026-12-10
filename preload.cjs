@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   selectBackupDirectory: (defaultPath) => ipcRenderer.invoke("backup:selectDirectory", defaultPath),
   saveBackup: (filename, content) => ipcRenderer.invoke("backup:save", filename, content),
   resetBackupDirectory: () => ipcRenderer.invoke("backup:resetDirectory"),
+  setLanguage: (language) => ipcRenderer.invoke("app:setLanguage", language),
   readDocumentation: (kind) => ipcRenderer.invoke("documentation:read", kind),
   getDefaultSettings: () => ipcRenderer.invoke("settings:getDefault"),
   checkForUpdates: () => ipcRenderer.invoke("updates:check"),

@@ -49,4 +49,13 @@ assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat au
 assert.ok(packageJson.build.files.includes("index.html"), "Hlavní stránka musí být součástí Windows balíku.");
 assert.match(main, /loadFile\(path\.join\(__dirname, "index\.html"\)\)/, "Electron musí načítat hlavní stránku aplikace.");
 
+const i18n = require(path.join(root, "i18n.js"));
+const wrappedKeys = [...html.matchAll(/\bt\("((?:[^"\\]|\\.)*)"/g)].map((match) => JSON.parse(`"${match[1]}"`));
+const untranslated = wrappedKeys.filter((key) => !Object.hasOwn(i18n.EN, key));
+assert.deepStrictEqual(untranslated, [], "Každý řetězec t() musí mít anglický překlad.");
+assert.ok(fs.existsSync(path.join(root, "MANUAL.en.md")), "Musí existovat anglický manuál.");
+assert.ok(packageJson.build.files.includes("i18n.js") && packageJson.build.files.includes("MANUAL.en.md"), "Jazykové soubory musí být součástí balíku.");
+assert.match(html, /id="toggle-language"/, "Aplikace musí mít přepínač jazyka.");
+assert.match(html, /drawBrandLogo = \(context/, "PDF musí používat logo aplikace.");
+
 console.log("Kontrola aplikace: OK");

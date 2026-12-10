@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 0.8.0
+Verze 0.9.0
 
 ## 1. K čemu aplikace slouží
 
@@ -61,6 +61,10 @@ V horní liště jsou kromě běžných funkcí dostupné:
 - **Podpořit vývoj na Ko-fi:** otevře stránku podpory v prohlížeči.
 - **Manuál:** tento návod otevřený přímo v aplikaci.
 - **Licence:** úplné znění GNU GPL v3 otevřené přímo v aplikaci.
+
+## 4.3 Jazyk aplikace
+
+Aplikace je dvojjazyčná – česky a anglicky. Jazyk přepnete tlačítkem se zeměkoulí (**EN** / **CS**) v pravé části horní lišty. Volba se uloží a platí i po dalším spuštění. Přepnutí se týká celé aplikace včetně oken, hlášení, tohoto manuálu a vytvářeného PDF protokolu. Rozepsané měření se při přepnutí zachová, neuložené změny v nastavení nikoli. Názvy dílů, obsluhy a další vámi zadané údaje se nepřekládají.
 
 ## 5. Záloha a obnova
 

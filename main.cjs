@@ -9,10 +9,34 @@ const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup"]);
 const SETTINGS_FILENAME = "directories.json";
 let mainWindow;
 let autoUpdater = null;
+let language = "cs";
+
+const MESSAGES_EN = {
+  "Neplatný typ cílové složky.": "Invalid target folder type.",
+  "Vyberte cílovou složku pro DFQ (podsložka FG4)": "Select the DFQ target folder (FG4 subfolder)",
+  "Vyberte složku pro PDF": "Select the PDF folder",
+  "Neplatný název výstupního souboru.": "Invalid output file name.",
+  "Obsah souboru má neplatný formát.": "The file content has an invalid format.",
+  "Cílová složka není vybraná. Vyberte ji v nastavení aplikace.": "No target folder is selected. Select it in the application settings.",
+  "Vybraná cílová cesta DFQ není složka.": "The selected DFQ target path is not a folder.",
+  "Vyberte složku pro zálohy": "Select the backup folder",
+  "Neplatný název zálohy.": "Invalid backup name.",
+  "Neplatný typ dokumentace.": "Invalid documentation type.",
+  "Stažení aktualizace skončilo kódem {0}.": "Downloading the update ended with status code {0}.",
+  "Automatická kontrola je v instalované aplikaci dostupná.": "Automatic checking is available in the installed application.",
+  "Metadata aktualizace neobsahují verzi.": "The update metadata does not contain a version.",
+  "Používaná verze je aktuální.": "The version in use is up to date.",
+  "Kontrola aktualizace byla zahájena.": "The update check has started."
+};
+
+function L(text, ...args) {
+  const base = language === "en" && Object.hasOwn(MESSAGES_EN, text) ? MESSAGES_EN[text] : text;
+  return base.replace(/\{(\d+)\}/g, (match, index) => (Number(index) < args.length ? String(args[index]) : match));
+}
 
 function assertDirectoryKind(kind) {
   if (!DIRECTORY_KINDS.has(kind)) {
-    throw new Error("Neplatný typ cílové složky.");
+    throw new Error(L("Neplatný typ cílové složky."));
   }
 }
 
@@ -80,7 +104,7 @@ async function selectDirectory(kind, requestedDefaultPath) {
   }
 
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: kind === "dfq" ? "Vyberte cílovou složku pro DFQ (podsložka FG4)" : "Vyberte složku pro PDF",
+    title: L(kind === "dfq" ? "Vyberte cílovou složku pro DFQ (podsložka FG4)" : "Vyberte složku pro PDF"),
     defaultPath,
     properties: ["openDirectory", "createDirectory"]
   });
@@ -110,21 +134,21 @@ async function clearDirectory(kind) {
 async function writeOutputFile(kind, filename, data) {
   assertDirectoryKind(kind);
   if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
-    throw new Error("Neplatný název výstupního souboru.");
+    throw new Error(L("Neplatný název výstupního souboru."));
   }
   if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) {
-    throw new Error("Obsah souboru má neplatný formát.");
+    throw new Error(L("Obsah souboru má neplatný formát."));
   }
 
   const directories = await readDirectories();
   let directoryPath = directories[kind];
   if (!directoryPath) {
-    throw new Error("Cílová složka není vybraná. Vyberte ji v nastavení aplikace.");
+    throw new Error(L("Cílová složka není vybraná. Vyberte ji v nastavení aplikace."));
   }
   if (kind === "dfq") {
     const stat = await fs.stat(directoryPath);
     if (!stat.isDirectory()) {
-      throw new Error("Vybraná cílová cesta DFQ není složka.");
+      throw new Error(L("Vybraná cílová cesta DFQ není složka."));
     }
     directoryPath = path.join(directoryPath, "FG4");
     await fs.mkdir(directoryPath, { recursive: true });
@@ -155,7 +179,7 @@ async function selectBackupDirectory(requestedDefaultPath) {
     defaultPath = await getBackupDirectory();
   }
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Vyberte složku pro zálohy",
+    title: L("Vyberte složku pro zálohy"),
     defaultPath,
     properties: ["openDirectory", "createDirectory"]
   });
@@ -170,7 +194,7 @@ async function selectBackupDirectory(requestedDefaultPath) {
 
 async function saveBackupFile(filename, content) {
   if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
-    throw new Error("Neplatný název zálohy.");
+    throw new Error(L("Neplatný název zálohy."));
   }
   const directoryPath = await getBackupDirectory();
   await fs.mkdir(directoryPath, { recursive: true });
@@ -187,9 +211,9 @@ async function resetBackupDirectory() {
 
 async function readDocumentation(kind) {
   if (!["license", "manual"].includes(kind)) {
-    throw new Error("Neplatný typ dokumentace.");
+    throw new Error(L("Neplatný typ dokumentace."));
   }
-  const filename = kind === "license" ? "LICENSE.txt" : "MANUAL.md";
+  const filename = kind === "license" ? "LICENSE.txt" : language === "en" ? "MANUAL.en.md" : "MANUAL.md";
   return fs.readFile(path.join(__dirname, filename), "utf8");
 }
 
@@ -209,7 +233,7 @@ async function downloadPortableUpdate(zipUrl, latestVersion) {
           return;
         }
         if (response.statusCode !== 200) {
-          reject(new Error(`Stažení aktualizace skončilo kódem ${response.statusCode}.`));
+          reject(new Error(L("Stažení aktualizace skončilo kódem {0}.", response.statusCode)));
           return;
         }
         const file = require("node:fs").createWriteStream(zipPath);
@@ -253,7 +277,7 @@ async function downloadPortableUpdate(zipUrl, latestVersion) {
 
 async function checkForUpdates() {
   if (!app.isPackaged) {
-    return { status: "development", message: "Automatická kontrola je v instalované aplikaci dostupná." };
+    return { status: "development", message: L("Automatická kontrola je v instalované aplikaci dostupná.") };
   }
   const appDirectory = path.dirname(process.resourcesPath);
   if (fs && await fs.stat(path.join(appDirectory, "portable.marker")).then(() => true).catch(() => false)) {
@@ -277,11 +301,11 @@ async function checkForUpdates() {
       const versionMatch = latestText.match(/^version:\s*(.+)$/m);
       const latestVersion = versionMatch ? versionMatch[1].trim() : null;
       if (!latestVersion) {
-        throw new Error("Metadata aktualizace neobsahují verzi.");
+        throw new Error(L("Metadata aktualizace neobsahují verzi."));
       }
       const currentVersion = app.getVersion();
       if (latestVersion === currentVersion) {
-        return { status: "none", message: "Používaná verze je aktuální." };
+        return { status: "none", message: L("Používaná verze je aktuální.") };
       }
       return {
         status: "portable-available",
@@ -312,7 +336,7 @@ async function checkForUpdates() {
     const result = await autoUpdater.checkForUpdates();
     return {
       status: result && result.updateInfo ? "checked" : "none",
-      message: "Kontrola aktualizace byla zahájena."
+      message: L("Kontrola aktualizace byla zahájena.")
     };
   } catch (error) {
     return { status: "error", message: error.message };
@@ -354,6 +378,9 @@ ipcMain.handle("backup:getDirectory", () => getBackupDirectory());
 ipcMain.handle("backup:selectDirectory", (_event, defaultPath) => selectBackupDirectory(defaultPath));
 ipcMain.handle("backup:save", (_event, filename, content) => saveBackupFile(filename, content));
 ipcMain.handle("backup:resetDirectory", () => resetBackupDirectory());
+ipcMain.handle("app:setLanguage", (_event, nextLanguage) => {
+  language = nextLanguage === "en" ? "en" : "cs";
+});
 ipcMain.handle("documentation:read", (_event, kind) => readDocumentation(kind));
 ipcMain.handle("settings:getDefault", () => readDefaultSettings());
 ipcMain.handle("updates:check", () => checkForUpdates());

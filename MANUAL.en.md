@@ -1,0 +1,83 @@
+# User Guide – PlanCheck
+
+Version 0.9.0
+
+## 1. What the application is for
+
+The application is used to enter product data and roughness measurements, check the measured values against the configured tolerances, and create a DFQ file and a PDF report.
+
+A new installation starts without any pre-filled parts or operators. Before measuring, create a part, set its header and characteristics, and add at least one operator.
+
+## 2. Regular measurement
+
+1. On the **Measurement** page, select the product name.
+2. Select the **Operator** and enter the **Serial number**.
+3. Fill in every item in the **Measured values** section. For each value the application shows whether it is within tolerance (**OK**) or outside it (**NOK**).
+   After entering a value you can move to the next measured characteristic with the **Enter** key. Pressing Enter on the last characteristic does not confirm the results automatically.
+   The OK or NOK status is shown directly as a colored label below the value.
+4. Click **PDF preview** to check the report. The preview updates according to the current details and values.
+5. Click **Confirm results** to create and save the output files. A value outside tolerance is marked NOK, but it does not by itself prevent the files from being created.
+
+The **Clear form** button clears the serial number and all measured values. The selected product and operator stay unchanged. Use it, for example, before entering the next piece.
+
+## 3. Where the files are saved
+
+In the **Settings** tab, select the target folders in the **DFQ settings** and **PDF settings** sections. For DFQ, select a parent folder; the application saves the file in its `FG4` subfolder (creating it if needed). The PDF is saved to a separately selected folder.
+
+If no target folder is selected, the application offers the file for download the usual way. The selection of target folders is stored in the application's user data and is not part of the settings backup.
+
+## 4. Application settings
+
+Open the settings with the **Settings** button. They are intended for managing lists and parameters used during export.
+
+- **Parts:** click **Create new part** and enter its name. If you are already editing another part, the new one takes over its characteristics; when you create the first part, you start with an empty header and characteristic list.
+- **Header:** fill in the product details that should appear in the output files and the report.
+- **Characteristics:** set the number, name, type, unit and tolerance limits of each measured item. The lower limit must not be higher than the upper limit.
+- **Operator:** manage the shared list of names available when measuring.
+- **DFQ settings:** edit the K-field mapping, K2009 values, file name and DFQ target folder. When making changes, verify the mapping against the requirements of the downstream system.
+- **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; you can check a change in the PDF preview.
+- **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
+
+Configuration changes must be saved with the corresponding button in that section. Switching the selected part on the measurement page clears the current serial number and the entered values.
+
+Before removing a part, characteristic, operator or DFQ field, the application shows a confirmation prompt. After deletion, an **Undo** button is available for a few seconds and restores the original item.
+
+After saving, the result is shown next to the button and also as a short confirmation at the top of the settings. This applies to the header, characteristics, the operator list and other settings.
+
+The settings are divided into two groups of tabs:
+
+- **Part data:** Parts, Header, Characteristics.
+- **System / Export:** Operator, DFQ settings, PDF settings, Backup.
+
+## 4.1 Dark mode
+
+Turn dark mode on and off with the button on the right side of the top bar. The choice is saved and stays active the next time the application starts. In dark mode, texts, input fields, tables and statuses are adjusted for higher contrast.
+
+## 4.2 Application information
+
+In addition to the regular functions, the top bar offers:
+
+- **About:** application name, version, author and purpose.
+- **Support development on Ko-fi:** opens the support page in the browser.
+- **Manual:** this guide opened directly in the application.
+- **License:** the full GNU GPL v3 text opened directly in the application.
+
+## 4.3 Application language
+
+The application is bilingual – Czech and English. Switch the language with the globe button (**EN** / **CS**) on the right side of the top bar. The choice is saved and also applies the next time the application starts. The switch affects the whole application, including windows, messages, this manual and the generated PDF report. A measurement in progress is preserved when switching, but unsaved changes in the settings are not. Part names, operators and other data you enter are not translated.
+
+## 5. Backup and restore
+
+In the **Backup** section, click **Download backup** and store the created JSON file safely. The backup contains the parts, headers, characteristics, tolerances, operators, the DFQ configuration, the PDF header, name templates, the application theme and the default DFQ folder. It does not contain created DFQ/PDF files or the selected target folders; set those again after importing.
+
+The default backup folder is the folder containing the application's executable file. You can change it with the **Select backup folder** button. Return to the chosen path with the **Use application folder** button.
+
+To restore, use **Import backup**. Before importing, check that you are selecting the correct file; a full backup replaces the corresponding saved settings. After importing, select the target folders again.
+
+## 6. License
+
+The application is distributed under the GNU GPL version 3 license. The full license text is available directly in the application under the **License** button.
+
+## 7. Practical notice
+
+Before first use, verify the part headers, characteristics, limits and DFQ mapping against the valid inspection plan and the requirements of the downstream system. The application helps with record keeping and file creation; it does not replace an approved measurement procedure or the rules for product release.
