@@ -68,7 +68,15 @@ Nová instalace začíná **bez předvyplněných dílů a obsluh** – založte
 5. Zkontrolujte **Náhled PDF** a klikněte na **Potvrdit výsledky** – vznikne DFQ i PDF.
 
 Podrobný návod: [MANUAL.md](./MANUAL.md).
-Příručka pro zaškolení obsluhy včetně obrázků: [PDF](./docs/PlanCheck-skoleni-obsluhy.pdf).
+
+Příručky pro školení:
+
+- [Obsluha – česky (PDF)](./docs/PlanCheck-skoleni-obsluhy-CS.pdf)
+- [Seřizovač a správce – česky (PDF)](./docs/PlanCheck-skoleni-serizovace-a-spravce-CS.pdf)
+- [Operator – English (PDF)](./docs/PlanCheck-operator-training-EN.pdf)
+- [Setup technician and administrator – English (PDF)](./docs/PlanCheck-setup-admin-training-EN.pdf)
+
+PDF příručky lze znovu vygenerovat příkazem `python3 scripts/generate-training-guides.py` (vyžaduje knihovnu ReportLab).
 
 ## Vývoj a sestavení
 
@@ -159,6 +167,13 @@ A new installation starts **without any pre-filled parts or operators** – crea
 5. Check the **PDF preview** and click **Confirm results** – both the DFQ and the PDF are created.
 
 Full guide: [MANUAL.en.md](./MANUAL.en.md).
+
+Training guides:
+
+- [Operator – English (PDF)](./docs/PlanCheck-operator-training-EN.pdf)
+- [Setup technician and administrator – English (PDF)](./docs/PlanCheck-setup-admin-training-EN.pdf)
+
+Regenerate the PDFs with `python3 scripts/generate-training-guides.py` (requires the ReportLab library).
 
 ## Development and build
 

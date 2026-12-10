@@ -80,4 +80,4 @@ The application is distributed under the GNU GPL version 3 license. The full lic
 
 ## 7. Practical notice
 
-Before first use, verify the part headers, characteristics, limits and DFQ mapping against the valid inspection plan and the requirements of the downstream system. The application helps with record keeping and file creation; it does not replace an approved measurement procedure or the rules for product release.
+Before first use, verify the part headers, characteristics, limits and DFQ mapping against the valid inspection plan and the requirements of the downstream system. The application helps with record keeping and file creation; it does not replace the approved work procedure for measurement or the rules for product release. For an NOK result or uncertainty, follow the approved work procedure.

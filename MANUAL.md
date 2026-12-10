@@ -80,4 +80,4 @@ Aplikace je distribuována pod licencí GNU GPL verze 3. Úplné znění licence
 
 ## 7. Praktické upozornění
 
-Před prvním použitím ověřte hlavičky dílů, charakteristiky, meze a mapování DFQ proti platnému zkušebnímu plánu a požadavkům navazujícího systému. Aplikace pomáhá s evidencí a tvorbou souborů; nenahrazuje schválený postup měření ani pravidla pro uvolnění výrobku.
+Před prvním použitím ověřte hlavičky dílů, charakteristiky, meze a mapování DFQ proti platnému zkušebnímu plánu a požadavkům navazujícího systému. Aplikace pomáhá s evidencí a tvorbou souborů; nenahrazuje schválený pracovní postup měření ani pravidla pro uvolnění výrobku. Při NOK nebo nejasnosti postupujte podle schváleného pracovního postupu.
