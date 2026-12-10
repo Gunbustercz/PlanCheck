@@ -11,7 +11,13 @@ const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
 const preload = fs.readFileSync(path.join(root, "preload.cjs"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const defaultSettings = JSON.parse(fs.readFileSync(path.join(root, "default-settings.json"), "utf8"));
+const inlineScript = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+  .map((match) => match[1])
+  .filter((script) => script.trim())
+  .at(-1);
 
+assert.ok(inlineScript, "Aplikace musí obsahovat hlavní skript.");
+assert.doesNotThrow(() => new vm.Script(inlineScript, { filename: "index.html" }), "Hlavní skript musí mít platnou syntaxi.");
 assert.doesNotMatch(html, /settings-password|exportUnlocked|pendingProtectedTab/, "Nastavení nesmí být chráněné heslem.");
 assert.doesNotMatch(main, /SETTINGS_PASSWORD_HASH|verifySettingsPassword|settings:verifyPassword/, "Electron nesmí ověřovat heslo nastavení.");
 assert.doesNotMatch(fs.readFileSync(path.join(root, "preload.cjs"), "utf8"), /verifySettingsPassword/, "Preload nesmí zpřístupňovat ověření hesla.");
@@ -22,14 +28,16 @@ assert.match(html, /id="pdf-header-subtitle"/, "Nastavení PDF musí umožňovat
 assert.doesNotMatch(html, /Artikelnummer|Zeichnungsnummer|Zeichnungsstand/, "Hlavička dílu nesmí zobrazovat německé popisky v závorkách.");
 assert.deepEqual(defaultSettings.parts, [], "Výchozí instalace nesmí obsahovat předvyplněné díly.");
 assert.deepEqual(defaultSettings.operators, [], "Výchozí instalace nesmí obsahovat předvyplněné obsluhy.");
-assert.equal(defaultSettings.dfqUseFg4Subfolder, false, "Ukládání DFQ do podsložky FG4 musí být ve výchozím stavu vypnuté.");
-assert.match(html, /id="dfq-use-fg4-subfolder" type="checkbox"/, "Nastavení DFQ musí obsahovat volbu podsložky FG4.");
-assert.match(html, /data\.dfqUseFg4Subfolder = data\.dfqUseFg4Subfolder \?\? false/, "Starší zálohy bez volby FG4 musí zůstat kompatibilní.");
-assert.match(html, /DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY, String\(data\.dfqUseFg4Subfolder\)/, "Záloha musí obnovit nastavení podsložky FG4.");
-assert.match(html, /dfqParentPath,\s*dfqUseFg4Subfolder,/, "Export zálohy musí obsahovat nastavení podsložky FG4.");
-assert.match(html, /kind === "dfq" && useFg4Subfolder\s*\?\s*await directory\.getDirectoryHandle\("FG4"/, "Prohlížeč smí použít podsložku FG4 pouze při zapnuté volbě.");
-assert.match(main, /if \(useFg4Subfolder\) \{\s*directoryPath = path\.join\(directoryPath, "FG4"\)/, "Electron smí použít podsložku FG4 pouze při zapnuté volbě.");
-assert.match(preload, /writeFile: \(kind, filename, data, useFg4Subfolder\)/, "Preload musí předat volbu podsložky do Electronu.");
+assert.equal(defaultSettings.dfqSubfolderName, "", "Výchozí nastavení DFQ nesmí používat podsložku.");
+assert.match(html, /id="dfq-subfolder-name"/, "Nastavení DFQ musí umožňovat zadat vlastní podsložku.");
+assert.match(html, /id="save-dfq-subfolder"/, "Vlastní podsložku DFQ musí jít uložit samostatným tlačítkem.");
+assert.match(html, /data\.dfqSubfolderName = legacySubfolderSetting \? "FG4" : ""/, "Starší zálohy s volbou FG4 musí zůstat kompatibilní.");
+assert.match(html, /LEGACY_DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY\) === "true" \? "FG4" : ""/, "Starší nastavení FG4 musí zůstat kompatibilní.");
+assert.match(html, /DFQ_SUBFOLDER_NAME_STORAGE_KEY, data\.dfqSubfolderName/, "Záloha musí obnovit nastavení vlastní podsložky.");
+assert.match(html, /dfqParentPath,\s*dfqSubfolderName,/, "Export zálohy musí obsahovat nastavení vlastní podsložky.");
+assert.match(html, /kind === "dfq" && subfolderName\s*\?\s*await directory\.getDirectoryHandle\(subfolderName, \{ create: true \}\)/, "Prohlížeč musí vytvořit zadanou podsložku pouze pokud není prázdná.");
+assert.match(main, /if \(subfolderName\) \{\s*directoryPath = path\.join\(directoryPath, subfolderName\)/, "Electron musí vytvořit zadanou podsložku pouze pokud není prázdná.");
+assert.match(preload, /writeFile: \(kind, filename, data, subfolderName\)/, "Preload musí předat název podsložky do Electronu.");
 assert.match(html, /function updateMeasurementAvailability/, "Prázdný seznam dílů a obsluh musí zobrazit pokyny pro první nastavení.");
 assert.doesNotMatch(html, /Statorhuelse|Koranda Štěpán|Bartošík Pavel|Nagy Petr|Chlup Jan/, "Výchozí kód nesmí obsahovat původní díly ani jména obsluh.");
 assert.match(html, /function persistPdfHeader/, "Hlavička PDF musí mít vlastní ukládání.");
@@ -87,17 +95,22 @@ async function checkOutputDirectories() {
   const browserEnd = html.indexOf("\n    function downloadBlob(", browserStart);
   assert.ok(browserStart >= 0 && browserEnd > browserStart);
   const save = vm.runInNewContext(`(${html.slice(browserStart, browserEnd)})`, {
-    window: {}, dfqUseFg4Subfolder: false
+    window: {}, dfqSubfolderName: ""
   });
   const target = directory("root");
-  await save(new Blob(["data"]), "direct.dfq", target, "dfq", false);
-  await save(new Blob(["data"]), "nested.dfq", target, "dfq", true);
-  await save(new Blob(["data"]), "report.pdf", target, "pdf", true);
+  await save(new Blob(["data"]), "direct.dfq", target, "dfq", "");
+  await save(new Blob(["data"]), "nested.dfq", target, "dfq", "custom");
+  await save(new Blob(["data"]), "report.pdf", target, "pdf", "ignored");
   assert.deepEqual(writes, [
-    "write:root/direct.dfq", "mkdir:FG4", "write:FG4/nested.dfq", "write:root/report.pdf"
+    "write:root/direct.dfq", "mkdir:custom", "write:custom/nested.dfq", "write:root/report.pdf"
   ]);
 
   const electronWrites = [];
+  const subfolderValidatorStart = main.indexOf("function validateSubfolderName(");
+  const subfolderValidatorEnd = main.indexOf("\nasync function writeOutputFile(", subfolderValidatorStart);
+  const validateSubfolderName = vm.runInNewContext(`(${main.slice(subfolderValidatorStart, subfolderValidatorEnd)})`, {
+    L: (message) => message
+  });
   const electronStart = main.indexOf("async function writeOutputFile(");
   const electronEnd = main.indexOf("\nfunction executableDirectory()", electronStart);
   assert.ok(electronStart >= 0 && electronEnd > electronStart);
@@ -111,17 +124,43 @@ async function checkOutputDirectories() {
       writeFile: async (filename) => electronWrites.push(`write:${filename}`)
     },
     readDirectories: async () => ({ dfq: "/output", pdf: "/pdf" }),
+    validateSubfolderName,
     Buffer, ArrayBuffer
   });
   const contents = Buffer.from("data");
   await write("dfq", "direct.dfq", contents);
-  await write("dfq", "nested.dfq", contents, true);
-  await write("pdf", "report.pdf", contents, true);
-  await assert.rejects(() => write("dfq", "invalid.dfq", contents, "true"), /FG4/);
+  await write("dfq", "nested.dfq", contents, "custom");
+  await write("pdf", "report.pdf", contents);
+  await assert.rejects(() => write("dfq", "invalid.dfq", contents, "../outside"), /Neplatný název podsložky/);
+  await assert.rejects(() => write("dfq", "invalid-reserved.dfq", contents, "CON"), /Neplatný název podsložky/);
   assert.deepEqual(electronWrites, [
-    `write:${path.join("/output", "direct.dfq")}`, `mkdir:${path.join("/output", "FG4")}`,
-    `write:${path.join("/output", "FG4", "nested.dfq")}`, `write:${path.join("/pdf", "report.pdf")}`
+    `write:${path.join("/output", "direct.dfq")}`, `mkdir:${path.join("/output", "custom")}`,
+    `write:${path.join("/output", "custom", "nested.dfq")}`, `write:${path.join("/pdf", "report.pdf")}`
   ]);
+
+  const selectStart = main.indexOf("async function selectDirectory(");
+  const selectEnd = main.indexOf("\nasync function clearDirectory(", selectStart);
+  let directoryDialogOptions;
+  const selectDirectory = vm.runInNewContext(`(${main.slice(selectStart, selectEnd)})`, {
+    app: { getPath: () => "C:/Documents" },
+    assertDirectoryKind: () => {},
+    dialog: {
+      showOpenDialog: async (_window, options) => {
+        directoryDialogOptions = options;
+        return { canceled: true, filePaths: [] };
+      }
+    },
+    fs: {
+      stat: async () => {
+        throw Object.assign(new Error("UNKNOWN"), { code: "UNKNOWN" });
+      }
+    },
+    L: (message) => message,
+    mainWindow: null,
+    path
+  });
+  await selectDirectory("dfq", "D:\\zetraler_upload_in");
+  assert.equal(directoryDialogOptions.defaultPath, "C:/Documents", "Neplatná uložená cesta musí pouze změnit výchozí adresář dialogu.");
 }
 
 checkOutputDirectories().then(() => {

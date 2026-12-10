@@ -16,7 +16,7 @@ const MESSAGES_EN = {
   "Vyberte cílovou složku pro DFQ": "Select the DFQ target folder",
   "Vyberte složku pro PDF": "Select the PDF folder",
   "Neplatný název výstupního souboru.": "Invalid output file name.",
-  "Neplatné nastavení podsložky FG4.": "Invalid FG4 subfolder setting.",
+  "Neplatný název podsložky DFQ.": "Invalid DFQ subfolder name.",
   "Obsah souboru má neplatný formát.": "The file content has an invalid format.",
   "Cílová složka není vybraná. Vyberte ji v nastavení aplikace.": "No target folder is selected. Select it in the application settings.",
   "Vybraná cílová cesta DFQ není složka.": "The selected DFQ target path is not a folder.",
@@ -97,10 +97,7 @@ async function selectDirectory(kind, requestedDefaultPath) {
     if (!stat.isDirectory()) {
       defaultPath = app.getPath("documents");
     }
-  } catch (error) {
-    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
-      throw error;
-    }
+  } catch {
     defaultPath = app.getPath("documents");
   }
 
@@ -132,11 +129,27 @@ async function clearDirectory(kind) {
   await writeDirectories(directories);
 }
 
-async function writeOutputFile(kind, filename, data, useFg4Subfolder = false) {
-  assertDirectoryKind(kind);
-  if (typeof useFg4Subfolder !== "boolean") {
-    throw new Error(L("Neplatné nastavení podsložky FG4."));
+function validateSubfolderName(name) {
+  if (typeof name !== "string") {
+    throw new Error(L("Neplatný název podsložky DFQ."));
   }
+  const subfolderName = name.trim();
+  if (subfolderName && (
+    subfolderName.length > 255 ||
+    subfolderName === "." ||
+    subfolderName === ".." ||
+    /[<>:"/\\|?*\u0000-\u001f]/.test(subfolderName) ||
+    /[. ]$/.test(subfolderName) ||
+    /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(subfolderName)
+  )) {
+    throw new Error(L("Neplatný název podsložky DFQ."));
+  }
+  return subfolderName;
+}
+
+async function writeOutputFile(kind, filename, data, requestedSubfolderName = "") {
+  assertDirectoryKind(kind);
+  const subfolderName = validateSubfolderName(requestedSubfolderName);
   if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
     throw new Error(L("Neplatný název výstupního souboru."));
   }
@@ -154,8 +167,8 @@ async function writeOutputFile(kind, filename, data, useFg4Subfolder = false) {
     if (!stat.isDirectory()) {
       throw new Error(L("Vybraná cílová cesta DFQ není složka."));
     }
-    if (useFg4Subfolder) {
-      directoryPath = path.join(directoryPath, "FG4");
+    if (subfolderName) {
+      directoryPath = path.join(directoryPath, subfolderName);
       await fs.mkdir(directoryPath, { recursive: true });
     }
   }

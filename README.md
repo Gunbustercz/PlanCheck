@@ -6,7 +6,7 @@
 
 **Kontrola měření a kvality · Measurement and quality control**
 
-![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-0.9.3-2f6fb3)
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-0.9.4-2f6fb3)
 ![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
@@ -27,7 +27,7 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 
 - **Rychlé zadání měření** – výběr dílu a obsluhy, sériové číslo, naměřené hodnoty; po každé hodnotě okamžité **OK / NOK** podle tolerance. Enter přeskočí na další charakteristiku.
 - **Správa dílů** – hlavička dílu, libovolný počet charakteristik, u každé volba typu (drsnost, vzdálenost, průměr, rádius, úhel), tolerance a nominální hodnoty, seznam obsluh.
-- **Export DFQ** – konfigurovatelné mapování polí K, hodnoty K2009 podle typu charakteristiky, šablona názvu souboru a cílová složka; ukládání do podsložky `FG4` je volitelné a ve výchozím stavu vypnuté.
+- **Export DFQ** – konfigurovatelné mapování polí K, hodnoty K2009 podle typu charakteristiky, šablona názvu souboru a cílová složka; lze nastavit vlastní podsložku, případně ukládat přímo do cílové složky.
 - **PDF protokol** – záhlaví s logem, úprava nadpisu a podnadpisu, živý náhled před uložením, šablona názvu souboru.
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
 - **Zálohy** – export a import všech dat (díly, obsluha, DFQ, PDF, vzhled) do jednoho JSON souboru.
@@ -93,7 +93,7 @@ npm run portable   # portable ZIP (po dist:win)
 ```
 
 - Instalační balíček používá maximální kompresi a obsahuje pouze české a anglické jazykové soubory Electronu.
-- Nastavení cílových složek se ukládá do uživatelských dat Electronu; ukládání DFQ do podsložky `FG4` lze zapnout v nastavení DFQ a ve výchozím stavu je vypnuté.
+- Nastavení cílových složek se ukládá do uživatelských dat Electronu; název vlastní podsložky DFQ lze upravit v nastavení DFQ, prázdné pole ukládá přímo do cílové složky.
 - Publikace aktualizací používá GitHub Releases podle `build.publish` v [package.json](./package.json). Pro soukromý repozitář je potřeba GitHub Personal Access Token s oprávněním k Release. Podepsaný instalátor vyžaduje Code Signing certifikát.
 
 ### Struktura projektu
@@ -126,7 +126,7 @@ PlanCheck is a desktop application (Electron) for entering measurement results (
 
 - **Fast measurement entry** – choose a part and operator, enter the serial number and measured values; every value gets an immediate **OK / NOK** against its tolerance. Enter jumps to the next characteristic.
 - **Part management** – part header, any number of characteristics, each with a selectable type (roughness, distance, diameter, radius, angle), tolerances and nominal values, operator list.
-- **DFQ export** – configurable K-field mapping, K2009 values per characteristic type, file name template and target folder; saving to an `FG4` subfolder is optional and off by default.
+- **DFQ export** – configurable K-field mapping, K2009 values per characteristic type, file name template and target folder; choose a custom subfolder or leave it empty to save directly in the target folder.
 - **PDF report** – header with logo, editable title and subtitle, live preview before saving, file name template.
 - **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
 - **Backups** – export and import all data (parts, operators, DFQ, PDF, appearance) as a single JSON file.
@@ -190,7 +190,7 @@ npm run portable   # portable ZIP (after dist:win)
 ```
 
 - The installer uses maximum compression and bundles only the Czech and English Electron locale files.
-- Target folder settings are stored in Electron's user data; saving DFQ files to an `FG4` subfolder can be enabled in DFQ settings and is off by default.
+- Target folder settings are stored in Electron's user data; set a custom DFQ subfolder in the DFQ settings, or leave the field empty to save directly in the target folder.
 - Updates are published through GitHub Releases according to `build.publish` in [package.json](./package.json). A private repository requires a GitHub Personal Access Token with Release permission. A signed installer requires a code-signing certificate.
 
 ### Project structure
