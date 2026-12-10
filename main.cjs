@@ -23,6 +23,7 @@ const MESSAGES_EN = {
   "Vyberte složku pro zálohy": "Select the backup folder",
   "Neplatný název zálohy.": "Invalid backup name.",
   "Neplatný typ dokumentace.": "Invalid documentation type.",
+  "Aktualizace obsahuje neplatnou položku ZIP archivu.": "The update contains an invalid ZIP archive entry.",
   "Stažení aktualizace skončilo kódem {0}.": "Downloading the update ended with status code {0}.",
   "Automatická kontrola je v instalované aplikaci dostupná.": "Automatic checking is available in the installed application.",
   "Metadata aktualizace neobsahují verzi.": "The update metadata does not contain a version.",
@@ -240,6 +241,24 @@ async function readDefaultSettings() {
   return fs.readFile(path.join(__dirname, "default-settings.json"), "utf8");
 }
 
+async function extractPortableUpdate(zipPath, extractDirectory) {
+  const archive = await require("unzipper").Open.file(zipPath);
+  for (const entry of archive.files) {
+    const name = entry.path;
+    const components = name.replace(/\/$/, "").split("/");
+    const isSymlink = ((entry.externalFileAttributes >>> 16) & 0xf000) === 0xa000;
+    if (!name || name.startsWith("..") || isSymlink || components.some((component) =>
+      !component || component === "." || component === ".." ||
+      /[<>:"\\|?*\u0000-\u001f]/.test(component) ||
+      /[. ]$/.test(component) ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(component)
+    )) {
+      throw new Error(L("Aktualizace obsahuje neplatnou položku ZIP archivu."));
+    }
+  }
+  await archive.extract({ path: extractDirectory });
+}
+
 async function downloadPortableUpdate(zipUrl, latestVersion) {
   const appDirectory = path.dirname(process.resourcesPath);
   const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
@@ -266,7 +285,7 @@ async function downloadPortableUpdate(zipUrl, latestVersion) {
 
   const extractDirectory = path.join(tempDirectory, "extracted");
   await fs.mkdir(extractDirectory, { recursive: true });
-  await require("extract-zip")(zipPath, { dir: extractDirectory });
+  await extractPortableUpdate(zipPath, extractDirectory);
   let sourceDirectory = extractDirectory;
   const entries = await fs.readdir(extractDirectory, { withFileTypes: true });
   if (entries.length === 1 && entries[0].isDirectory()) {
@@ -281,7 +300,7 @@ async function downloadPortableUpdate(zipUrl, latestVersion) {
     `$source = ${JSON.stringify(sourceDirectory)}`,
     `$exe = ${JSON.stringify(executablePath)}`,
     "Get-ChildItem -LiteralPath $root -Force | Remove-Item -Recurse -Force",
-    "Copy-Item -LiteralPath (Join-Path $source '*') -Destination $root -Recurse -Force",
+    "Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $root -Recurse -Force",
     "Start-Process -FilePath $exe",
   ].join("\r\n");
   await fs.writeFile(scriptPath, script, "utf8");

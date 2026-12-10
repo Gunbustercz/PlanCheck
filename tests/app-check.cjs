@@ -2,6 +2,7 @@
 
 const assert = require("node:assert");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 
@@ -64,6 +65,7 @@ assert.match(html, /id="text-prompt-dialog"/, "Vstupní dialog musí fungovat i 
 assert.doesNotMatch(html, /window\.prompt/, "Textové vstupy nesmí záviset na nativním promptu.");
 assert.doesNotMatch(html, /Zkušební plán|Prüfplan/, "Výchozí hlavička PDF nesmí obsahovat starý název.");
 assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat automatickou aktualizaci ZIP.");
+assert.match(main, /Get-ChildItem -LiteralPath \$source -Force \| Copy-Item -Destination \$root -Recurse -Force/, "Aktualizace musí kopírovat obsah rozbalené složky včetně skrytých souborů.");
 assert.ok(packageJson.build.files.includes("index.html"), "Hlavní stránka musí být součástí Windows balíku.");
 assert.match(main, /loadFile\(path\.join\(__dirname, "index\.html"\)\)/, "Electron musí načítat hlavní stránku aplikace.");
 
@@ -163,7 +165,47 @@ async function checkOutputDirectories() {
   assert.equal(directoryDialogOptions.defaultPath, "C:/Documents", "Neplatná uložená cesta musí pouze změnit výchozí adresář dialogu.");
 }
 
-checkOutputDirectories().then(() => {
+async function checkPortableExtraction() {
+  const start = main.indexOf("async function extractPortableUpdate(");
+  const end = main.indexOf("\nasync function downloadPortableUpdate(", start);
+  assert.ok(start >= 0 && end > start);
+  const extract = vm.runInNewContext(`(${main.slice(start, end)})`, {
+    require,
+    L: (message) => message
+  });
+  const fixture = Buffer.from("UEsDBBQAAAAIAFW5il0F6eDGCAAAAAYAAAAgAAAAUGxhbkNoZWNrLXBvcnRhYmxlL1BsYW5DaGVjay5leGVLysxLLKoEAFBLAwQUAAAACABVuYpdZKZtwgoAAAAIAAAAIgAAAFBsYW5DaGVjay1wb3J0YWJsZS9wb3J0YWJsZS5tYXJrZXIryC8qSUzKSQUAUEsBAhQDFAAAAAgAVbmKXQXp4MYIAAAABgAAACAAAAAAAAAAAAAAAIABAAAAAFBsYW5DaGVjay1wb3J0YWJsZS9QbGFuQ2hlY2suZXhlUEsBAhQDFAAAAAgAVbmKXWSmbcIKAAAACAAAACIAAAAAAAAAAAAAAIABRgAAAFBsYW5DaGVjay1wb3J0YWJsZS9wb3J0YWJsZS5tYXJrZXJQSwUGAAAAAAIAAgCeAAAAkAAAAAAA", "base64");
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "plancheck-test-"));
+  try {
+    const archivePath = path.join(temporaryDirectory, "update.zip");
+    const output = path.join(temporaryDirectory, "output");
+    fs.writeFileSync(archivePath, fixture);
+    await extract(archivePath, output);
+    assert.equal(fs.readFileSync(path.join(output, "PlanCheck-portable", "PlanCheck.exe"), "utf8"), "binary");
+    assert.equal(fs.readFileSync(path.join(output, "PlanCheck-portable", "portable.marker"), "utf8"), "portable");
+
+    const traversal = Buffer.from(fixture);
+    const originalName = Buffer.from("PlanCheck-portable/PlanCheck.exe");
+    const invalidName = Buffer.from(`../${"x".repeat(originalName.length - 3)}`);
+    for (let offset = traversal.indexOf(originalName); offset !== -1; offset = traversal.indexOf(originalName, offset + originalName.length)) {
+      invalidName.copy(traversal, offset);
+    }
+    fs.writeFileSync(archivePath, traversal);
+    await assert.rejects(() => extract(archivePath, path.join(temporaryDirectory, "invalid")), /neplatnou položku ZIP/);
+    assert.equal(fs.existsSync(path.join(temporaryDirectory, "invalid")), false);
+
+    const symlink = Buffer.from(fixture);
+    const centralHeader = symlink.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    assert.ok(centralHeader >= 0);
+    symlink.writeUInt32LE(0xa1ff0000, centralHeader + 38);
+    fs.writeFileSync(archivePath, symlink);
+    await assert.rejects(() => extract(archivePath, path.join(temporaryDirectory, "link")), /neplatnou položku ZIP/);
+    assert.equal(fs.existsSync(path.join(temporaryDirectory, "link")), false);
+  } finally {
+    fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+}
+
+Promise.all([checkOutputDirectories(), checkPortableExtraction()]).then(() => {
   console.log("Kontrola aplikace: OK");
 }).catch((error) => {
   console.error(error);

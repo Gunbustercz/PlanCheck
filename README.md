@@ -6,7 +6,7 @@
 
 **Kontrola měření a kvality · Measurement and quality control**
 
-![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-0.9.4-2f6fb3)
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-0.9.5-2f6fb3)
 ![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
@@ -80,7 +80,7 @@ PDF příručky lze znovu vygenerovat příkazem `python3 scripts/generate-train
 
 ## Vývoj a sestavení
 
-Vyžaduje [Node.js](https://nodejs.org/) LTS.
+Vyžaduje [Node.js](https://nodejs.org/) 22.12.0 nebo novější (doporučena verze LTS).
 
 ```bash
 npm install
@@ -177,7 +177,7 @@ Regenerate the PDFs with `python3 scripts/generate-training-guides.py` (requires
 
 ## Development and build
 
-Requires [Node.js](https://nodejs.org/) LTS.
+Requires [Node.js](https://nodejs.org/) 22.12.0 or later (LTS recommended).
 
 ```bash
 npm install
