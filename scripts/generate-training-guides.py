@@ -281,9 +281,9 @@ def page_chrome(language, role):
             else "PLANCHECK  |  SETUP & ADMIN"
         )
         footer = (
-            "Version 0.9.2  •  Operator training"
+            "Version 0.9.3  •  Operator training"
             if role == "operator"
-            else "Version 0.9.2  •  Setup and administration"
+            else "Version 0.9.3  •  Setup and administration"
         )
     else:
         label = (
@@ -292,9 +292,9 @@ def page_chrome(language, role):
             else "PLANCHECK  |  NASTAVENÍ A SPRÁVA"
         )
         footer = (
-            "Verze 0.9.2  •  Zaškolení obsluhy"
+            "Verze 0.9.3  •  Zaškolení obsluhy"
             if role == "operator"
-            else "Verze 0.9.2  •  Zaškolení seřizovače a správce"
+            else "Verze 0.9.3  •  Zaškolení seřizovače a správce"
         )
 
     def draw(canvas, doc):
