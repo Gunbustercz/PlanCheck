@@ -300,6 +300,14 @@
     .preview-dialog-header h2 { margin: 0; }
     .password-dialog { width: min(420px, 94vw); }
     .password-dialog .field { margin: 12px 0; }
+    #settings-password {
+      position: relative;
+      z-index: 2;
+      pointer-events: auto;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
     .about-dialog { width: min(620px, 94vw); display: grid; grid-template-rows: auto; gap: 14px; }
     .about-dialog p { margin: 0; }
     .about-details { display: grid; gap: 8px; padding: 14px; border: 1px solid #d8e0e8; border-radius: 8px; }
@@ -1189,7 +1197,7 @@
         </div>
         <div class="field">
           <label for="settings-password">Heslo</label>
-          <input id="settings-password" type="password" autocomplete="current-password" required>
+          <input id="settings-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" tabindex="0" required>
         </div>
         <p id="settings-password-status" class="hint" role="status" aria-live="polite"></p>
         <div class="settings-toolbar">
@@ -1441,7 +1449,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.6.1.4";
+    const APP_VERSION = "0.6.1.5";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1520,7 +1528,7 @@
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.6.1.4";
+    const APPLICATION_VERSION = "0.6.1.5";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -3638,6 +3646,13 @@
         document.querySelector("#settings-password-status").textContent = "";
         document.querySelector("#settings-password").value = "";
         document.querySelector("#settings-password").focus();
+        window.setTimeout(() => {
+          const passwordInput = document.querySelector("#settings-password");
+          passwordInput.readOnly = false;
+          passwordInput.disabled = false;
+          passwordInput.focus();
+          passwordInput.select();
+        }, 30);
         return;
       }
       for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "backup"]) {
@@ -3962,9 +3977,17 @@
       event.preventDefault();
       const passwordInput = document.querySelector("#settings-password");
       const status = document.querySelector("#settings-password-status");
-      const verified = window.electronAPI?.verifySettingsPassword
-        ? await window.electronAPI.verifySettingsPassword(passwordInput.value)
-        : passwordInput.value === "sh438kldmk";
+      let verified = passwordInput.value === "sh438kldmk";
+      if (window.electronAPI?.verifySettingsPassword) {
+        try {
+          verified = await window.electronAPI.verifySettingsPassword(passwordInput.value);
+        } catch (error) {
+          status.className = "hint error";
+          status.textContent = `Heslo se nepodařilo ověřit: ${error.message}`;
+          passwordInput.focus();
+          return;
+        }
+      }
       if (!verified) {
         status.className = "hint error";
         status.textContent = "Nesprávné heslo.";
@@ -3984,6 +4007,14 @@
       document.querySelector("#settings-password-modal").hidden = true;
       pendingProtectedTab = null;
       document.querySelector("#settings-password").value = "";
+    });
+    document.querySelector("#settings-password-modal").addEventListener("mousedown", (event) => {
+      if (event.target === document.querySelector("#settings-password-modal")) {
+        document.querySelector("#settings-password").focus();
+      }
+    });
+    document.querySelector("#settings-password").addEventListener("keydown", (event) => {
+      event.stopPropagation();
     });
     document.querySelector("#show-pdf-preview").addEventListener("click", () => {
       document.querySelector("#pdf-preview-modal").hidden = false;

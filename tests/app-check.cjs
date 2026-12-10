@@ -20,6 +20,7 @@ assert.match(main, /verifySettingsPassword/, "Ověření hesla musí probíhat v
 assert.match(html, /PlanCheck/, "Aplikace musí používat nový název PlanCheck.");
 assert.match(html, /about-license/, "Licence musí být dostupná v záložce O aplikaci.");
 assert.doesNotMatch(html, /language-select/, "Přepínač jazyků nesmí být součástí aplikace.");
+assert.match(html, /passwordInput\.readOnly = false/, "Pole hesla musí být po otevření opětovně upravitelné.");
 assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat automatickou aktualizaci ZIP.");
 assert.ok(fs.existsSync(path.join(root, "Příprava nového dílu.html")), "Příprava dílu musí být součástí projektu.");
 assert.ok(packageJson.build.files.includes("Příprava nového dílu.html"), "Příprava dílu musí být ve Windows balíku.");
