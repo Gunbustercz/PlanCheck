@@ -1448,6 +1448,12 @@
       window.PlanCheckI18n.applyLanguage(event.target.value);
     });
 
+    window.addEventListener("plancheck-language-changed", () => {
+      if (typeof renderMeasurements === "function") {
+        renderMeasurements();
+      }
+    });
+
     const form = document.querySelector("#measurement-form");
     const measurements = document.querySelector("#measurements");
     const status = document.querySelector("#status");
@@ -1458,7 +1464,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.6.1.2";
+    const APP_VERSION = "0.6.1.3";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1537,7 +1543,7 @@
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.6.1.2";
+    const APPLICATION_VERSION = "0.6.1.3";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);

@@ -310,6 +310,8 @@
         node.nodeValue = leading + phraseMap[original] + trailing;
       }
     }
+
+    window.dispatchEvent(new CustomEvent("plancheck-language-changed", { detail: { language: lang } }));
   }
 
   function translate(key) {
