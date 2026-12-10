@@ -1,4 +1,4 @@
-# Měření drsnosti – Electron
+# PlanCheck – kontrola měření
 
 Uživatelský návod najdete v [MANUAL.md](./MANUAL.md). Úplné znění licence GNU GPL v3 je přiloženo v souboru [LICENSE.txt](./LICENSE.txt) a je dostupné také ke stažení v okně „O aplikaci“. Oba soubory jsou součástí instalačního balíčku.
 

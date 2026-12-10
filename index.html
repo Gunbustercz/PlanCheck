@@ -312,6 +312,21 @@
     .about-dialog p { margin: 0; }
     .about-details { display: grid; gap: 8px; padding: 14px; border: 1px solid #d8e0e8; border-radius: 8px; }
     .about-details strong { color: #164b78; }
+    #text-prompt-dialog {
+      width: min(440px, 94vw);
+      max-width: none;
+      padding: 20px;
+      border: 1px solid #d5e1ed;
+      border-radius: 18px;
+      background: #fff;
+      color: #17324d;
+      box-shadow: 0 24px 80px #183d5a40;
+    }
+    #text-prompt-dialog::backdrop { background: #17212bcc; }
+    #text-prompt-form { display: grid; gap: 14px; }
+    #text-prompt-form h2 { margin: 0; }
+    .text-prompt-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    body[data-theme="dark"] #text-prompt-dialog { border-color: #587087; background: #203244; color: #f3f7fb; }
     #main-pdf-preview-pages {
       width: 100%;
       height: 72vh;
@@ -1250,6 +1265,20 @@
       </div>
     </nav>
 
+    <dialog id="text-prompt-dialog" aria-labelledby="text-prompt-title">
+      <form id="text-prompt-form">
+        <h2 id="text-prompt-title"></h2>
+        <div class="field">
+          <label id="text-prompt-label" for="text-prompt-input"></label>
+          <input id="text-prompt-input" type="text" required autocomplete="off">
+        </div>
+        <div class="text-prompt-actions">
+          <button id="text-prompt-cancel" class="secondary" type="button">Zrušit</button>
+          <button type="submit">Potvrdit</button>
+        </div>
+      </form>
+    </dialog>
+
     <section id="about-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
       <div class="preview-dialog about-dialog">
         <div class="preview-dialog-header">
@@ -1555,7 +1584,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.7.2";
+    const APP_VERSION = "0.7.3";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1634,7 +1663,7 @@
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.7.2";
+    const APPLICATION_VERSION = "0.7.3";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -1922,6 +1951,10 @@
     let filenameTemplate = loadFilenameTemplate();
     let pdfFilenameTemplate = loadPdfFilenameTemplate();
     let dfqParentPath = localStorage.getItem(DFQ_PARENT_PATH_STORAGE_KEY) || DEFAULT_DFQ_PARENT_PATH;
+    const textPromptDialog = document.querySelector("#text-prompt-dialog");
+    const textPromptForm = document.querySelector("#text-prompt-form");
+    const textPromptInput = document.querySelector("#text-prompt-input");
+    let textPromptResolver = null;
     let parts = loadParts();
     let operators = loadOperators();
     let selectedPartId = parts.some((part) => part.id === localStorage.getItem(`${PARTS_STORAGE_KEY}-selected`))
@@ -1944,9 +1977,9 @@
       return parts.find((part) => part.id === editedPartId) || parts[0];
     }
 
-    function persistParts() {
-      localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(parts));
-      localStorage.setItem(`${PARTS_STORAGE_KEY}-selected`, selectedPartId);
+    function persistParts(nextParts = parts, nextSelectedPartId = selectedPartId) {
+      localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(nextParts));
+      localStorage.setItem(`${PARTS_STORAGE_KEY}-selected`, nextSelectedPartId);
     }
 
     function migrateCharacteristicNominal(characteristics) {
@@ -3858,12 +3891,56 @@
       }
     });
 
-    function editOperator(index) {
+    function requestTextInput(title, label, value = "") {
+      if (textPromptResolver) {
+        throw new Error("Jiný vstupní dialog už je otevřený.");
+      }
+      document.querySelector("#text-prompt-title").textContent = title;
+      document.querySelector("#text-prompt-label").textContent = label;
+      textPromptInput.value = value;
+      textPromptInput.setCustomValidity("");
+      return new Promise((resolve) => {
+        textPromptResolver = resolve;
+        textPromptDialog.showModal();
+        textPromptInput.focus();
+        textPromptInput.select();
+      });
+    }
+
+    function closeTextInput(value = null) {
+      if (!textPromptResolver) {
+        return;
+      }
+      const resolve = textPromptResolver;
+      textPromptResolver = null;
+      textPromptDialog.close();
+      textPromptInput.value = "";
+      resolve(value);
+    }
+
+    textPromptForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!textPromptInput.value.trim()) {
+        textPromptInput.setCustomValidity("Zadejte hodnotu.");
+        textPromptInput.reportValidity();
+        return;
+      }
+      textPromptInput.setCustomValidity("");
+      closeTextInput(textPromptInput.value);
+    });
+    textPromptInput.addEventListener("input", () => textPromptInput.setCustomValidity(""));
+    document.querySelector("#text-prompt-cancel").addEventListener("click", () => closeTextInput());
+    textPromptDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeTextInput();
+    });
+
+    async function editOperator(index) {
       const currentName = operators[index];
       if (currentName === undefined) {
         return;
       }
-      const enteredName = window.prompt("Upravte jméno obsluhy:", currentName);
+      const enteredName = await requestTextInput("Upravit obsluhu", "Jméno obsluhy", currentName);
       if (enteredName === null) {
         return;
       }
@@ -3948,39 +4025,50 @@
       }
     }
 
-    document.querySelector("#add-part").addEventListener("click", () => {
-      const name = window.prompt("Zadejte označení nového dílu:");
-      if (!name?.trim()) {
+    document.querySelector("#add-part").addEventListener("click", async () => {
+      const name = await requestTextInput("Založit nový díl", "Označení nového dílu");
+      if (name === null) {
         return;
       }
-      const cleanName = name.trim();
-      const source = editedPart();
-      const id = `part-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const part = {
-        id,
-        name: cleanName,
-        header: {
-          ...source.header,
-          partName: cleanName,
-          articleNumber: "",
-          drawingNumber: "",
-          drawingRevision: "",
-          drawingStatus: "",
-          reportNumber: "",
-          program: `Rz - ${cleanName}`
-        },
-        characteristics: structuredClone(source.characteristics)
-      };
-      parts.push(part);
-      selectedPartId = id;
-      editedPartId = id;
-      persistParts();
-      renderPartOptions();
-      renderPartHeaderFields();
-      renderCharacteristics();
-      renderMeasurements();
-      partsStatus.textContent = "Nový díl byl založen. Doplňte jeho hlavičku a zkontrolujte charakteristiky.";
-      showSettingsTab("header");
+      partsStatus.className = "hint";
+      try {
+        const cleanName = safeLine(name, "Označení dílu");
+        if (!cleanName) {
+          throw new Error("Zadejte označení nového dílu.");
+        }
+        const source = editedPart();
+        const id = `part-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const part = {
+          id,
+          name: cleanName,
+          header: {
+            ...source.header,
+            partName: cleanName,
+            articleNumber: "",
+            drawingNumber: "",
+            drawingRevision: "",
+            drawingStatus: "",
+            reportNumber: "",
+            program: `Rz - ${cleanName}`
+          },
+          characteristics: structuredClone(source.characteristics)
+        };
+        const nextParts = [...parts, part];
+        persistParts(nextParts, id);
+        parts = nextParts;
+        selectedPartId = id;
+        editedPartId = id;
+        renderPartOptions();
+        renderPartHeaderFields();
+        renderCharacteristics();
+        renderMeasurements();
+        partsStatus.textContent = "Nový díl byl založen. Doplňte jeho hlavičku a zkontrolujte charakteristiky.";
+        partsStatus.className = "hint success";
+        showSettingsTab("header");
+      } catch (error) {
+        partsStatus.textContent = `Nový díl se nepodařilo založit: ${error.message}`;
+        partsStatus.className = "hint error";
+      }
     });
 
     document.querySelector("#save-part-header").addEventListener("click", () => {

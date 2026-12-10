@@ -1,6 +1,6 @@
-# Uživatelský návod – Měření drsnosti
+# Uživatelský návod – PlanCheck
 
-Verze 0.7.2
+Verze 0.7.3
 
 ## 1. K čemu aplikace slouží
 
@@ -28,7 +28,7 @@ Pokud cílová složka není vybraná, aplikace nabídne stažení souboru obvyk
 
 Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číselníků a parametrů používaných při exportu.
 
-- **Díly:** založte, upravte nebo odeberte výrobek. Každý díl má vlastní hlavičku a seznam charakteristik.
+- **Díly:** klikněte na **Založit nový díl** a zadejte jeho označení. Nový díl převezme nastavení aktuálně upravovaného dílu; jeho hlavičku a charakteristiky pak můžete upravit samostatně.
 - **Hlavička:** vyplňte údaje výrobku, které se mají uvádět ve výstupních souborech a protokolu.
 - **Charakteristiky:** nastavte číslo, název, typ, jednotku a toleranční meze každé měřené položky. Dolní mez nesmí být vyšší než horní mez.
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.

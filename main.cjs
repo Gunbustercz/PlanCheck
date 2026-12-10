@@ -348,7 +348,7 @@ function createWindow() {
     }
     return { action: "deny" };
   });
-  mainWindow.loadFile(path.join(__dirname, "Měření Drsností.html"));
+  mainWindow.loadFile(path.join(__dirname, "index.html"));
 }
 
 ipcMain.handle("directory:get", (_event, kind) => getDirectoryInfo(kind));

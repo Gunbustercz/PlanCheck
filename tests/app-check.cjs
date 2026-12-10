@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(root, "Měření Drsností.html"), "utf8");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 
@@ -24,9 +24,11 @@ assert.doesNotMatch(appHeader, /Zkušební plán|Prüfplan/, "Hlavní hlavička 
 assert.match(appHeader, /class="hero-graphic"/, "Hlavní hlavička musí obsahovat ilustrační grafiku.");
 assert.match(html, /about-license/, "Licence musí být dostupná v záložce O aplikaci.");
 assert.doesNotMatch(html, /language-select/, "Přepínač jazyků nesmí být součástí aplikace.");
+assert.match(html, /id="text-prompt-dialog"/, "Vstupní dialog musí fungovat i v Electronu.");
+assert.doesNotMatch(html, /window\.prompt/, "Textové vstupy nesmí záviset na nativním promptu.");
 assert.match(html, /passwordInput\.readOnly = false/, "Pole hesla musí být po otevření opětovně upravitelné.");
 assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat automatickou aktualizaci ZIP.");
-assert.ok(fs.existsSync(path.join(root, "Příprava nového dílu.html")), "Příprava dílu musí být součástí projektu.");
-assert.ok(packageJson.build.files.includes("Příprava nového dílu.html"), "Příprava dílu musí být ve Windows balíku.");
+assert.ok(packageJson.build.files.includes("index.html"), "Hlavní stránka musí být součástí Windows balíku.");
+assert.match(main, /loadFile\(path\.join\(__dirname, "index\.html"\)\)/, "Electron musí načítat hlavní stránku aplikace.");
 
 console.log("Kontrola aplikace: OK");
