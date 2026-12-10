@@ -68,6 +68,7 @@ Nová instalace začíná **bez předvyplněných dílů a obsluh** – založte
 5. Zkontrolujte **Náhled PDF** a klikněte na **Potvrdit výsledky** – vznikne DFQ i PDF.
 
 Podrobný návod: [MANUAL.md](./MANUAL.md).
+Příručka pro zaškolení obsluhy včetně obrázků: [PDF](./docs/PlanCheck-skoleni-obsluhy.pdf).
 
 ## Vývoj a sestavení
 
