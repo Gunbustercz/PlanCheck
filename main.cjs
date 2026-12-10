@@ -13,9 +13,10 @@ let language = "cs";
 
 const MESSAGES_EN = {
   "Neplatný typ cílové složky.": "Invalid target folder type.",
-  "Vyberte cílovou složku pro DFQ (podsložka FG4)": "Select the DFQ target folder (FG4 subfolder)",
+  "Vyberte cílovou složku pro DFQ": "Select the DFQ target folder",
   "Vyberte složku pro PDF": "Select the PDF folder",
   "Neplatný název výstupního souboru.": "Invalid output file name.",
+  "Neplatné nastavení podsložky FG4.": "Invalid FG4 subfolder setting.",
   "Obsah souboru má neplatný formát.": "The file content has an invalid format.",
   "Cílová složka není vybraná. Vyberte ji v nastavení aplikace.": "No target folder is selected. Select it in the application settings.",
   "Vybraná cílová cesta DFQ není složka.": "The selected DFQ target path is not a folder.",
@@ -81,7 +82,7 @@ async function getDirectoryInfo(kind) {
   }
   return {
     name: path.basename(directoryPath),
-    targetName: kind === "dfq" ? "FG4" : path.basename(directoryPath),
+    targetName: path.basename(directoryPath),
     parentPath: kind === "dfq" ? directoryPath : null
   };
 }
@@ -104,7 +105,7 @@ async function selectDirectory(kind, requestedDefaultPath) {
   }
 
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: L(kind === "dfq" ? "Vyberte cílovou složku pro DFQ (podsložka FG4)" : "Vyberte složku pro PDF"),
+    title: L(kind === "dfq" ? "Vyberte cílovou složku pro DFQ" : "Vyberte složku pro PDF"),
     defaultPath,
     properties: ["openDirectory", "createDirectory"]
   });
@@ -119,7 +120,7 @@ async function selectDirectory(kind, requestedDefaultPath) {
 
   return {
     name: path.basename(selectedPath),
-    targetName: kind === "dfq" ? "FG4" : path.basename(selectedPath),
+    targetName: path.basename(selectedPath),
     parentPath: kind === "dfq" ? selectedPath : null
   };
 }
@@ -131,8 +132,11 @@ async function clearDirectory(kind) {
   await writeDirectories(directories);
 }
 
-async function writeOutputFile(kind, filename, data) {
+async function writeOutputFile(kind, filename, data, useFg4Subfolder = false) {
   assertDirectoryKind(kind);
+  if (typeof useFg4Subfolder !== "boolean") {
+    throw new Error(L("Neplatné nastavení podsložky FG4."));
+  }
   if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
     throw new Error(L("Neplatný název výstupního souboru."));
   }
@@ -150,8 +154,10 @@ async function writeOutputFile(kind, filename, data) {
     if (!stat.isDirectory()) {
       throw new Error(L("Vybraná cílová cesta DFQ není složka."));
     }
-    directoryPath = path.join(directoryPath, "FG4");
-    await fs.mkdir(directoryPath, { recursive: true });
+    if (useFg4Subfolder) {
+      directoryPath = path.join(directoryPath, "FG4");
+      await fs.mkdir(directoryPath, { recursive: true });
+    }
   }
   const contents = Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
   await fs.writeFile(path.join(directoryPath, filename), contents);
@@ -381,7 +387,8 @@ function createWindow() {
 ipcMain.handle("directory:get", (_event, kind) => getDirectoryInfo(kind));
 ipcMain.handle("directory:select", (_event, kind, defaultPath) => selectDirectory(kind, defaultPath));
 ipcMain.handle("directory:clear", (_event, kind) => clearDirectory(kind));
-ipcMain.handle("file:write", (_event, kind, filename, data) => writeOutputFile(kind, filename, data));
+ipcMain.handle("file:write", (_event, kind, filename, data, useFg4Subfolder) =>
+  writeOutputFile(kind, filename, data, useFg4Subfolder));
 ipcMain.handle("backup:getDirectory", () => getBackupDirectory());
 ipcMain.handle("backup:selectDirectory", (_event, defaultPath) => selectBackupDirectory(defaultPath));
 ipcMain.handle("backup:save", (_event, filename, content) => saveBackupFile(filename, content));

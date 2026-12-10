@@ -22,7 +22,7 @@ Tlačítko **Vyčistit formulář** vymaže sériové číslo a všechny naměř
 
 ## 3. Kam se soubory ukládají
 
-V záložce **Nastavení** vyberte cílové složky v částech **Nastavení DFQ** a **Nastavení PDF**. Pro DFQ vyberte nadřazenou složku; aplikace do ní uloží soubor v podsložce `FG4` (v případě potřeby ji vytvoří). PDF se ukládá do samostatně vybrané složky.
+V záložce **Nastavení** vyberte cílové složky v částech **Nastavení DFQ** a **Nastavení PDF**. Pro DFQ vyberte cílovou složku. Ve výchozím stavu se soubor ukládá přímo do ní. Chcete-li ukládat do podsložky `FG4`, zapněte volbu **Ukládat soubory DFQ do podsložky FG4** a změnu uložte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Podsložka se při ukládání vytvoří, pokud ještě neexistuje. PDF se ukládá do samostatně vybrané složky.
 
 Pokud cílová složka není vybraná, aplikace nabídne stažení souboru obvyklým způsobem. Výběr cílových složek se ukládá v uživatelských datech aplikace a není součástí zálohy nastavení.
 

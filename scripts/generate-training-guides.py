@@ -792,9 +792,11 @@ def administrator_pages(language):
                 ),
                 p("DFQ destination", "SubTitle"),
                 p(
-                    "Select the parent folder. PlanCheck writes DFQ files into "
-                    "its <b>FG4</b> subfolder, creating it if needed. Confirm "
-                    "the account has permission to write there.",
+                    "Select the target folder. By default, DFQ files are saved "
+                    "directly in it. To use an <b>FG4</b> subfolder, enable "
+                    "<b>Save DFQ files in an FG4 subfolder</b> in DFQ settings "
+                    "and save the settings; PlanCheck creates the subfolder if "
+                    "needed. Confirm the account has permission to write there.",
                 ),
                 callout(
                     "Export mapping must be tested",
@@ -819,7 +821,7 @@ def administrator_pages(language):
                 table(
                     ["Output", "Destination behaviour"],
                     [
-                        ["DFQ", "Saved under the selected parent folder's FG4 subfolder."],
+                        ["DFQ", "Saved directly in the selected folder by default; the optional FG4 subfolder setting changes the destination."],
                         ["PDF", "Saved in its separately selected folder."],
                         ["No destination selected", "The application uses its normal download/save flow; verify the actual destination."],
                     ],
@@ -963,9 +965,11 @@ def administrator_pages(language):
             ),
             p("Cílová složka DFQ", "SubTitle"),
             p(
-                "Vyberte nadřazenou složku. PlanCheck ukládá DFQ do její "
-                "podsložky <b>FG4</b>, kterou v případě potřeby vytvoří. Ověřte "
-                "oprávnění účtu k zápisu.",
+                "Vyberte cílovou složku. Ve výchozím stavu se DFQ ukládá "
+                "přímo do ní. Chcete-li použít podsložku <b>FG4</b>, zapněte "
+                "v nastavení DFQ volbu <b>Ukládat soubory DFQ do podsložky "
+                "FG4</b> a nastavení uložte; PlanCheck podsložku v případě "
+                "potřeby vytvoří. Ověřte oprávnění účtu k zápisu.",
             ),
             callout(
                 "Mapování exportu otestujte",
@@ -989,7 +993,7 @@ def administrator_pages(language):
             table(
                 ["Výstup", "Chování cílové složky"],
                 [
-                    ["DFQ", "Uloží se do podsložky FG4 vybrané nadřazené složky."],
+                    ["DFQ", "Ve výchozím stavu se uloží přímo do vybrané složky; volbou v nastavení lze použít podsložku FG4."],
                     ["PDF", "Uloží se do samostatně vybrané složky."],
                     ["Bez vybrané složky", "Použije se běžný způsob stažení/uložení; ověřte skutečné umístění."],
                 ],

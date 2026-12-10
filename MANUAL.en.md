@@ -22,7 +22,7 @@ The **Clear form** button clears the serial number and all measured values. The 
 
 ## 3. Where the files are saved
 
-In the **Settings** tab, select the target folders in the **DFQ settings** and **PDF settings** sections. For DFQ, select a parent folder; the application saves the file in its `FG4` subfolder (creating it if needed). The PDF is saved to a separately selected folder.
+In the **Settings** tab, select the target folders in the **DFQ settings** and **PDF settings** sections. For DFQ, select the target folder. By default, the file is saved directly in that folder. To use an `FG4` subfolder, enable **Save DFQ files in an FG4 subfolder** and click **Save DFQ settings and file name**. The subfolder is created during saving if it does not exist. The PDF is saved to a separately selected folder.
 
 If no target folder is selected, the application offers the file for download the usual way. The selection of target folders is stored in the application's user data and is not part of the settings backup.
 

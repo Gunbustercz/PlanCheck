@@ -309,5 +309,6 @@
   },
   "filenameTemplate": "{{partName}}_{{timestamp}}",
   "pdfFilenameTemplate": "{{partName}}_{{timestamp}}",
+  "dfqUseFg4Subfolder": false,
   "operators": []
 }

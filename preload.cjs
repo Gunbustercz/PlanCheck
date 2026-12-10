@@ -4,7 +4,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getDirectory: (kind) => ipcRenderer.invoke("directory:get", kind),
   selectDirectory: (kind, defaultPath) => ipcRenderer.invoke("directory:select", kind, defaultPath),
   clearDirectory: (kind) => ipcRenderer.invoke("directory:clear", kind),
-  writeFile: (kind, filename, data) => ipcRenderer.invoke("file:write", kind, filename, data),
+  writeFile: (kind, filename, data, useFg4Subfolder) =>
+    ipcRenderer.invoke("file:write", kind, filename, data, useFg4Subfolder),
   getBackupDirectory: () => ipcRenderer.invoke("backup:getDirectory"),
   selectBackupDirectory: (defaultPath) => ipcRenderer.invoke("backup:selectDirectory", defaultPath),
   saveBackup: (filename, content) => ipcRenderer.invoke("backup:save", filename, content),

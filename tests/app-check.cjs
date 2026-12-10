@@ -3,10 +3,12 @@
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
+const preload = fs.readFileSync(path.join(root, "preload.cjs"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const defaultSettings = JSON.parse(fs.readFileSync(path.join(root, "default-settings.json"), "utf8"));
 
@@ -20,6 +22,14 @@ assert.match(html, /id="pdf-header-subtitle"/, "Nastavení PDF musí umožňovat
 assert.doesNotMatch(html, /Artikelnummer|Zeichnungsnummer|Zeichnungsstand/, "Hlavička dílu nesmí zobrazovat německé popisky v závorkách.");
 assert.deepEqual(defaultSettings.parts, [], "Výchozí instalace nesmí obsahovat předvyplněné díly.");
 assert.deepEqual(defaultSettings.operators, [], "Výchozí instalace nesmí obsahovat předvyplněné obsluhy.");
+assert.equal(defaultSettings.dfqUseFg4Subfolder, false, "Ukládání DFQ do podsložky FG4 musí být ve výchozím stavu vypnuté.");
+assert.match(html, /id="dfq-use-fg4-subfolder" type="checkbox"/, "Nastavení DFQ musí obsahovat volbu podsložky FG4.");
+assert.match(html, /data\.dfqUseFg4Subfolder = data\.dfqUseFg4Subfolder \?\? false/, "Starší zálohy bez volby FG4 musí zůstat kompatibilní.");
+assert.match(html, /DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY, String\(data\.dfqUseFg4Subfolder\)/, "Záloha musí obnovit nastavení podsložky FG4.");
+assert.match(html, /dfqParentPath,\s*dfqUseFg4Subfolder,/, "Export zálohy musí obsahovat nastavení podsložky FG4.");
+assert.match(html, /kind === "dfq" && useFg4Subfolder\s*\?\s*await directory\.getDirectoryHandle\("FG4"/, "Prohlížeč smí použít podsložku FG4 pouze při zapnuté volbě.");
+assert.match(main, /if \(useFg4Subfolder\) \{\s*directoryPath = path\.join\(directoryPath, "FG4"\)/, "Electron smí použít podsložku FG4 pouze při zapnuté volbě.");
+assert.match(preload, /writeFile: \(kind, filename, data, useFg4Subfolder\)/, "Preload musí předat volbu podsložky do Electronu.");
 assert.match(html, /function updateMeasurementAvailability/, "Prázdný seznam dílů a obsluh musí zobrazit pokyny pro první nastavení.");
 assert.doesNotMatch(html, /Statorhuelse|Koranda Štěpán|Bartošík Pavel|Nagy Petr|Chlup Jan/, "Výchozí kód nesmí obsahovat původní díly ani jména obsluh.");
 assert.match(html, /function persistPdfHeader/, "Hlavička PDF musí mít vlastní ukládání.");
@@ -58,4 +68,65 @@ assert.ok(packageJson.build.files.includes("i18n.js") && packageJson.build.files
 assert.match(html, /id="toggle-language"/, "Aplikace musí mít přepínač jazyka.");
 assert.match(html, /drawBrandLogo = \(context/, "PDF musí používat logo aplikace.");
 
-console.log("Kontrola aplikace: OK");
+async function checkOutputDirectories() {
+  const writes = [];
+  const directory = (name) => ({
+    queryPermission: async () => "granted",
+    getDirectoryHandle: async (child) => {
+      writes.push(`mkdir:${child}`);
+      return directory(child);
+    },
+    getFileHandle: async (filename) => ({
+      createWritable: async () => ({
+        write: async () => writes.push(`write:${name}/${filename}`),
+        close: async () => {}
+      })
+    })
+  });
+  const browserStart = html.indexOf("async function saveToSelectedDirectory(");
+  const browserEnd = html.indexOf("\n    function downloadBlob(", browserStart);
+  assert.ok(browserStart >= 0 && browserEnd > browserStart);
+  const save = vm.runInNewContext(`(${html.slice(browserStart, browserEnd)})`, {
+    window: {}, dfqUseFg4Subfolder: false
+  });
+  const target = directory("root");
+  await save(new Blob(["data"]), "direct.dfq", target, "dfq", false);
+  await save(new Blob(["data"]), "nested.dfq", target, "dfq", true);
+  await save(new Blob(["data"]), "report.pdf", target, "pdf", true);
+  assert.deepEqual(writes, [
+    "write:root/direct.dfq", "mkdir:FG4", "write:FG4/nested.dfq", "write:root/report.pdf"
+  ]);
+
+  const electronWrites = [];
+  const electronStart = main.indexOf("async function writeOutputFile(");
+  const electronEnd = main.indexOf("\nfunction executableDirectory()", electronStart);
+  assert.ok(electronStart >= 0 && electronEnd > electronStart);
+  const write = vm.runInNewContext(`(${main.slice(electronStart, electronEnd)})`, {
+    assertDirectoryKind: () => {},
+    L: (message) => message,
+    path,
+    fs: {
+      stat: async () => ({ isDirectory: () => true }),
+      mkdir: async (folder) => electronWrites.push(`mkdir:${folder}`),
+      writeFile: async (filename) => electronWrites.push(`write:${filename}`)
+    },
+    readDirectories: async () => ({ dfq: "/output", pdf: "/pdf" }),
+    Buffer, ArrayBuffer
+  });
+  const contents = Buffer.from("data");
+  await write("dfq", "direct.dfq", contents);
+  await write("dfq", "nested.dfq", contents, true);
+  await write("pdf", "report.pdf", contents, true);
+  await assert.rejects(() => write("dfq", "invalid.dfq", contents, "true"), /FG4/);
+  assert.deepEqual(electronWrites, [
+    `write:${path.join("/output", "direct.dfq")}`, `mkdir:${path.join("/output", "FG4")}`,
+    `write:${path.join("/output", "FG4", "nested.dfq")}`, `write:${path.join("/pdf", "report.pdf")}`
+  ]);
+}
+
+checkOutputDirectories().then(() => {
+  console.log("Kontrola aplikace: OK");
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

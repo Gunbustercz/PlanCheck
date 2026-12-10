@@ -102,6 +102,9 @@
     .header-section { padding: 16px; border: 1px solid #d8e0e8; border-radius: 8px; }
     .header-section h2 { margin: 0 0 12px; }
     .field, .measurement { display: grid; gap: 6px; min-width: 0; }
+    .checkbox-setting { display: flex; align-items: center; gap: 10px; }
+    .checkbox-setting input { width: auto; min-height: auto; }
+    .checkbox-setting span { font-weight: 600; }
     .field small { color: #526170; font-weight: 400; }
     .measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
@@ -1481,7 +1484,12 @@
         <section class="header-section">
           <h2>Složka pro ukládání DFQ</h2>
           <p id="directory-status" class="hint" role="status">Není vybrána složka. Soubory se stáhnou obvyklým způsobem v prohlížeči.</p>
-          <p class="hint">Vyberte složku, do které chcete DFQ ukládat. Při ukládání programu vytvoří nebo použije její podsložku <code>FG4</code>. Výchozí cestu lze upravit níže.</p>
+          <p class="hint">Vyberte složku, do které chcete DFQ ukládat. Podle volby níže se soubor uloží přímo do ní, nebo do podsložky FG4. Výchozí cestu lze upravit níže.</p>
+          <label class="checkbox-setting" for="dfq-use-fg4-subfolder">
+            <input id="dfq-use-fg4-subfolder" type="checkbox">
+            <span>Ukládat soubory DFQ do podsložky FG4</span>
+          </label>
+          <p class="hint">Je-li volba zapnutá, podsložka FG4 se při ukládání vytvoří, pokud ještě neexistuje. Ve výchozím stavu je volba vypnutá; změnu uložte tlačítkem Uložit nastavení DFQ a názvu souboru.</p>
           <div class="field">
             <label for="dfq-parent-path">Výchozí složka pro ukládání DFQ</label>
             <input id="dfq-parent-path" autocomplete="off">
@@ -1509,7 +1517,7 @@
       </section>
       <section id="backup-panel" class="settings-panel" hidden>
         <h2>Záloha nastavení všech dílů</h2>
-        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, nastavení DFQ včetně hodnot K2009, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.</p>
+        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, nastavení DFQ včetně hodnot K2009 a volby podsložky FG4, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.</p>
         <section class="header-section">
           <h3>Složka pro stažení záloh</h3>
           <div class="field">
@@ -1698,6 +1706,7 @@
     const PDF_HEADER_TITLE_STORAGE_KEY = "schlote-pdf-header-title-v1";
     const PDF_HEADER_SUBTITLE_STORAGE_KEY = "schlote-pdf-header-subtitle-v1";
     const DFQ_PARENT_PATH_STORAGE_KEY = "schlote-dfq-parent-path-v1";
+    const DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY = "schlote-dfq-use-fg4-subfolder-v1";
     const PARTS_STORAGE_KEY = "schlote-dfq-parts-v1";
     const OPERATORS_STORAGE_KEY = "schlote-dfq-operators-v1";
     const CHARACTERISTIC_TYPE_K2009_STORAGE_KEY = "schlote-dfq-characteristic-type-k2009-v1";
@@ -1935,6 +1944,7 @@
     let dfqSettings = loadSettings();
     let characteristicTypeK2009 = loadCharacteristicTypeK2009();
     let filenameTemplate = loadFilenameTemplate();
+    let dfqUseFg4Subfolder = localStorage.getItem(DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY) === "true";
     let pdfFilenameTemplate = loadPdfFilenameTemplate();
     let pdfHeaderTitle = loadPdfHeaderText(PDF_HEADER_TITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_TITLE, t("Hlavní nadpis"));
     let pdfHeaderSubtitle = loadPdfHeaderText(PDF_HEADER_SUBTITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_SUBTITLE, t("Podnadpis"));
@@ -1957,6 +1967,7 @@
     document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);
     document.querySelector("#pdf-header-subtitle").value = t(pdfHeaderSubtitle);
     document.querySelector("#dfq-parent-path").value = dfqParentPath;
+    document.querySelector("#dfq-use-fg4-subfolder").checked = dfqUseFg4Subfolder;
     document.querySelector("#about-version").textContent = APPLICATION_VERSION;
 
     function currentPart() {
@@ -2608,6 +2619,17 @@
       directoryStatus.className = isError ? "hint error" : "hint";
     }
 
+    function showSelectedDfqDirectoryStatus(directory, browserMode = !window.electronAPI) {
+      const message = dfqUseFg4Subfolder
+        ? browserMode
+          ? t("Vybraná složka: {0}. DFQ se uloží do podsložky FG4; prohlížeč si případně vyžádá oprávnění.", directory.name)
+          : t("Vybraná složka: {0}. Soubory DFQ se uloží do podsložky FG4.", directory.name)
+        : browserMode
+          ? t("Vybraná složka: {0}. DFQ se uloží přímo do této složky; prohlížeč si případně vyžádá oprávnění.", directory.name)
+          : t("Vybraná složka: {0}. Soubory DFQ se uloží přímo do této složky.", directory.name);
+      showDirectoryStatus(message);
+    }
+
     function showPdfDirectoryStatus(message, isError = false) {
       pdfDirectoryStatus.textContent = message;
       pdfDirectoryStatus.className = isError ? "hint error" : "hint";
@@ -2618,7 +2640,7 @@
         try {
           targetDirectory = await window.electronAPI.getDirectory("dfq");
           if (targetDirectory) {
-            showDirectoryStatus(t("Vybraná složka: {0}. Soubory DFQ se uloží do její podsložky FG4.", targetDirectory.name));
+            showSelectedDfqDirectoryStatus(targetDirectory, false);
           }
         } catch (error) {
           showDirectoryStatus(t("Uloženou složku DFQ se nepodařilo načíst: {0}", error.message), true);
@@ -2643,7 +2665,7 @@
       try {
         targetDirectory = await updateStoredDirectory("get");
         if (targetDirectory) {
-          showDirectoryStatus(t("Vybraná složka: {0}. DFQ se uloží do podsložky FG4; prohlížeč si případně vyžádá oprávnění.", targetDirectory.name));
+          showSelectedDfqDirectoryStatus(targetDirectory, true);
         }
       } catch (error) {
         showDirectoryStatus(t("Uloženou složku se nepodařilo načíst: {0}", error.message), true);
@@ -2658,12 +2680,23 @@
       }
     }
 
-    async function saveToSelectedDirectory(blob, filename, directory = targetDirectory, kind = "dfq") {
+    async function saveToSelectedDirectory(
+      blob,
+      filename,
+      directory = targetDirectory,
+      kind = "dfq",
+      useFg4Subfolder = dfqUseFg4Subfolder
+    ) {
       if (!directory) {
         return false;
       }
       if (window.electronAPI) {
-        await window.electronAPI.writeFile(kind, filename, await blob.arrayBuffer());
+        await window.electronAPI.writeFile(
+          kind,
+          filename,
+          await blob.arrayBuffer(),
+          kind === "dfq" && useFg4Subfolder
+        );
         return true;
       }
       let permission = await directory.queryPermission({ mode: "readwrite" });
@@ -2673,7 +2706,7 @@
       if (permission !== "granted") {
         throw new Error(t("Prohlížeč nepovolil zápis do vybrané složky. Zvolte jinou složku nebo zrušte její výběr."));
       }
-      const outputDirectory = kind === "dfq"
+      const outputDirectory = kind === "dfq" && useFg4Subfolder
         ? await directory.getDirectoryHandle("FG4", { create: true })
         : directory;
       const fileHandle = await outputDirectory.getFileHandle(filename, { create: true });
@@ -3594,6 +3627,10 @@
         t("Podnadpis PDF"),
         120
       );
+      data.dfqUseFg4Subfolder = data.dfqUseFg4Subfolder ?? false;
+      if (typeof data.dfqUseFg4Subfolder !== "boolean") {
+        throw new Error(t("Záloha obsahuje neplatné nastavení podsložky FG4."));
+      }
       if (data.theme !== undefined && !["light", "dark"].includes(data.theme)) {
         throw new Error(t("Záloha obsahuje neplatné nastavení vzhledu."));
       }
@@ -3665,11 +3702,12 @@
       return data;
     }
 
-    function persistDfqConfiguration(settings, nextFilenameTemplate, typeK2009Values) {
+    function persistDfqConfiguration(settings, nextFilenameTemplate, typeK2009Values, nextDfqUseFg4Subfolder) {
       const entries = [
         [STORAGE_KEY, JSON.stringify(settings)],
         [FILENAME_TEMPLATE_STORAGE_KEY, nextFilenameTemplate],
-        [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(typeK2009Values)]
+        [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(typeK2009Values)],
+        [DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY, String(nextDfqUseFg4Subfolder)]
       ];
       let previousValues;
       try {
@@ -3734,6 +3772,7 @@
         [PDF_HEADER_TITLE_STORAGE_KEY, data.pdfHeaderTitle],
         [PDF_HEADER_SUBTITLE_STORAGE_KEY, data.pdfHeaderSubtitle],
         [DFQ_PARENT_PATH_STORAGE_KEY, data.dfqParentPath],
+        [DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY, String(data.dfqUseFg4Subfolder)],
         [OPERATORS_STORAGE_KEY, JSON.stringify(data.operators)],
         [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(data.characteristicTypeK2009)]
       ];
@@ -4500,9 +4539,11 @@
           await updateStoredDirectory("delete", undefined, LEGACY_DIRECTORY_HANDLE_KEY);
           targetDirectory = selectedDirectory;
         }
-        showDirectoryStatus(t("Vybraná složka: {0}. Soubory DFQ se uloží do její podsložky FG4.", targetDirectory.name));
+        showSelectedDfqDirectoryStatus(targetDirectory);
         settingsStatus.className = "success";
-        settingsStatus.textContent = t("Cílová složka DFQ byla uložena. Podsložka FG4 se vytvoří při ukládání DFQ, pokud ještě neexistuje.");
+        settingsStatus.textContent = dfqUseFg4Subfolder
+          ? t("Cílová složka DFQ byla uložena. Podsložka FG4 se vytvoří při ukládání DFQ, pokud ještě neexistuje.")
+          : t("Cílová složka DFQ byla uložena. Soubory se budou ukládat přímo do této složky.");
       } catch (error) {
         if (error.name === "AbortError") {
           return;
@@ -4633,16 +4674,21 @@
       try {
         const nextSettings = collectSettings();
         const nextTypeK2009Values = collectCharacteristicTypeK2009();
+        const nextDfqUseFg4Subfolder = document.querySelector("#dfq-use-fg4-subfolder").checked;
         const nextFilenameTemplate = validateFilenameTemplate(
           document.querySelector("#dfq-filename-template").value
         );
         validateSettings(nextSettings);
-        persistDfqConfiguration(nextSettings, nextFilenameTemplate, nextTypeK2009Values);
+        persistDfqConfiguration(nextSettings, nextFilenameTemplate, nextTypeK2009Values, nextDfqUseFg4Subfolder);
         dfqSettings = nextSettings;
         characteristicTypeK2009 = nextTypeK2009Values;
         filenameTemplate = nextFilenameTemplate;
+        dfqUseFg4Subfolder = nextDfqUseFg4Subfolder;
+        if (targetDirectory) {
+          showSelectedDfqDirectoryStatus(targetDirectory);
+        }
         settingsStatus.className = "success";
-        settingsStatus.textContent = t("Nastavení DFQ, hodnoty K2009 i název souboru byly uloženy v tomto prohlížeči.");
+        settingsStatus.textContent = t("Nastavení DFQ, hodnoty K2009, název souboru i volba podsložky FG4 byly uloženy.");
         showSettingsSaveToast(t("Nastavení DFQ bylo uložené."));
         renderSettings();
       } catch (error) {
@@ -4652,29 +4698,40 @@
     });
 
     document.querySelector("#reset-settings").addEventListener("click", () => {
-      if (!window.confirm(t("Opravdu obnovit výchozí nastavení DFQ, hodnoty K2009 a název souboru? Vaše úpravy budou nahrazeny."))) {
+      if (!window.confirm(t("Opravdu obnovit výchozí nastavení DFQ, hodnoty K2009, název souboru a volbu podsložky FG4? Vaše úpravy budou nahrazeny."))) {
         return;
       }
       try {
         const previousDfqSettings = structuredClone(dfqSettings);
         const previousTypeK2009Values = structuredClone(characteristicTypeK2009);
         const previousFilenameTemplate = filenameTemplate;
+        const previousDfqUseFg4Subfolder = dfqUseFg4Subfolder;
         const defaultDfqSettings = structuredClone(defaultSettings);
         const defaultTypeK2009Values = { ...defaultCharacteristicTypeK2009 };
-        persistDfqConfiguration(defaultDfqSettings, DEFAULT_FILENAME_TEMPLATE, defaultTypeK2009Values);
+        persistDfqConfiguration(defaultDfqSettings, DEFAULT_FILENAME_TEMPLATE, defaultTypeK2009Values, false);
         dfqSettings = defaultDfqSettings;
         characteristicTypeK2009 = defaultTypeK2009Values;
         filenameTemplate = DEFAULT_FILENAME_TEMPLATE;
+        dfqUseFg4Subfolder = false;
+        document.querySelector("#dfq-use-fg4-subfolder").checked = false;
         document.querySelector("#dfq-filename-template").value = filenameTemplate;
+        if (targetDirectory) {
+          showSelectedDfqDirectoryStatus(targetDirectory);
+        }
         renderSettings();
         settingsStatus.className = "success";
         settingsStatus.textContent = t("Bylo obnoveno výchozí nastavení DFQ.");
         showSettingsSaveToast(t("Výchozí nastavení DFQ bylo obnoveno."), false, () => {
-          persistDfqConfiguration(previousDfqSettings, previousFilenameTemplate, previousTypeK2009Values);
+          persistDfqConfiguration(previousDfqSettings, previousFilenameTemplate, previousTypeK2009Values, previousDfqUseFg4Subfolder);
           dfqSettings = previousDfqSettings;
           characteristicTypeK2009 = previousTypeK2009Values;
           filenameTemplate = previousFilenameTemplate;
+          dfqUseFg4Subfolder = previousDfqUseFg4Subfolder;
+          document.querySelector("#dfq-use-fg4-subfolder").checked = previousDfqUseFg4Subfolder;
           document.querySelector("#dfq-filename-template").value = filenameTemplate;
+          if (targetDirectory) {
+            showSelectedDfqDirectoryStatus(targetDirectory);
+          }
           renderSettings();
           settingsStatus.className = "success";
           settingsStatus.textContent = t("Obnovení výchozího nastavení DFQ bylo vráceno zpět.");
@@ -4702,6 +4759,7 @@
           pdfHeaderTitle,
           pdfHeaderSubtitle,
           dfqParentPath,
+          dfqUseFg4Subfolder,
           operators,
           theme: document.body.dataset.theme === "dark" ? "dark" : "light"
         };
@@ -4840,7 +4898,7 @@
         }
 
         const backup = validateBackup(imported);
-        if (!window.confirm(t("Importovat {0} dílů a {1} obsluh? Stávající nastavení včetně hodnot K2009 a názvů souborů DFQ/PDF budou nahrazena.", backup.parts.length, backup.operators.length))) {
+        if (!window.confirm(t("Importovat {0} dílů a {1} obsluh? Stávající nastavení včetně hodnot K2009, volby podsložky FG4 a názvů souborů DFQ/PDF budou nahrazena.", backup.parts.length, backup.operators.length))) {
           backupStatus.textContent = t("Import zálohy byl zrušen.");
           return;
         }
@@ -4853,6 +4911,11 @@
         pdfHeaderTitle = backup.pdfHeaderTitle;
         pdfHeaderSubtitle = backup.pdfHeaderSubtitle;
         dfqParentPath = backup.dfqParentPath;
+        dfqUseFg4Subfolder = backup.dfqUseFg4Subfolder;
+        document.querySelector("#dfq-use-fg4-subfolder").checked = dfqUseFg4Subfolder;
+        if (targetDirectory) {
+          showSelectedDfqDirectoryStatus(targetDirectory);
+        }
         document.querySelector("#dfq-filename-template").value = filenameTemplate;
         document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
         document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);
@@ -4893,6 +4956,7 @@
       window.clearTimeout(statusTimeout);
       status.className = "";
       status.textContent = "";
+      const dfqUseFg4SubfolderForOutput = dfqUseFg4Subfolder;
       let dfqSaved = false;
       try {
         const part = currentPart();
@@ -4913,7 +4977,13 @@
         const dfqFilename = createDfqFilename(createdAt);
         const pdfBlob = await createPdf(rows, createdAt);
         const pdfFilename = createPdfFilename(createdAt);
-        const dfqSavedToDirectory = await saveToSelectedDirectory(dfqBlob, dfqFilename);
+        const dfqSavedToDirectory = await saveToSelectedDirectory(
+          dfqBlob,
+          dfqFilename,
+          targetDirectory,
+          "dfq",
+          dfqUseFg4SubfolderForOutput
+        );
         if (!dfqSavedToDirectory) {
           downloadBlob(dfqBlob, dfqFilename);
         }
@@ -4923,7 +4993,11 @@
           downloadBlob(pdfBlob, pdfFilename);
         }
         status.className = "success";
-        const dfqDestination = dfqSavedToDirectory ? t("ve složce „{0}/FG4“", targetDirectory.name) : t("stažen");
+        const dfqDestination = dfqSavedToDirectory
+          ? dfqUseFg4SubfolderForOutput
+            ? t("ve složce „{0}/FG4“", targetDirectory.name)
+            : t("ve složce „{0}“", targetDirectory.name)
+          : t("stažen");
         const pdfDestination = pdfSavedToDirectory ? t("ve složce „{0}“", pdfTargetDirectory.name) : t("stažen");
         status.textContent = t("Výsledky byly uloženy. Soubor DFQ byl {0}; protokol PDF byl {1}.", dfqDestination, pdfDestination);
         statusTimeout = window.setTimeout(() => {
@@ -4963,6 +5037,8 @@
         pdfHeaderTitle = backup.pdfHeaderTitle;
         pdfHeaderSubtitle = backup.pdfHeaderSubtitle;
         dfqParentPath = backup.dfqParentPath;
+        dfqUseFg4Subfolder = backup.dfqUseFg4Subfolder;
+        document.querySelector("#dfq-use-fg4-subfolder").checked = dfqUseFg4Subfolder;
         operators = backup.operators;
         selectedPartId = backup.selectedPartId;
         if (backup.theme) {
