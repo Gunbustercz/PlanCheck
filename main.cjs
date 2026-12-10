@@ -283,21 +283,29 @@ async function checkForUpdates() {
   if (fs && await fs.stat(path.join(appDirectory, "portable.marker")).then(() => true).catch(() => false)) {
     try {
       const latestUrl = "https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/latest.yml";
-      const latestText = await new Promise((resolve, reject) => {
-        https.get(latestUrl, (response) => {
+      const fetchText = (url, redirects = 0) => new Promise((resolve, reject) => {
+        https.get(url, (response) => {
           if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-            https.get(response.headers.location, (redirected) => {
-              let data = "";
-              redirected.on("data", (chunk) => { data += chunk; });
-              redirected.on("end", () => resolve(data));
-            }).on("error", reject);
+            response.resume();
+            if (redirects >= 5) {
+              reject(new Error("Too many redirects"));
+              return;
+            }
+            resolve(fetchText(new URL(response.headers.location, url).toString(), redirects + 1));
+            return;
+          }
+          if (response.statusCode !== 200) {
+            response.resume();
+            reject(new Error(`HTTP ${response.statusCode}`));
             return;
           }
           let data = "";
+          response.setEncoding("utf8");
           response.on("data", (chunk) => { data += chunk; });
           response.on("end", () => resolve(data));
         }).on("error", reject);
       });
+      const latestText = await fetchText(latestUrl);
       const versionMatch = latestText.match(/^version:\s*(.+)$/m);
       const latestVersion = versionMatch ? versionMatch[1].trim() : null;
       if (!latestVersion) {

@@ -1641,7 +1641,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.9.1";
+    const APP_VERSION = "0.9.2";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1723,7 +1723,7 @@
     // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě.
     const storedHeaderText = (value) => [DEFAULT_PDF_HEADER_TITLE, DEFAULT_PDF_HEADER_SUBTITLE].find((text) => t(text) === value) ?? value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.9.1";
+    const APPLICATION_VERSION = "0.9.2";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
