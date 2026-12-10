@@ -4,7 +4,7 @@ Version 0.9.2
 
 ## 1. What the application is for
 
-The application is used to enter product data and roughness measurements, check the measured values against the configured tolerances, and create a DFQ file and a PDF report.
+The application is used to enter product data and measurements (roughness, distance, diameter, radius, angle), check the measured values against the configured tolerances, and create a DFQ file and a PDF report.
 
 A new installation starts without any pre-filled parts or operators. Before measuring, create a part, set its header and characteristics, and add at least one operator.
 

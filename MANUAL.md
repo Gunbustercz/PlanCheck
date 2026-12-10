@@ -4,7 +4,7 @@ Verze 0.9.2
 
 ## 1. K čemu aplikace slouží
 
-Aplikace slouží k zadání údajů o výrobku a měření drsnosti, kontrole naměřených hodnot vůči nastaveným tolerancím a vytvoření souboru DFQ a protokolu PDF.
+Aplikace slouží k zadání údajů o výrobku a měření (drsnost, vzdálenost, průměr, rádius, úhel), kontrole naměřených hodnot vůči nastaveným tolerancím a vytvoření souboru DFQ a protokolu PDF.
 
 Nová instalace začíná bez předvyplněných dílů a obsluh. Před měřením založte díl, nastavte jeho hlavičku a charakteristiky a přidejte alespoň jednu obsluhu.
 

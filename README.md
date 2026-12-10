@@ -7,7 +7,7 @@
 **Kontrola měření a kvality · Measurement and quality control**
 
 ![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-0.9.2-2f6fb3)
-![Platforma / Platform](https://img.shields.io/badge/platform-Windows-0078d4)
+![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
 
@@ -21,12 +21,12 @@
 
 # 🇨🇿 Česky
 
-PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měření drsnosti, automatické vyhodnocení vůči tolerancím a tvorbu **souborů DFQ** a **PDF protokolů**. Je určena pro pracoviště, kde se naměřené hodnoty zapisují ručně a výstupy musí navazovat na další systém (např. Q-DAS).
+PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měření (**drsnost, vzdálenost, průměr, rádius, úhel**), automatické vyhodnocení vůči tolerancím a tvorbu **souborů DFQ** a **PDF protokolů**. Je určena pro pracoviště, kde se naměřené hodnoty zapisují ručně a výstupy musí navazovat na další systém (např. Q-DAS).
 
 ## Hlavní funkce
 
 - **Rychlé zadání měření** – výběr dílu a obsluhy, sériové číslo, naměřené hodnoty; po každé hodnotě okamžité **OK / NOK** podle tolerance. Enter přeskočí na další charakteristiku.
-- **Správa dílů** – hlavička dílu, libovolný počet charakteristik, tolerance a nominální hodnoty, seznam obsluh.
+- **Správa dílů** – hlavička dílu, libovolný počet charakteristik, u každé volba typu (drsnost, vzdálenost, průměr, rádius, úhel), tolerance a nominální hodnoty, seznam obsluh.
 - **Export DFQ** – konfigurovatelné mapování polí K, hodnoty K2009 podle typu charakteristiky, šablona názvu souboru a cílová složka (podsložka `FG4`).
 - **PDF protokol** – záhlaví s logem, úprava nadpisu a podnadpisu, živý náhled před uložením, šablona názvu souboru.
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
@@ -46,7 +46,7 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 
 ## Instalace
 
-Hotové verze pro Windows jsou ke stažení v [Releases](https://github.com/Gunbustercz/PlanCheck/releases):
+Hotové verze pro Windows a Linux jsou ke stažení v [Releases](https://github.com/Gunbustercz/PlanCheck/releases):
 
 | Soubor | Popis |
 |---|---|
@@ -111,12 +111,12 @@ Aplikace je šířena pod licencí **GNU GPL v3** – úplné znění je v [LICE
 
 # 🇬🇧 English
 
-PlanCheck is a desktop application (Electron) for entering roughness measurement results, evaluating them against tolerances automatically, and creating **DFQ files** and **PDF reports**. It is designed for workstations where measured values are entered manually and the outputs must feed a downstream system (e.g. Q-DAS).
+PlanCheck is a desktop application (Electron) for entering measurement results (**roughness, distance, diameter, radius, angle**), evaluating them against tolerances automatically, and creating **DFQ files** and **PDF reports**. It is designed for workstations where measured values are entered manually and the outputs must feed a downstream system (e.g. Q-DAS).
 
 ## Key features
 
 - **Fast measurement entry** – choose a part and operator, enter the serial number and measured values; every value gets an immediate **OK / NOK** against its tolerance. Enter jumps to the next characteristic.
-- **Part management** – part header, any number of characteristics, tolerances and nominal values, operator list.
+- **Part management** – part header, any number of characteristics, each with a selectable type (roughness, distance, diameter, radius, angle), tolerances and nominal values, operator list.
 - **DFQ export** – configurable K-field mapping, K2009 values per characteristic type, file name template and target folder (`FG4` subfolder).
 - **PDF report** – header with logo, editable title and subtitle, live preview before saving, file name template.
 - **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
@@ -136,7 +136,7 @@ PlanCheck is a desktop application (Electron) for entering roughness measurement
 
 ## Installation
 
-Ready-made Windows builds are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases):
+Ready-made Windows and Linux builds are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases):
 
 | File | Description |
 |---|---|
