@@ -1108,12 +1108,12 @@
     <header class="report-heading">
       <div class="company">
         <span class="company-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 18V6m4 12V9m4 9V4m4 14v-7m4 7V8"/>
-            <path d="M2.5 20.5h19"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" fill="none"/>
+            <path d="M7.5 12.5l3 3 6-7"/>
           </svg>
         </span>
-        <span>Schlote<small>Automotive Czech s.r.o.</small></span>
+        <span>PlanCheck<small>Kontrola měření a zkušebních plánů</small></span>
       </div>
       <div class="report-title">
         <h1>Zkušební plán</h1>
@@ -1449,7 +1449,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.7.0";
+    const APP_VERSION = "0.7.1";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1528,7 +1528,7 @@
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.7.0";
+    const APPLICATION_VERSION = "0.7.1";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -2673,10 +2673,10 @@
         context.fillStyle = "#164b78";
         context.font = "bold 46px Arial, sans-serif";
         context.textBaseline = "top";
-        context.fillText("Schlote", margin + 24, 94);
+        context.fillText("PlanCheck", margin + 24, 94);
         context.fillStyle = "#526170";
         context.font = "20px Arial, sans-serif";
-        context.fillText("Automotive Czech s.r.o.", margin + 24, 151);
+        context.fillText("Kontrola měření a zkušebních plánů", margin + 24, 151);
         const dividerX = margin + 365;
         context.beginPath();
         context.moveTo(dividerX, 65);
