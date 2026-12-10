@@ -21,6 +21,8 @@ assert.match(html, /PlanCheck/, "Aplikace musí používat nový název PlanChec
 assert.match(html, /language-select/, "Aplikace musí nabídnout přepínač jazyků.");
 assert.match(html, /about-license/, "Licence musí být dostupná v záložce O aplikaci.");
 assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat automatickou aktualizaci ZIP.");
+assert.match(fs.readFileSync(path.join(root, "i18n.js"), "utf8"), /Nastavení/, "Překladový modul musí obsahovat češtinu.");
+assert.match(fs.readFileSync(path.join(root, "i18n.js"), "utf8"), /characteristic-row/, "Překlady nesmí měnit názvy charakteristik.");
 assert.ok(fs.existsSync(path.join(root, "Příprava nového dílu.html")), "Příprava dílu musí být součástí projektu.");
 assert.ok(packageJson.build.files.includes("Příprava nového dílu.html"), "Příprava dílu musí být ve Windows balíku.");
 

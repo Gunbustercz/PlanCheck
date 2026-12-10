@@ -1458,7 +1458,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.6.1.1";
+    const APP_VERSION = "0.6.1.2";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1537,7 +1537,7 @@
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.6.1.1";
+    const APPLICATION_VERSION = "0.6.1.2";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -2154,7 +2154,10 @@
 
         const spec = document.createElement("p");
         spec.className = "measurement-spec";
-        spec.textContent = `Typ ${characteristic.characteristicType} · ${characteristic.measuredQuantity} · Třída ${characteristic.class} · Toleranční meze ${characteristic.lowerLimit}–${characteristic.upperLimit}`;
+        const typeLabel = window.PlanCheckI18n?.translate("Typ") || "Typ";
+        const classLabel = window.PlanCheckI18n?.translate("Třída") || "Třída";
+        const limitsLabel = window.PlanCheckI18n?.translate("Toleranční meze") || "Toleranční meze";
+        spec.textContent = `${typeLabel} ${characteristic.characteristicType} · ${characteristic.measuredQuantity} · ${classLabel} ${characteristic.class} · ${limitsLabel} ${characteristic.lowerLimit}–${characteristic.upperLimit}`;
 
         const valueField = document.createElement("div");
         valueField.className = "field";
