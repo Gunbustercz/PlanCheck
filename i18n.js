@@ -234,6 +234,8 @@
     "Přidejte dílu alespoň jednu měřenou charakteristiku v Nastavení.": "Add at least one measured characteristic to the part in Settings.",
     "Přidejte alespoň jednu obsluhu v Nastavení → Obsluha.": "Add at least one operator in Settings → Operator.",
     "Zadejte {0} naměřených hodnot. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.": "Enter {0} measured values. OK means the value is within tolerance, NOK outside tolerance.",
+    "Zadejte {0} naměřenou hodnotu. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.": "Enter {0} measured value. OK means the value is within tolerance, NOK outside tolerance.",
+    "Zadejte {0} naměřené hodnoty. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.": "Enter {0} measured values. OK means the value is within tolerance, NOK outside tolerance.",
     "Zatím není přidaná žádná obsluha. Přidejte jméno výše.": "No operator has been added yet. Add a name above.",
     "Zatím není vytvořený žádný díl": "No part has been created yet",
     "Zatím není založený žádný díl. Začněte tlačítkem „Založit nový díl“.": "No part has been created yet. Start with the “Create new part” button.",

@@ -2118,7 +2118,14 @@
       }
       measurementHint.textContent = missing.length
         ? missing.join(" ")
-        : t("Zadejte {0} naměřených hodnot. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.", part.characteristics.length);
+        : t(
+          part.characteristics.length === 1
+            ? "Zadejte {0} naměřenou hodnotu. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci."
+            : part.characteristics.length >= 2 && part.characteristics.length <= 4
+              ? "Zadejte {0} naměřené hodnoty. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci."
+              : "Zadejte {0} naměřených hodnot. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.",
+          part.characteristics.length
+        );
       form.querySelector('button[type="submit"]').disabled = missing.length > 0;
     }
 
