@@ -1101,6 +1101,88 @@
       .part-row-actions { gap: 6px; }
       .part-row-actions button { min-height: 38px; padding: 0 12px; }
     }
+
+    .report-heading {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr) minmax(190px, 280px);
+      grid-template-rows: auto 1fr;
+      gap: 18px 24px;
+      min-height: 208px;
+      margin: 0 0 22px;
+      padding: 22px 26px;
+      overflow: hidden;
+      border: 1px solid #c5d8eb;
+      border-radius: 20px;
+      background: radial-gradient(circle at 84% 46%, #d9eafb 0, transparent 34%), linear-gradient(120deg, #f8fbff, #edf5fd);
+    }
+
+    .company {
+      grid-column: 1;
+      grid-row: 1;
+      gap: 12px;
+      min-height: 42px;
+      padding: 0;
+      border: 0;
+      color: #17324d;
+    }
+
+    .company > span:last-child { display: grid; gap: 3px; }
+    .company small { color: #61798f; font-size: .72rem; }
+    .report-title { grid-column: 1; grid-row: 2; align-self: start; padding: 0; border: 0; }
+    .report-title .hero-kicker { margin: 0 0 5px; color: #3478bd; font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
+    .report-title h1 { margin: 0; color: #17324d; font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.04em; line-height: 1.12; }
+    .report-title > p:last-child { max-width: 520px; margin: 8px 0 0; color: #61798f; font-size: .96rem; line-height: 1.5; }
+
+    .hero-graphic {
+      position: relative;
+      display: grid;
+      grid-column: 2;
+      grid-row: 1 / 3;
+      min-height: 150px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid #c5d8eb;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #e6f2fd, #d5e8f9);
+    }
+
+    .hero-graphic svg { display: block; width: min(100%, 280px); height: 160px; }
+    .hero-graphic-caption { position: absolute; right: 12px; bottom: 10px; color: #245c91; font-size: .68rem; font-weight: 750; letter-spacing: .04em; }
+
+    body[data-theme="dark"] .report-heading {
+      border-color: #38536a;
+      background: radial-gradient(circle at 84% 46%, #223d56 0, transparent 36%), linear-gradient(120deg, #172b3d, #1d3448);
+    }
+    body[data-theme="dark"] .company,
+    body[data-theme="dark"] .report-title h1 { color: #f3f7fb; }
+    body[data-theme="dark"] .company small,
+    body[data-theme="dark"] .report-title > p:last-child { color: #c1d2e1; }
+    body[data-theme="dark"] .hero-graphic { border-color: #38536a; background: linear-gradient(145deg, #203b54, #1a3043); }
+    body[data-theme="dark"] .hero-graphic-caption { color: #b8d9f4; }
+
+    @media (max-width: 760px) {
+      .report-heading { grid-template-columns: minmax(0, 1fr) 190px; min-height: 190px; gap: 14px; padding: 18px; }
+      .hero-graphic { min-height: 140px; }
+    }
+
+    @media (max-width: 520px) {
+      .report-heading { grid-template-columns: minmax(0, 1fr) 104px; min-height: 172px; gap: 12px; padding: 16px 14px; }
+      .company { gap: 9px; }
+      .company > span:last-child { display: grid; }
+      .company small { font-size: .64rem; }
+      .company-mark { width: 36px; height: 36px; border-radius: 12px; }
+      .report-title h1 { font-size: 1.55rem; }
+      .report-title > p:last-child { font-size: .84rem; }
+      .hero-graphic { min-height: 118px; }
+      .hero-graphic svg { width: 150px; height: 132px; transform: translateX(14px); }
+      .hero-graphic-caption { right: 7px; bottom: 7px; font-size: .57rem; }
+    }
+
+    @media (max-width: 360px) {
+      .report-heading { grid-template-columns: minmax(0, 1fr) 78px; gap: 8px; padding: 14px 10px; }
+      .report-title h1 { font-size: 1.35rem; }
+      .hero-graphic svg { transform: translateX(24px); }
+    }
   </style>
 </head>
 <body>
@@ -1113,11 +1195,35 @@
             <path d="M7.5 12.5l3 3 6-7"/>
           </svg>
         </span>
-        <span>PlanCheck<small>Kontrola měření a zkušebních plánů</small></span>
+        <span>PlanCheck<small>Kontrola měření a kvality</small></span>
       </div>
       <div class="report-title">
-        <h1>Zkušební plán</h1>
-        <p>(Prüfplan)</p>
+        <p class="hero-kicker">PŘESNOST V KAŽDÉM KROKU</p>
+        <h1>Měření pod kontrolou</h1>
+        <p>Zadávejte výsledky, vyhodnocujte tolerance a připravujte přehledné protokoly.</p>
+      </div>
+      <div class="hero-graphic" aria-hidden="true">
+        <svg viewBox="0 0 280 170" fill="none">
+          <defs>
+            <pattern id="hero-grid" width="14" height="14" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="1" fill="#8db7df" opacity=".55"/>
+            </pattern>
+            <linearGradient id="hero-gauge" x1="120" y1="30" x2="220" y2="135" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#fff"/>
+              <stop offset="1" stop-color="#d8eafa"/>
+            </linearGradient>
+          </defs>
+          <path d="M0 0h280v170H0z" fill="url(#hero-grid)"/>
+          <path d="M20 124h83" stroke="#8db7df" stroke-width="2" stroke-linecap="round"/>
+          <path d="M28 115v18m15-12v12m15-18v18m15-12v12m15-18v18" stroke="#6b9bc8" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="185" cy="78" r="53" fill="url(#hero-gauge)" stroke="#b5d1eb" stroke-width="2"/>
+          <circle cx="185" cy="78" r="40" stroke="#9fc2e2" stroke-width="8" stroke-dasharray="195 57" transform="rotate(135 185 78)"/>
+          <path d="m185 78 23-25" stroke="#3478bd" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="185" cy="78" r="6" fill="#245c91"/>
+          <path d="m115 58 12 12 21-25" stroke="#35875b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M120 133h25m-12-12v24" stroke="#6b9bc8" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="hero-graphic-caption">PŘESNÉ • PŘEHLEDNÉ • SPOLEHLIVÉ</span>
       </div>
     </header>
 

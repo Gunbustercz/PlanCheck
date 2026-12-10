@@ -18,6 +18,10 @@ assert.match(html, /context\.imageSmoothingQuality = "high"/, "PDF musí použí
 assert.match(main, /electron-updater/, "Electron musí obsahovat infrastrukturu aktualizací.");
 assert.match(main, /verifySettingsPassword/, "Ověření hesla musí probíhat v Electron procesu.");
 assert.match(html, /PlanCheck/, "Aplikace musí používat nový název PlanCheck.");
+const appHeader = html.match(/<header class="report-heading">([\s\S]*?)<\/header>/)?.[1];
+assert.ok(appHeader, "Aplikace musí mít hlavní hlavičku.");
+assert.doesNotMatch(appHeader, /Zkušební plán|Prüfplan/, "Hlavní hlavička nesmí zobrazovat název zkušebního plánu.");
+assert.match(appHeader, /class="hero-graphic"/, "Hlavní hlavička musí obsahovat ilustrační grafiku.");
 assert.match(html, /about-license/, "Licence musí být dostupná v záložce O aplikaci.");
 assert.doesNotMatch(html, /language-select/, "Přepínač jazyků nesmí být součástí aplikace.");
 assert.match(html, /passwordInput\.readOnly = false/, "Pole hesla musí být po otevření opětovně upravitelné.");
