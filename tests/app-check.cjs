@@ -8,6 +8,7 @@ const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const defaultSettings = JSON.parse(fs.readFileSync(path.join(root, "default-settings.json"), "utf8"));
 
 assert.doesNotMatch(html, /settings-password|exportUnlocked|pendingProtectedTab/, "Nastavení nesmí být chráněné heslem.");
 assert.doesNotMatch(main, /SETTINGS_PASSWORD_HASH|verifySettingsPassword|settings:verifyPassword/, "Electron nesmí ověřovat heslo nastavení.");
@@ -16,6 +17,10 @@ assert.match(html, /Vrátit zpět/, "Musí existovat možnost vrátit mazání z
 assert.match(html, /plancheck-zaloha-/, "Záloha musí používat nový výchozí název souboru.");
 assert.match(html, /id="pdf-header-title"/, "Nastavení PDF musí umožňovat upravit hlavní nadpis.");
 assert.match(html, /id="pdf-header-subtitle"/, "Nastavení PDF musí umožňovat upravit podnadpis.");
+assert.deepEqual(defaultSettings.parts, [], "Výchozí instalace nesmí obsahovat předvyplněné díly.");
+assert.deepEqual(defaultSettings.operators, [], "Výchozí instalace nesmí obsahovat předvyplněné obsluhy.");
+assert.match(html, /function updateMeasurementAvailability/, "Prázdný seznam dílů a obsluh musí zobrazit pokyny pro první nastavení.");
+assert.doesNotMatch(html, /Statorhuelse|Koranda Štěpán|Bartošík Pavel|Nagy Petr|Chlup Jan/, "Výchozí kód nesmí obsahovat původní díly ani jména obsluh.");
 assert.match(html, /function persistPdfHeader/, "Hlavička PDF musí mít vlastní ukládání.");
 assert.match(html, /pdfHeaderTitle,\s*pdfHeaderSubtitle/, "Záloha musí obsahovat upravenou hlavičku PDF.");
 assert.match(html, /function wrapCanvasText/, "PDF generátor musí mít zalamování textu.");

@@ -1,10 +1,12 @@
 # Uživatelský návod – PlanCheck
 
-Verze 0.7.5
+Verze 0.7.6
 
 ## 1. K čemu aplikace slouží
 
 Aplikace slouží k zadání údajů o výrobku a měření drsnosti, kontrole naměřených hodnot vůči nastaveným tolerancím a vytvoření souboru DFQ a protokolu PDF.
+
+Nová instalace začíná bez předvyplněných dílů a obsluh. Před měřením založte díl, nastavte jeho hlavičku a charakteristiky a přidejte alespoň jednu obsluhu.
 
 ## 2. Běžné měření
 
@@ -28,7 +30,7 @@ Pokud cílová složka není vybraná, aplikace nabídne stažení souboru obvyk
 
 Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číselníků a parametrů používaných při exportu.
 
-- **Díly:** klikněte na **Založit nový díl** a zadejte jeho označení. Nový díl převezme nastavení aktuálně upravovaného dílu; jeho hlavičku a charakteristiky pak můžete upravit samostatně.
+- **Díly:** klikněte na **Založit nový díl** a zadejte jeho označení. Pokud už upravujete jiný díl, nový převezme jeho charakteristiky; při založení prvního dílu začínáte s prázdnou hlavičkou a seznamem charakteristik.
 - **Hlavička:** vyplňte údaje výrobku, které se mají uvádět ve výstupních souborech a protokolu.
 - **Charakteristiky:** nastavte číslo, název, typ, jednotku a toleranční meze každé měřené položky. Dolní mez nesmí být vyšší než horní mez.
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
