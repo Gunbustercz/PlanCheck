@@ -1,6 +1,6 @@
 # Uživatelský návod – Měření drsnosti
 
-Verze 0.7.1
+Verze 0.7.2
 
 ## 1. K čemu aplikace slouží
 

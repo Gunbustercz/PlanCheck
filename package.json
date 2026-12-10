@@ -1,6 +1,6 @@
 {
   "name": "plancheck",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "main": "main.cjs",
   "private": true,
@@ -56,7 +56,7 @@
     "icon": "app-icon.ico",
     "win": {
       "target": "nsis",
-      "artifactName": "plancheck-setup-0.7.1.${ext}"
+      "artifactName": "plancheck-setup-0.7.2.${ext}"
     },
     "nsis": {
       "oneClick": false,
