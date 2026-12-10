@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 0.7.3
+Verze 0.7.4
 
 ## 1. K čemu aplikace slouží
 
@@ -33,12 +33,10 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 - **Charakteristiky:** nastavte číslo, název, typ, jednotku a toleranční meze každé měřené položky. Dolní mez nesmí být vyšší než horní mez.
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
 - **Nastavení DFQ:** upravte mapování do polí K, hodnoty K2009, název souboru a cílovou složku DFQ. Při změnách ověřte mapování podle požadavků navazujícího systému.
-- **Nastavení PDF:** upravte šablonu názvu PDF a vyberte cílovou složku. Náhled zobrazuje aktuální podobu protokolu.
+- **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 
 Změny konfigurace je potřeba uložit příslušným tlačítkem v dané části. Přepnutí vybraného dílu na stránce měření smaže aktuální sériové číslo a zadané hodnoty.
-
-Heslo chrání pouze záložky **Obsluha**, **Nastavení DFQ**, **Nastavení PDF** a **Záloha**. Základní data dílu, jejich hlavička a charakteristiky jsou dostupné bez hesla.
 
 Před odebráním dílu, charakteristiky, obsluhy nebo pole DFQ aplikace zobrazí potvrzovací upozornění. Po smazání je několik sekund dostupné tlačítko **Vrátit zpět**, které obnoví původní položku.
 
@@ -63,7 +61,7 @@ V horní liště jsou kromě běžných funkcí dostupné:
 
 ## 5. Záloha a obnova
 
-V části **Záloha** klikněte na **Stáhnout zálohu** a bezpečně uložte vytvořený JSON soubor. Záloha obsahuje díly, hlavičky, charakteristiky, tolerance, obsluhu, nastavení DFQ/PDF a šablony názvů. Neobsahuje aktuálně zadávané výsledky ani přístup k vybraným cílovým složkám.
+V části **Záloha** klikněte na **Stáhnout zálohu** a bezpečně uložte vytvořený JSON soubor. Záloha obsahuje díly, hlavičky, charakteristiky, tolerance, obsluhu, konfiguraci DFQ, hlavičku PDF, šablony názvů, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.
 
 Výchozí složka záloh je složka, kde je spouštěcí soubor aplikace. Lze ji změnit tlačítkem **Vybrat složku záloh**. Zvolenou cestu lze vrátit tlačítkem **Použít složku aplikace**.
 

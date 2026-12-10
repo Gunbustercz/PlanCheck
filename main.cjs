@@ -1,7 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const crypto = require("node:crypto");
 const https = require("node:https");
 const { spawn } = require("node:child_process");
 const os = require("node:os");
@@ -10,7 +9,6 @@ const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup"]);
 const SETTINGS_FILENAME = "directories.json";
 let mainWindow;
 let autoUpdater = null;
-const SETTINGS_PASSWORD_HASH = crypto.createHash("sha256").update("sh438kldmk").digest("hex");
 
 function assertDirectoryKind(kind) {
   if (!DIRECTORY_KINDS.has(kind)) {
@@ -199,11 +197,6 @@ async function readDefaultSettings() {
   return fs.readFile(path.join(__dirname, "default-settings.json"), "utf8");
 }
 
-function verifySettingsPassword(password) {
-  const hash = crypto.createHash("sha256").update(String(password || "")).digest("hex");
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(SETTINGS_PASSWORD_HASH));
-}
-
 async function downloadPortableUpdate(zipUrl, latestVersion) {
   const appDirectory = path.dirname(process.resourcesPath);
   const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
@@ -361,7 +354,6 @@ ipcMain.handle("backup:save", (_event, filename, content) => saveBackupFile(file
 ipcMain.handle("backup:resetDirectory", () => resetBackupDirectory());
 ipcMain.handle("documentation:read", (_event, kind) => readDocumentation(kind));
 ipcMain.handle("settings:getDefault", () => readDefaultSettings());
-ipcMain.handle("settings:verifyPassword", (_event, password) => verifySettingsPassword(password));
 ipcMain.handle("updates:check", () => checkForUpdates());
 ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
 ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());

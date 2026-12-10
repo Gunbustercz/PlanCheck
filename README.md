@@ -25,7 +25,7 @@ Před sestavením spusťte:
 npm test
 ```
 
-Kontrola ověřuje heslování systémových záložek, možnost vrácení mazání zpět, zalamování PDF, automatické aktualizace a přítomnost Přípravy nového dílu v balíku.
+Kontrola ověřuje dostupnost nastavení bez hesla, ukládání hlavičky PDF, možnost vrácení mazání zpět, zalamování PDF a automatické aktualizace.
 
 ## Automatické aktualizace
 

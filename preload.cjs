@@ -11,7 +11,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   resetBackupDirectory: () => ipcRenderer.invoke("backup:resetDirectory"),
   readDocumentation: (kind) => ipcRenderer.invoke("documentation:read", kind),
   getDefaultSettings: () => ipcRenderer.invoke("settings:getDefault"),
-  verifySettingsPassword: (password) => ipcRenderer.invoke("settings:verifyPassword", password),
   checkForUpdates: () => ipcRenderer.invoke("updates:check"),
   downloadUpdate: () => ipcRenderer.invoke("updates:download"),
   installUpdate: () => ipcRenderer.invoke("updates:install"),

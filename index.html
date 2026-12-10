@@ -298,16 +298,6 @@
       gap: 12px;
     }
     .preview-dialog-header h2 { margin: 0; }
-    .password-dialog { width: min(420px, 94vw); }
-    .password-dialog .field { margin: 12px 0; }
-    #settings-password {
-      position: relative;
-      z-index: 2;
-      pointer-events: auto;
-      user-select: text;
-      -webkit-user-select: text;
-      cursor: text;
-    }
     .about-dialog { width: min(620px, 94vw); display: grid; grid-template-rows: auto; gap: 14px; }
     .about-dialog p { margin: 0; }
     .about-details { display: grid; gap: 8px; padding: 14px; border: 1px solid #d8e0e8; border-radius: 8px; }
@@ -1325,23 +1315,6 @@
       </div>
     </section>
 
-    <section id="settings-password-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="settings-password-title" hidden>
-      <form id="settings-password-form" class="preview-dialog password-dialog">
-        <div class="preview-dialog-header">
-          <h2 id="settings-password-title">Ochrana systémových / exportních nastavení</h2>
-        </div>
-        <div class="field">
-          <label for="settings-password">Heslo</label>
-          <input id="settings-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" tabindex="0" required>
-        </div>
-        <p id="settings-password-status" class="hint" role="status" aria-live="polite"></p>
-        <div class="settings-toolbar">
-          <button type="submit">Odemknout</button>
-          <button id="cancel-settings-password" class="secondary" type="button">Zrušit</button>
-        </div>
-      </form>
-    </section>
-
     <section id="measurement-page">
       <p class="intro" data-i18n="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
       <form id="measurement-form" novalidate>
@@ -1518,7 +1491,7 @@
       </section>
       <section id="backup-panel" class="settings-panel" hidden>
         <h2>Záloha nastavení všech dílů</h2>
-        <p class="hint">Úplná záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, nastavení DFQ včetně hodnot K2009 podle typu charakteristiky, šablony názvů souborů DFQ a PDF a výchozí složku pro ukládání DFQ. Soubor předpřípravy nového dílu lze také importovat; v tom případě se díl přidá nebo aktualizuje, ostatní nastavení zůstanou zachována. Neobsahuje naměřené výsledky ani oprávnění k cílovým složkám; cílovou složku je po importu potřeba znovu vybrat.</p>
+        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, nastavení DFQ včetně hodnot K2009, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.</p>
         <section class="header-section">
           <h3>Složka pro stažení záloh</h3>
           <div class="field">
@@ -1539,6 +1512,23 @@
       </section>
       <section id="pdf-panel" class="settings-panel" hidden>
         <h2>Nastavení souboru PDF</h2>
+        <section class="header-section">
+          <h3>Hlavička protokolu</h3>
+          <p class="hint">Text se zobrazí v horní části PDF nad údaji o dílu. Změnu ověřte v náhledu PDF.</p>
+          <div class="header-grid">
+            <div class="field">
+              <label for="pdf-header-title">Hlavní nadpis</label>
+              <input id="pdf-header-title" maxlength="80" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="pdf-header-subtitle">Podnadpis</label>
+              <input id="pdf-header-subtitle" maxlength="120" autocomplete="off">
+            </div>
+          </div>
+          <div class="settings-toolbar">
+            <button id="save-pdf-header" type="button">Uložit hlavičku PDF</button>
+          </div>
+        </section>
         <section class="header-section">
           <h3>Název souboru PDF</h3>
           <p class="hint">Zadejte šablonu názvu bez přípony; .pdf se doplní automaticky. Dostupné proměnné: <code>{{partName}}</code>, <code>{{program}}</code>, <code>{{operator}}</code>, <code>{{serialNumber}}</code>, <code>{{reportNumber}}</code>, <code>{{machineNumber}}</code>, <code>{{timestamp}}</code>.</p>
@@ -1584,7 +1574,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.7.3";
+    const APP_VERSION = "0.7.4";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1635,12 +1625,11 @@
     const settingsPage = document.querySelector("#settings-page");
     const pdfPreviewUrls = new WeakMap();
     let pdfPreviewRefreshTimer = null;
-    let settingsUnlocked = true;
-    let exportUnlocked = false;
-    let pendingProtectedTab = null;
     const STORAGE_KEY = "schlote-dfq-settings-v5";
     const FILENAME_TEMPLATE_STORAGE_KEY = "schlote-dfq-filename-template-v1";
     const PDF_FILENAME_TEMPLATE_STORAGE_KEY = "schlote-pdf-filename-template-v1";
+    const PDF_HEADER_TITLE_STORAGE_KEY = "schlote-pdf-header-title-v1";
+    const PDF_HEADER_SUBTITLE_STORAGE_KEY = "schlote-pdf-header-subtitle-v1";
     const DFQ_PARENT_PATH_STORAGE_KEY = "schlote-dfq-parent-path-v1";
     const PARTS_STORAGE_KEY = "schlote-dfq-parts-v1";
     const OPERATORS_STORAGE_KEY = "schlote-dfq-operators-v1";
@@ -1662,8 +1651,10 @@
     };
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
+    const DEFAULT_PDF_HEADER_TITLE = "Protokol měření";
+    const DEFAULT_PDF_HEADER_SUBTITLE = "Měření drsnosti";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.7.3";
+    const APPLICATION_VERSION = "0.7.4";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -1950,6 +1941,8 @@
     let characteristicTypeK2009 = loadCharacteristicTypeK2009();
     let filenameTemplate = loadFilenameTemplate();
     let pdfFilenameTemplate = loadPdfFilenameTemplate();
+    let pdfHeaderTitle = loadPdfHeaderText(PDF_HEADER_TITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_TITLE, "Hlavní nadpis");
+    let pdfHeaderSubtitle = loadPdfHeaderText(PDF_HEADER_SUBTITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_SUBTITLE, "Podnadpis");
     let dfqParentPath = localStorage.getItem(DFQ_PARENT_PATH_STORAGE_KEY) || DEFAULT_DFQ_PARENT_PATH;
     const textPromptDialog = document.querySelector("#text-prompt-dialog");
     const textPromptForm = document.querySelector("#text-prompt-form");
@@ -1966,6 +1959,8 @@
     let statusTimeout;
     document.querySelector("#dfq-filename-template").value = filenameTemplate;
     document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
+    document.querySelector("#pdf-header-title").value = pdfHeaderTitle;
+    document.querySelector("#pdf-header-subtitle").value = pdfHeaderSubtitle;
     document.querySelector("#dfq-parent-path").value = dfqParentPath;
     document.querySelector("#about-version").textContent = APPLICATION_VERSION;
 
@@ -2496,6 +2491,28 @@
       }
     }
 
+    function validatePdfHeaderText(value, label, maximumLength) {
+      if (typeof value !== "string") {
+        throw new Error(`${label} musí být text.`);
+      }
+      const text = safeLine(value, label);
+      if (text.length > maximumLength) {
+        throw new Error(`${label} může mít nejvýše ${maximumLength} znaků.`);
+      }
+      return text;
+    }
+
+    function loadPdfHeaderText(key, fallback, label, maximumLength) {
+      try {
+        return validatePdfHeaderText(localStorage.getItem(key) ?? fallback, label, maximumLength);
+      } catch (error) {
+        const pdfSettingsStatus = document.querySelector("#pdf-settings-status");
+        pdfSettingsStatus.className = "error";
+        pdfSettingsStatus.textContent = `${label} se nepodařilo načíst: ${error.message}`;
+        return fallback;
+      }
+    }
+
     function openDirectoryDatabase() {
       return new Promise((resolve, reject) => {
         const request = indexedDB.open(DIRECTORY_DB_NAME, 1);
@@ -2821,13 +2838,20 @@
         context.moveTo(dividerX, 65);
         context.lineTo(dividerX, 210);
         context.stroke();
+        const headerCenterX = dividerX + (pageWidth - margin - dividerX) / 2;
+        const headerWidth = pageWidth - margin - dividerX - 36;
+        context.textAlign = "center";
+        const title = continuation && pdfHeaderTitle ? `${pdfHeaderTitle} – pokračování` : pdfHeaderTitle;
         context.fillStyle = "#164b78";
         context.font = "bold 34px Arial, sans-serif";
-        context.textAlign = "center";
-        context.fillText(continuation ? "Protokol měření – pokračování" : "Protokol měření", dividerX + (pageWidth - margin - dividerX) / 2, 100);
+        if (title) {
+          context.fillText(title, headerCenterX, 100, headerWidth);
+        }
         context.fillStyle = "#526170";
         context.font = "22px Arial, sans-serif";
-        context.fillText("Zkušební plán – měření drsnosti", dividerX + (pageWidth - margin - dividerX) / 2, 151);
+        if (pdfHeaderSubtitle) {
+          context.fillText(pdfHeaderSubtitle, headerCenterX, 151, headerWidth);
+        }
         context.textAlign = "left";
       };
 
@@ -3481,6 +3505,19 @@
         data.pdfFilenameTemplate ?? DEFAULT_PDF_FILENAME_TEMPLATE,
         "PDF"
       );
+      data.pdfHeaderTitle = validatePdfHeaderText(
+        data.pdfHeaderTitle ?? DEFAULT_PDF_HEADER_TITLE,
+        "Hlavní nadpis PDF",
+        80
+      );
+      data.pdfHeaderSubtitle = validatePdfHeaderText(
+        data.pdfHeaderSubtitle ?? DEFAULT_PDF_HEADER_SUBTITLE,
+        "Podnadpis PDF",
+        120
+      );
+      if (data.theme !== undefined && !["light", "dark"].includes(data.theme)) {
+        throw new Error("Záloha obsahuje neplatné nastavení vzhledu.");
+      }
       data.dfqParentPath = safeLine(
         typeof data.dfqParentPath === "string" ? data.dfqParentPath : DEFAULT_DFQ_PARENT_PATH,
         "Výchozí složka pro ukládání DFQ"
@@ -3578,6 +3615,35 @@
       }
     }
 
+    function persistPdfHeader(title, subtitle) {
+      const entries = [
+        [PDF_HEADER_TITLE_STORAGE_KEY, title],
+        [PDF_HEADER_SUBTITLE_STORAGE_KEY, subtitle]
+      ];
+      let previousValues;
+      try {
+        previousValues = entries.map(([key]) => localStorage.getItem(key));
+        for (const [key, value] of entries) {
+          localStorage.setItem(key, value);
+        }
+      } catch (error) {
+        if (previousValues) {
+          for (const [index, [key]] of entries.entries()) {
+            try {
+              if (previousValues[index] === null) {
+                localStorage.removeItem(key);
+              } else {
+                localStorage.setItem(key, previousValues[index]);
+              }
+            } catch {
+              throw new Error(`Uložení hlavičky PDF se nezdařilo a původní hodnoty se nepodařilo plně obnovit: ${error.message}`);
+            }
+          }
+        }
+        throw new Error(`Hlavičku PDF se nepodařilo uložit: ${error.message}`);
+      }
+    }
+
     function persistImportedBackup(data) {
       const entries = [
         [PARTS_STORAGE_KEY, JSON.stringify(data.parts)],
@@ -3585,10 +3651,15 @@
         [STORAGE_KEY, JSON.stringify(data.dfqSettings)],
         [FILENAME_TEMPLATE_STORAGE_KEY, data.filenameTemplate],
         [PDF_FILENAME_TEMPLATE_STORAGE_KEY, data.pdfFilenameTemplate],
+        [PDF_HEADER_TITLE_STORAGE_KEY, data.pdfHeaderTitle],
+        [PDF_HEADER_SUBTITLE_STORAGE_KEY, data.pdfHeaderSubtitle],
         [DFQ_PARENT_PATH_STORAGE_KEY, data.dfqParentPath],
         [OPERATORS_STORAGE_KEY, JSON.stringify(data.operators)],
         [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(data.characteristicTypeK2009)]
       ];
+      if (data.theme !== undefined) {
+        entries.push(["schlote-theme", data.theme]);
+      }
       let previousValues;
       try {
         previousValues = entries.map(([key]) => localStorage.getItem(key));
@@ -3778,22 +3849,6 @@
     }
 
     function showSettingsTab(tab) {
-      const protectedTabs = ["operators", "dfq", "pdf", "backup"];
-      if (protectedTabs.includes(tab) && !exportUnlocked) {
-        pendingProtectedTab = tab;
-        document.querySelector("#settings-password-modal").hidden = false;
-        document.querySelector("#settings-password-status").textContent = "";
-        document.querySelector("#settings-password").value = "";
-        document.querySelector("#settings-password").focus();
-        window.setTimeout(() => {
-          const passwordInput = document.querySelector("#settings-password");
-          passwordInput.readOnly = false;
-          passwordInput.disabled = false;
-          passwordInput.focus();
-          passwordInput.select();
-        }, 30);
-        return;
-      }
       for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "backup"]) {
         document.querySelector(`#${name}-panel`).hidden = name !== tab;
         document.querySelector(`[data-settings-tab="${name}"]`).setAttribute("aria-pressed", String(name === tab));
@@ -4167,49 +4222,6 @@
 
     document.querySelector("#show-measurement").addEventListener("click", () => setPage("measurement"));
     document.querySelector("#show-settings").addEventListener("click", () => setPage("settings"));
-    document.querySelector("#settings-password-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const passwordInput = document.querySelector("#settings-password");
-      const status = document.querySelector("#settings-password-status");
-      let verified = passwordInput.value === "sh438kldmk";
-      if (window.electronAPI?.verifySettingsPassword) {
-        try {
-          verified = await window.electronAPI.verifySettingsPassword(passwordInput.value);
-        } catch (error) {
-          status.className = "hint error";
-          status.textContent = `Heslo se nepodařilo ověřit: ${error.message}`;
-          passwordInput.focus();
-          return;
-        }
-      }
-      if (!verified) {
-        status.className = "hint error";
-        status.textContent = "Nesprávné heslo.";
-        passwordInput.select();
-        return;
-      }
-      exportUnlocked = true;
-      const targetTab = pendingProtectedTab;
-      pendingProtectedTab = null;
-      document.querySelector("#settings-password-modal").hidden = true;
-      setPage("settings");
-      if (targetTab) {
-        showSettingsTab(targetTab);
-      }
-    });
-    document.querySelector("#cancel-settings-password").addEventListener("click", () => {
-      document.querySelector("#settings-password-modal").hidden = true;
-      pendingProtectedTab = null;
-      document.querySelector("#settings-password").value = "";
-    });
-    document.querySelector("#settings-password-modal").addEventListener("mousedown", (event) => {
-      if (event.target === document.querySelector("#settings-password-modal")) {
-        document.querySelector("#settings-password").focus();
-      }
-    });
-    document.querySelector("#settings-password").addEventListener("keydown", (event) => {
-      event.stopPropagation();
-    });
     document.querySelector("#show-pdf-preview").addEventListener("click", () => {
       document.querySelector("#pdf-preview-modal").hidden = false;
       refreshMainPdfPreview();
@@ -4331,9 +4343,6 @@
       }
       if (event.key === "Escape" && !document.querySelector("#documentation-modal").hidden) {
         document.querySelector("#close-documentation").click();
-      }
-      if (event.key === "Escape" && !document.querySelector("#settings-password-modal").hidden) {
-        document.querySelector("#cancel-settings-password").click();
       }
     });
 
@@ -4468,6 +4477,34 @@
       }
     });
 
+    document.querySelector("#save-pdf-header").addEventListener("click", () => {
+      const pdfSettingsStatus = document.querySelector("#pdf-settings-status");
+      pdfSettingsStatus.className = "";
+      try {
+        const nextTitle = validatePdfHeaderText(
+          document.querySelector("#pdf-header-title").value,
+          "Hlavní nadpis PDF",
+          80
+        );
+        const nextSubtitle = validatePdfHeaderText(
+          document.querySelector("#pdf-header-subtitle").value,
+          "Podnadpis PDF",
+          120
+        );
+        persistPdfHeader(nextTitle, nextSubtitle);
+        pdfHeaderTitle = nextTitle;
+        pdfHeaderSubtitle = nextSubtitle;
+        pdfSettingsStatus.className = "success";
+        pdfSettingsStatus.textContent = "Hlavička PDF byla uložena v tomto prohlížeči.";
+        schedulePdfPreviewRefresh();
+        showSettingsSaveToast("Hlavička PDF byla uložená.");
+      } catch (error) {
+        pdfSettingsStatus.className = "error";
+        pdfSettingsStatus.textContent = error.message;
+        showSettingsSaveToast("Hlavičku PDF se nepodařilo uložit.", true);
+      }
+    });
+
     document.querySelector("#add-setting").addEventListener("click", () => {
       dfqSettings = collectSettings();
       dfqSettings.push({ code: "K0000", value: "", group: "header" });
@@ -4546,8 +4583,11 @@
           characteristicTypeK2009,
           filenameTemplate,
           pdfFilenameTemplate,
+          pdfHeaderTitle,
+          pdfHeaderSubtitle,
           dfqParentPath,
-          operators
+          operators,
+          theme: document.body.dataset.theme === "dark" ? "dark" : "light"
         };
         const content = JSON.stringify(backup, null, 2);
         const now = new Date();
@@ -4694,12 +4734,19 @@
         characteristicTypeK2009 = backup.characteristicTypeK2009;
         filenameTemplate = backup.filenameTemplate;
         pdfFilenameTemplate = backup.pdfFilenameTemplate;
+        pdfHeaderTitle = backup.pdfHeaderTitle;
+        pdfHeaderSubtitle = backup.pdfHeaderSubtitle;
         dfqParentPath = backup.dfqParentPath;
         document.querySelector("#dfq-filename-template").value = filenameTemplate;
         document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
+        document.querySelector("#pdf-header-title").value = pdfHeaderTitle;
+        document.querySelector("#pdf-header-subtitle").value = pdfHeaderSubtitle;
         document.querySelector("#dfq-parent-path").value = dfqParentPath;
         operators = backup.operators;
         selectedPartId = backup.selectedPartId;
+        if (backup.theme) {
+          applyTheme(backup.theme);
+        }
         editedPartId = selectedPartId;
         renderOperatorList();
         renderPartOptions();
@@ -4790,9 +4837,14 @@
         characteristicTypeK2009 = backup.characteristicTypeK2009;
         filenameTemplate = backup.filenameTemplate;
         pdfFilenameTemplate = backup.pdfFilenameTemplate;
+        pdfHeaderTitle = backup.pdfHeaderTitle;
+        pdfHeaderSubtitle = backup.pdfHeaderSubtitle;
         dfqParentPath = backup.dfqParentPath;
         operators = backup.operators;
         selectedPartId = backup.selectedPartId;
+        if (backup.theme) {
+          applyTheme(backup.theme);
+        }
         editedPartId = selectedPartId;
       } catch (error) {
         console.warn("Výchozí zálohu se nepodařilo použít:", error);
@@ -4802,6 +4854,8 @@
     applyBundledDefaultSettings().finally(() => {
       document.querySelector("#dfq-filename-template").value = filenameTemplate;
       document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
+      document.querySelector("#pdf-header-title").value = pdfHeaderTitle;
+      document.querySelector("#pdf-header-subtitle").value = pdfHeaderSubtitle;
       document.querySelector("#dfq-parent-path").value = dfqParentPath;
       renderPartOptions();
       renderPartHeaderFields();
