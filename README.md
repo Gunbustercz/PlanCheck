@@ -52,6 +52,7 @@ Hotové verze pro Windows jsou ke stažení v [Releases](https://github.com/Gunb
 |---|---|
 | `plancheck-setup-X.Y.Z.exe` | Instalátor (doporučeno, podporuje automatické aktualizace) |
 | `plancheck-portable-X.Y.Z.zip` | Portable verze – stačí rozbalit a spustit |
+| `plancheck-linux-X.Y.Z.AppImage` | Linux – `chmod +x` a spustit (případně `.tar.gz` k rozbalení) |
 
 > Instalátor zatím není digitálně podepsán, proto Windows SmartScreen může zobrazit upozornění.
 
@@ -76,6 +77,7 @@ npm install
 npm start          # spuštění aplikace bez instalátoru
 npm test           # automatická kontrola
 npm run dist:win   # Windows instalátor (složka dist/)
+npm run dist:linux # Linux AppImage + tar.gz
 npm run portable   # portable ZIP (po dist:win)
 ```
 
@@ -138,6 +140,7 @@ Ready-made Windows builds are available in [Releases](https://github.com/Gunbust
 |---|---|
 | `plancheck-setup-X.Y.Z.exe` | Installer (recommended, supports automatic updates) |
 | `plancheck-portable-X.Y.Z.zip` | Portable version – just unpack and run |
+| `plancheck-linux-X.Y.Z.AppImage` | Linux – `chmod +x` and run (or the `.tar.gz` archive) |
 
 > The installer is not code-signed yet, so Windows SmartScreen may show a warning.
 
@@ -162,6 +165,7 @@ npm install
 npm start          # run the app without an installer
 npm test           # automated check
 npm run dist:win   # Windows installer (dist/ folder)
+npm run dist:linux # Linux AppImage + tar.gz
 npm run portable   # portable ZIP (after dist:win)
 ```
 

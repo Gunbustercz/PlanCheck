@@ -8,6 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --x64",
+    "dist:linux": "electron-builder --linux AppImage tar.gz --x64",
     "test": "node tests/app-check.cjs",
     "portable": "node scripts/package-portable.cjs"
   },
@@ -58,6 +59,16 @@
     "win": {
       "target": "nsis",
       "artifactName": "plancheck-setup-0.9.2.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "icon": "app-icon.png",
+      "category": "Utility",
+      "maintainer": "Gunbustercz",
+      "artifactName": "plancheck-linux-0.9.2.${ext}"
     },
     "nsis": {
       "oneClick": false,
