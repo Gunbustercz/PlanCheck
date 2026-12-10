@@ -1,6 +1,6 @@
 {
   "name": "plancheck",
-  "version": "0.6.11",
+  "version": "0.6.12",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "main": "main.cjs",
   "private": true,
@@ -50,14 +50,14 @@
       {
         "provider": "github",
         "owner": "Gunbustercz",
-        "repo": "Schlote-Mereni-Updates",
+        "repo": "PlanCheck-Updates",
         "private": false
       }
     ],
     "icon": "app-icon.ico",
     "win": {
       "target": "nsis",
-      "artifactName": "plancheck-setup-0.6.1.0.${ext}"
+      "artifactName": "plancheck-setup-0.6.1.1.${ext}"
     },
     "nsis": {
       "oneClick": false,

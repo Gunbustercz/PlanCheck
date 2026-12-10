@@ -265,7 +265,7 @@ async function checkForUpdates() {
   const appDirectory = path.dirname(process.resourcesPath);
   if (fs && await fs.stat(path.join(appDirectory, "portable.marker")).then(() => true).catch(() => false)) {
     try {
-      const latestUrl = "https://github.com/Gunbustercz/Schlote-Mereni-Updates/releases/latest/download/latest.yml";
+      const latestUrl = "https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/latest.yml";
       const latestText = await new Promise((resolve, reject) => {
         https.get(latestUrl, (response) => {
           if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
@@ -293,7 +293,7 @@ async function checkForUpdates() {
       return {
         status: "portable-available",
         version: latestVersion,
-        zipUrl: `https://github.com/Gunbustercz/Schlote-Mereni-Updates/releases/latest/download/plancheck-portable-${latestVersion}.zip`
+        zipUrl: `https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/plancheck-portable-${latestVersion}.zip`
       };
     } catch (error) {
       return { status: "error", message: error.message };
