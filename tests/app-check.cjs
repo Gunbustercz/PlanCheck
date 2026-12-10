@@ -17,6 +17,10 @@ assert.match(html, /function wrapCanvasText/, "PDF generátor musí mít zalamov
 assert.match(html, /context\.imageSmoothingQuality = "high"/, "PDF musí používat kvalitní vykreslování.");
 assert.match(main, /electron-updater/, "Electron musí obsahovat infrastrukturu aktualizací.");
 assert.match(main, /verifySettingsPassword/, "Ověření hesla musí probíhat v Electron procesu.");
+assert.match(html, /PlanCheck/, "Aplikace musí používat nový název PlanCheck.");
+assert.match(html, /language-select/, "Aplikace musí nabídnout přepínač jazyků.");
+assert.match(html, /about-license/, "Licence musí být dostupná v záložce O aplikaci.");
+assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat automatickou aktualizaci ZIP.");
 assert.ok(fs.existsSync(path.join(root, "Příprava nového dílu.html")), "Příprava dílu musí být součástí projektu.");
 assert.ok(packageJson.build.files.includes("Příprava nového dílu.html"), "Příprava dílu musí být ve Windows balíku.");
 
