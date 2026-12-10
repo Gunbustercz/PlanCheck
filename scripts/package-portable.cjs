@@ -8,8 +8,8 @@ const root = path.resolve(__dirname, "..");
 const unpacked = path.join(root, "dist", "win-unpacked");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const version = packageJson.version;
-const folderName = `PlanCheck-portable-${version}`;
-const archivePath = path.join(root, "dist", `plancheck-portable-${version}.zip`);
+const folderName = `PlanCheck-portable-${packageJson.version}`;
+const archivePath = path.join(root, "dist", `plancheck-portable-${packageJson.version}.zip`);
 
 if (!fs.existsSync(unpacked)) {
   throw new Error("Nejprve sestavte aplikaci příkazem npm run dist:win.");
