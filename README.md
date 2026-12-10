@@ -1,34 +1,190 @@
-# PlanCheck – kontrola měření
+<div align="center">
 
-Uživatelský návod najdete v [MANUAL.md](./MANUAL.md). Úplné znění licence GNU GPL v3 je přiloženo v souboru [LICENSE.txt](./LICENSE.txt) a je dostupné také ke stažení v okně „O aplikaci“. Oba soubory jsou součástí instalačního balíčku.
+<img src="./app-icon.png" alt="PlanCheck" width="110">
 
-## Vytvoření Instalační aplikace pro Windows
+# PlanCheck
 
-Na Windows nainstalujte Node.js LTS a v této složce spusťte:
+**Kontrola měření a kvality · Measurement and quality control**
 
-```powershell
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-0.9.0-2f6fb3)
+![Platforma / Platform](https://img.shields.io/badge/platform-Windows-0078d4)
+![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
+![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
+
+[🇨🇿 Česky](#-česky) · [🇬🇧 English](#-english) · [Ko-fi ☕](https://ko-fi.com/V1A12C5ZHD)
+
+<img src="./docs/screenshots/cs-measure.png" alt="PlanCheck – měření / measurement" width="860">
+
+</div>
+
+---
+
+# 🇨🇿 Česky
+
+PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měření drsnosti, automatické vyhodnocení vůči tolerancím a tvorbu **souborů DFQ** a **PDF protokolů**. Je určena pro pracoviště, kde se naměřené hodnoty zapisují ručně a výstupy musí navazovat na další systém (např. Q-DAS).
+
+## Hlavní funkce
+
+- **Rychlé zadání měření** – výběr dílu a obsluhy, sériové číslo, naměřené hodnoty; po každé hodnotě okamžité **OK / NOK** podle tolerance. Enter přeskočí na další charakteristiku.
+- **Správa dílů** – hlavička dílu, libovolný počet charakteristik, tolerance a nominální hodnoty, seznam obsluh.
+- **Export DFQ** – konfigurovatelné mapování polí K, hodnoty K2009 podle typu charakteristiky, šablona názvu souboru a cílová složka (podsložka `FG4`).
+- **PDF protokol** – záhlaví s logem, úprava nadpisu a podnadpisu, živý náhled před uložením, šablona názvu souboru.
+- **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
+- **Zálohy** – export a import všech dat (díly, obsluha, DFQ, PDF, vzhled) do jednoho JSON souboru.
+- **Světlý a tmavý režim**, vestavěný manuál a licence.
+- **Automatické aktualizace** přes GitHub Releases (instalovaná verze) i ruční aktualizace portable verze.
+
+## Ukázky
+
+| Měření | Nastavení – hlavička dílu |
+|:--:|:--:|
+| <img src="./docs/screenshots/cs-measure.png" alt="Měření" width="420"> | <img src="./docs/screenshots/cs-settings.png" alt="Nastavení" width="420"> |
+
+| Náhled PDF protokolu | Tmavý režim |
+|:--:|:--:|
+| <img src="./docs/screenshots/cs-pdf.png" alt="Náhled PDF" width="420"> | <img src="./docs/screenshots/cs-dark.png" alt="Tmavý režim" width="420"> |
+
+## Instalace
+
+Hotové verze pro Windows jsou ke stažení v [Releases](https://github.com/Gunbustercz/PlanCheck/releases):
+
+| Soubor | Popis |
+|---|---|
+| `plancheck-setup-X.Y.Z.exe` | Instalátor (doporučeno, podporuje automatické aktualizace) |
+| `plancheck-portable-X.Y.Z.zip` | Portable verze – stačí rozbalit a spustit |
+
+> Instalátor zatím není digitálně podepsán, proto Windows SmartScreen může zobrazit upozornění.
+
+Nová instalace začíná **bez předvyplněných dílů a obsluh** – založte díl v *Nastavení → Díly* a přidejte obsluhu v *Nastavení → Obsluha*.
+
+## Rychlý start
+
+1. V **Nastavení → Díly** založte díl, v **Hlavičce** vyplňte jeho údaje a v **Charakteristikách** nastavte tolerance.
+2. V **Nastavení → Obsluha** přidejte alespoň jednu obsluhu.
+3. V **Nastavení → Nastavení DFQ / PDF** zvolte cílové složky.
+4. Na stránce **Měření** vyberte díl, obsluhu, zadejte sériové číslo a naměřené hodnoty.
+5. Zkontrolujte **Náhled PDF** a klikněte na **Potvrdit výsledky** – vznikne DFQ i PDF.
+
+Podrobný návod: [MANUAL.md](./MANUAL.md).
+
+## Vývoj a sestavení
+
+Vyžaduje [Node.js](https://nodejs.org/) LTS.
+
+```bash
 npm install
-npm run dist:win
+npm start          # spuštění aplikace bez instalátoru
+npm test           # automatická kontrola
+npm run dist:win   # Windows instalátor (složka dist/)
+npm run portable   # portable ZIP (po dist:win)
 ```
 
-Instalační soubor `.exe` vznikne ve složce `dist`. Pro spuštění aplikace bez instalátoru lze použít `npm start`.
+- Instalační balíček používá maximální kompresi a obsahuje pouze české a anglické jazykové soubory Electronu.
+- Nastavení cílových složek se ukládá do uživatelských dat Electronu; pro DFQ se ve zvolené složce automaticky vytvoří nebo použije podsložka `FG4`.
+- Publikace aktualizací používá GitHub Releases podle `build.publish` v [package.json](./package.json). Pro soukromý repozitář je potřeba GitHub Personal Access Token s oprávněním k Release. Podepsaný instalátor vyžaduje Code Signing certifikát.
 
-Aplikace ukládá nastavení cílových složek do uživatelských dat Electronu. Pro DFQ vyberte cílovou složku; při ukládání souboru se v ní automaticky vytvoří nebo použije podsložka `FG4`.
+### Struktura projektu
 
-Instalační balíček používá maximální kompresi a obsahuje pouze české a anglické jazykové soubory Electronu. Velikost nainstalované aplikace je z velké části dána samotným Electronem a jeho vykreslovacím jádrem.
+| Soubor | Účel |
+|---|---|
+| `index.html` | Celé uživatelské rozhraní a logika aplikace |
+| `i18n.js` | Slovník a překladové funkce (čeština je zdrojový jazyk, angličtina je ve slovníku `EN`) |
+| `main.cjs` / `preload.cjs` | Hlavní proces Electronu, souborové operace, aktualizace |
+| `MANUAL.md`, `MANUAL.en.md` | Uživatelský návod (CS / EN) |
+| `tests/app-check.cjs` | Automatická kontrola, včetně úplnosti překladů |
 
-## Automatizovaná kontrola
+### Přidání jazykových textů
 
-Před sestavením spusťte:
+Nový text v rozhraní zapište česky a obalte funkcí `t("…")`; anglický překlad doplňte do objektu `EN` v [i18n.js](./i18n.js). Test `npm test` ověřuje, že každý řetězec `t()` má překlad.
 
-```powershell
-npm test
+## Podpora a licence
+
+Pokud vám aplikace pomáhá, můžete podpořit vývoj na [Ko-fi](https://ko-fi.com/V1A12C5ZHD).
+
+Aplikace je šířena pod licencí **GNU GPL v3** – úplné znění je v [LICENSE.txt](./LICENSE.txt) a je dostupné přímo v aplikaci pod tlačítkem *O aplikaci*.
+
+---
+
+# 🇬🇧 English
+
+PlanCheck is a desktop application (Electron) for entering roughness measurement results, evaluating them against tolerances automatically, and creating **DFQ files** and **PDF reports**. It is designed for workstations where measured values are entered manually and the outputs must feed a downstream system (e.g. Q-DAS).
+
+## Key features
+
+- **Fast measurement entry** – choose a part and operator, enter the serial number and measured values; every value gets an immediate **OK / NOK** against its tolerance. Enter jumps to the next characteristic.
+- **Part management** – part header, any number of characteristics, tolerances and nominal values, operator list.
+- **DFQ export** – configurable K-field mapping, K2009 values per characteristic type, file name template and target folder (`FG4` subfolder).
+- **PDF report** – header with logo, editable title and subtitle, live preview before saving, file name template.
+- **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
+- **Backups** – export and import all data (parts, operators, DFQ, PDF, appearance) as a single JSON file.
+- **Light and dark mode**, built-in manual and license.
+- **Automatic updates** via GitHub Releases (installed version) and manual updates for the portable version.
+
+## Screenshots
+
+| Measurement | Settings – part header |
+|:--:|:--:|
+| <img src="./docs/screenshots/en-measure.png" alt="Measurement" width="420"> | <img src="./docs/screenshots/en-settings.png" alt="Settings" width="420"> |
+
+| PDF report preview |
+|:--:|
+| <img src="./docs/screenshots/en-pdf.png" alt="PDF preview" width="520"> |
+
+## Installation
+
+Ready-made Windows builds are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases):
+
+| File | Description |
+|---|---|
+| `plancheck-setup-X.Y.Z.exe` | Installer (recommended, supports automatic updates) |
+| `plancheck-portable-X.Y.Z.zip` | Portable version – just unpack and run |
+
+> The installer is not code-signed yet, so Windows SmartScreen may show a warning.
+
+A new installation starts **without any pre-filled parts or operators** – create a part in *Settings → Parts* and add an operator in *Settings → Operator*.
+
+## Quick start
+
+1. In **Settings → Parts** create a part, fill in its details in **Header** and set tolerances in **Characteristics**.
+2. Add at least one operator in **Settings → Operator**.
+3. Choose the target folders in **Settings → DFQ settings / PDF settings**.
+4. On the **Measurement** page select the part and operator, enter the serial number and measured values.
+5. Check the **PDF preview** and click **Confirm results** – both the DFQ and the PDF are created.
+
+Full guide: [MANUAL.en.md](./MANUAL.en.md).
+
+## Development and build
+
+Requires [Node.js](https://nodejs.org/) LTS.
+
+```bash
+npm install
+npm start          # run the app without an installer
+npm test           # automated check
+npm run dist:win   # Windows installer (dist/ folder)
+npm run portable   # portable ZIP (after dist:win)
 ```
 
-Kontrola ověřuje dostupnost nastavení bez hesla, ukládání hlavičky PDF, možnost vrácení mazání zpět, zalamování PDF a automatické aktualizace.
+- The installer uses maximum compression and bundles only the Czech and English Electron locale files.
+- Target folder settings are stored in Electron's user data; for DFQ, an `FG4` subfolder is created or reused inside the selected folder.
+- Updates are published through GitHub Releases according to `build.publish` in [package.json](./package.json). A private repository requires a GitHub Personal Access Token with Release permission. A signed installer requires a code-signing certificate.
 
-## Automatické aktualizace
+### Project structure
 
-Aplikace umí zkontrolovat novou verzi a nabídnout stažení a instalaci. Publikování použije GitHub Releases podle konfigurace `build.publish` v souboru `package.json`.
+| File | Purpose |
+|---|---|
+| `index.html` | The whole user interface and application logic |
+| `i18n.js` | Dictionary and translation helpers (Czech is the source language, English lives in the `EN` dictionary) |
+| `main.cjs` / `preload.cjs` | Electron main process, file operations, updates |
+| `MANUAL.md`, `MANUAL.en.md` | User guide (CS / EN) |
+| `tests/app-check.cjs` | Automated check, including translation completeness |
 
-Pro soukromý GitHub repozitář je při sestavení a publikování potřeba zadat platný GitHub Personal Access Token s oprávněním ke Release. Podepsaný Windows instalátor vyžaduje Code Signing certifikát a po jeho nasazení je nutné aktualizovat ověřovací certifikát sestavení.
+### Adding UI texts
+
+Write new UI text in Czech and wrap it in `t("…")`; add the English translation to the `EN` object in [i18n.js](./i18n.js). `npm test` verifies that every `t()` string has a translation.
+
+## Support and license
+
+If the app helps you, you can support development on [Ko-fi](https://ko-fi.com/V1A12C5ZHD).
+
+The application is distributed under the **GNU GPL v3** – the full text is in [LICENSE.txt](./LICENSE.txt) and is available inside the app under the *About* button.
