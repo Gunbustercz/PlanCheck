@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Příprava nového dílu</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, "Segoe UI", Ubuntu, Cantarell, system-ui, sans-serif; color: #17324d; background: #edf4fb; accent-color: #3478bd; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 22px 24px 40px; background: radial-gradient(ellipse at 50% -18%, #dceafb 0, transparent 48%), #edf4fb; }
+    main { max-width: 1360px; margin: 0 auto; padding: 24px 36px 40px; }
+    h1, h2 { color: #17324d; letter-spacing: -.025em; }
+    h1 { margin: 0; font-size: 2rem; }
+    h2 { margin: 0 0 16px; font-size: 1.25rem; }
+    .app-heading { display: grid; grid-template-columns: auto 1fr; align-items: center; min-height: 70px; margin-bottom: 20px; }
+    .company { display: flex; align-items: center; gap: 12px; min-height: 54px; padding-right: 22px; color: #17324d; font-size: 1rem; font-weight: 700; }
+    .company small { display: block; color: #61798f; font-size: .72rem; font-weight: 400; }
+    .company-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: #dceafb; color: #245c91; }
+    .company-mark svg { width: 25px; height: 25px; }
+    .app-title { padding-left: 22px; border-left: 1px solid #c9d8e7; }
+    .app-title p { margin: 2px 0 0; color: #61798f; font-size: .9rem; }
+    .intro { margin: 0 0 18px; color: #536b82; line-height: 1.5; }
+    .toolbar, .settings-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+    .toolbar { padding: 8px 0 14px; border-bottom: 1px solid #d5e1ed; }
+    button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #3478bd; color: #fff; font: inherit; font-weight: 700; cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
+    button:hover { background: #286ba9; }
+    button:active { transform: scale(.98); }
+    button:focus-visible { outline: 3px solid #7eaddb; outline-offset: 3px; }
+    button.secondary { border: 1px solid transparent; background: #e5eef8; color: #214766; }
+    button.secondary:hover { background: #d7e6f5; }
+    button.danger { background: #c7354b; color: #fff; }
+    button.danger:hover { background: #ad293e; }
+    button svg { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { display: grid; gap: 7px; min-width: 0; }
+    label { color: #294b68; font-size: .9rem; font-weight: 700; }
+    input, select { width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid #b8cadd; border-radius: 14px; background: #fff; color: #17324d; font: inherit; }
+    input:focus, select:focus { border-color: #3478bd; outline: 3px solid #3478bd26; }
+    .section { margin: 18px 0; padding: 20px; border: 1px solid #d5e1ed; border-radius: 18px; background: #fff; box-shadow: 0 2px 8px #183d5a0d; }
+    .characteristics { display: grid; gap: 10px; }
+    .characteristic { display: grid; grid-template-columns: minmax(90px, .7fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(110px, .8fr) minmax(110px, .8fr) auto; align-items: end; gap: 10px; padding: 14px; border: 1px solid #d5e1ed; border-radius: 16px; background: linear-gradient(145deg, #fff, #f7faff); }
+    .characteristic .name-field { grid-column: span 2; }
+    .characteristic .field { gap: 7px; }
+    .characteristic .tolerance-block { grid-column: span 3; display: grid; grid-template-columns: repeat(4, minmax(70px, 1fr)); gap: 8px; padding: 8px; border: 1px solid #d5e1ed; border-radius: 12px; background: #f7faff; }
+    .status { min-height: 1.5em; color: #61798f; }
+    .status.success { color: #24784d; }
+    .status.error { color: #b5273c; }
+    .print-sheet { display: none; }
+    @media (max-width: 760px) {
+      .grid, .characteristic { grid-template-columns: 1fr 1fr; }
+      .characteristic .tolerance-block { grid-column: 1 / -1; }
+      body { padding: 14px 12px 30px; }
+      main { padding: 16px 14px 30px; }
+    }
+    @media (max-width: 460px) {
+      body { padding: 8px 6px 24px; }
+      main { padding: 12px 8px 24px; }
+      .app-heading { grid-template-columns: auto 1fr; min-height: 58px; }
+      .company { gap: 0; padding-right: 10px; }
+      .company > span:last-child { display: none; }
+      .company-mark { width: 34px; height: 34px; border-radius: 11px; }
+      .app-title { padding-left: 10px; }
+      h1 { font-size: 1.45rem; }
+      .toolbar { gap: 6px; }
+      .toolbar button { gap: 6px; padding: 0 12px; font-size: .86rem; }
+      .toolbar button svg { width: 16px; height: 16px; }
+      .grid, .characteristic { grid-template-columns: 1fr; }
+      .characteristic .name-field { grid-column: auto; }
+    }
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { padding: 0; background: #fff; }
+      main { max-width: none; padding: 0; border: 0; }
+      .app-heading, .intro, .toolbar, .form-section, .status { display: none !important; }
+      .print-sheet { display: block; }
+      .print-heading { display: grid; grid-template-columns: 1fr 2fr; border-bottom: 2px solid #263541; margin-bottom: 10mm; }
+      .print-heading h1 { font-size: 22px; }
+      .print-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-bottom: 8mm; }
+      .print-grid div { padding: 5px; border: 1px solid #b9c4cd; }
+      table { width: 100%; border-collapse: collapse; font-size: 10px; }
+      th, td { border: 1px solid #6d7b86; padding: 5px; text-align: left; vertical-align: top; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="app-heading">
+      <div class="company">
+        <span class="company-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 18V6m4 12V9m4 9V4m4 14v-7m4 7V8"/>
+            <path d="M2.5 20.5h19"/>
+          </svg>
+        </span>
+        <span>Schlote<small>Automotive Czech s.r.o.</small></span>
+      </div>
+      <div class="app-title">
+        <h1>Příprava nového dílu</h1>
+        <p>Nový zkušební plán</p>
+      </div>
+    </header>
+    <p class="intro">Vyplňte údaje dílu a charakteristiky. Exportovaný soubor lze importovat do „Měření drsností“ a doplnit další nastavení.</p>
+    <div class="toolbar">
+      <button id="export-draft" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>Exportovat soubor dílu</button>
+      <button id="print-draft" class="secondary" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8 15h8m-8 3h6"/></svg>Vytisknout / uložit jako PDF</button>
+      <button id="load-draft" class="secondary" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7V4h16v16H4v-3"/><path d="M2 12h12m-4-4 4 4-4 4"/></svg>Načíst předpřipravený soubor</button>
+      <input id="draft-file" type="file" accept="application/json,.json" hidden>
+    </div>
+
+    <div class="form-section">
+      <section class="section">
+        <h2>Hlavička dílu</h2>
+        <div id="header-fields" class="grid"></div>
+      </section>
+
+      <section class="section">
+        <h2>Charakteristiky</h2>
+        <div class="toolbar">
+          <button id="add-characteristic" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Přidat charakteristiku</button>
+        </div>
+        <div id="characteristics" class="characteristics"></div>
+      </section>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section class="print-sheet">
+      <div class="print-heading">
+        <div><strong>Schlote</strong><br><small>Automotive Czech s.r.o.</small></div>
+        <h1>Příprava nového dílu</h1>
+      </div>
+      <div id="print-header" class="print-grid"></div>
+      <table>
+        <thead><tr><th>Číslo</th><th>Název / popis</th><th>Typ</th><th>Měřená veličina</th><th>Třída</th><th>Jednotka</th><th>Dolní toleranční mez</th><th>Horní toleranční mez</th><th>Nominální hodnota</th></tr></thead>
+        <tbody id="print-characteristics"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const headerFields = [
+      ["partName", "Název dílu"],
+      ["articleNumber", "Číslo výrobku"],
+      ["drawingNumber", "Číslo výkresu"],
+      ["drawingRevision", "Revize výkresu"],
+      ["drawingStatus", "Stav výkresu"],
+      ["operationSequence", "Výrobní skupina"],
+      ["firstIssueDate", "Datum 1. vydání"],
+      ["changeDate", "Datum změny"],
+      ["revisionStatus", "Revizní stav"],
+      ["reportNumber", "Číslo protokolu"],
+      ["machineNumber", "Číslo stroje"],
+      ["machineName", "Označení stroje"],
+      ["program", "Měřicí program"],
+      ["operator", "Výchozí obsluha"]
+    ];
+
+    const characteristicFields = [
+      ["number", "Číslo charakteristiky"],
+      ["name", "Název / popis"],
+      ["measuredQuantity", "Měřená veličina"],
+      ["characteristicType", "Typ charakteristiky"],
+      ["class", "Třída"],
+      ["unit", "Jednotka"],
+      ["lowerLimit", "Dolní toleranční mez"],
+      ["upperLimit", "Horní toleranční mez"],
+      ["nominalValue", "Nominální hodnota"]
+    ];
+
+    const defaults = {
+      partName: "", articleNumber: "", drawingNumber: "", drawingRevision: "",
+      drawingStatus: "", operationSequence: "", firstIssueDate: "", changeDate: "",
+      revisionStatus: "", reportNumber: "", machineNumber: "188667",
+      machineName: "Surfcom", program: "", operator: ""
+    };
+
+    let characteristics = [{
+      number: "", name: "", measuredQuantity: "Rz 6,3", characteristicType: "Drsnost",
+      class: "N", unit: "µm", lowerLimit: "0", upperLimit: "6.3", nominalValue: "6.3"
+    }];
+
+    function addField(container, id, labelText, value, type = "text") {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field";
+      const label = document.createElement("label");
+      label.htmlFor = id;
+      label.textContent = labelText;
+      const input = document.createElement("input");
+      input.id = id;
+      input.value = value;
+      input.dataset.header = id;
+      input.type = type;
+      wrapper.append(label, input);
+      container.append(wrapper);
+    }
+
+    function renderHeader(header = defaults) {
+      const container = document.querySelector("#header-fields");
+      container.replaceChildren();
+      for (const [key, labelText] of headerFields) {
+        addField(container, `header-${key}`, labelText, header[key] ?? "");
+      }
+    }
+
+    function renderCharacteristics() {
+      const container = document.querySelector("#characteristics");
+      container.replaceChildren();
+      characteristics.forEach((characteristic, index) => {
+        const row = document.createElement("div");
+        row.className = "characteristic";
+        const identityFields = ["number", "name", "measuredQuantity", "characteristicType", "class"];
+        const fieldLabels = new Map(characteristicFields);
+        for (const key of identityFields) {
+          const wrapper = document.createElement("div");
+          wrapper.className = "field";
+          if (key === "name") wrapper.classList.add("name-field");
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          label.textContent = fieldLabels.get(key);
+          label.htmlFor = `characteristic-${index}-${key}`;
+          input.id = label.htmlFor;
+          input.dataset.field = key;
+          input.value = characteristic[key] ?? "";
+          wrapper.append(label, input);
+          row.append(wrapper);
+        }
+        const toleranceBlock = document.createElement("div");
+        toleranceBlock.className = "tolerance-block";
+        for (const key of ["unit", "lowerLimit", "upperLimit", "nominalValue"]) {
+          const wrapper = document.createElement("div");
+          wrapper.className = "field";
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          label.textContent = fieldLabels.get(key);
+          label.htmlFor = `characteristic-${index}-${key}`;
+          input.id = label.htmlFor;
+          input.dataset.field = key;
+          input.value = characteristic[key] ?? "";
+          wrapper.append(label, input);
+          toleranceBlock.append(wrapper);
+        }
+        row.append(toleranceBlock);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "danger";
+        remove.textContent = "Odebrat";
+        remove.addEventListener("click", () => {
+          collectCharacteristics();
+          if (characteristics.length === 1) {
+            setStatus("Musí zůstat alespoň jedna charakteristika.", true);
+            return;
+          }
+          if (!window.confirm(`Opravdu odebrat charakteristiku „${characteristics[index].name || characteristics[index].number || index + 1}“?`)) {
+            return;
+          }
+          characteristics.splice(index, 1);
+          renderCharacteristics();
+        });
+        row.append(remove);
+        container.append(row);
+      });
+    }
+
+    function collectCharacteristics() {
+      characteristics = Array.from(document.querySelectorAll(".characteristic"), (row) => {
+        const data = Object.fromEntries(Array.from(row.querySelectorAll("[data-field]"), (input) =>
+          [input.dataset.field, input.value.trim()]
+        ));
+        data.description = data.name;
+        return data;
+      });
+      return characteristics;
+    }
+
+    function collectHeader() {
+      const header = {};
+      for (const [key] of headerFields) {
+        header[key] = document.querySelector(`#header-${key}`).value.trim();
+      }
+      return header;
+    }
+
+    function setStatus(message, error = false) {
+      const status = document.querySelector("#status");
+      status.textContent = message;
+      status.className = error ? "status error" : "status success";
+    }
+
+    function slug(value) {
+      return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "novy-dil";
+    }
+
+    function validateDraft(header, items) {
+      if (!header.partName) throw new Error("Vyplňte název dílu.");
+      if (!items.length) throw new Error("Přidejte alespoň jednu charakteristiku.");
+      for (const [index, item] of items.entries()) {
+        if (!item.number || !item.name) throw new Error(`U charakteristiky ${index + 1} vyplňte číslo a název.`);
+        if (!item.characteristicType) throw new Error(`U charakteristiky ${index + 1} vyplňte typ.`);
+        if (!item.unit) throw new Error(`U charakteristiky ${index + 1} vyplňte jednotku.`);
+        for (const key of ["lowerLimit", "upperLimit", "nominalValue"]) {
+          const normalized = item[key].replace(",", ".");
+          if (!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(normalized) ||
+              !Number.isFinite(Number(normalized))) {
+            throw new Error(`U charakteristiky ${index + 1} je neplatná číselná hodnota.`);
+          }
+          item[key] = normalized;
+        }
+        if (Number(item.lowerLimit) > Number(item.upperLimit)) {
+          throw new Error(`Dolní toleranční mez u charakteristiky ${index + 1} nesmí být vyšší než horní toleranční mez.`);
+        }
+        item.description = item.name;
+      }
+    }
+
+    function createDraft() {
+      const header = collectHeader();
+      const items = collectCharacteristics();
+      validateDraft(header, items);
+      const id = slug(header.partName);
+      return {
+        format: "schlote-part-draft",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        part: { id, name: header.partName, header, characteristics: items }
+      };
+    }
+
+    function downloadJson(data) {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `schlote-predpriprava-${slug(data.part.name)}-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function refreshPrintPreview() {
+      const header = collectHeader();
+      const items = collectCharacteristics();
+      const printHeader = document.querySelector("#print-header");
+      printHeader.replaceChildren();
+      for (const [key, labelText] of headerFields) {
+        const cell = document.createElement("div");
+        cell.textContent = `${labelText}: ${header[key] || "—"}`;
+        printHeader.append(cell);
+      }
+      const body = document.querySelector("#print-characteristics");
+      body.replaceChildren();
+      for (const item of items) {
+        const row = document.createElement("tr");
+        for (const value of [item.number, item.name, item.characteristicType, item.measuredQuantity, item.class, item.unit, item.lowerLimit, item.upperLimit, item.nominalValue]) {
+          const cell = document.createElement("td");
+          cell.textContent = value || "—";
+          row.append(cell);
+        }
+        body.append(row);
+      }
+    }
+
+    document.querySelector("#add-characteristic").addEventListener("click", () => {
+      collectCharacteristics();
+      characteristics.push({
+        number: "", name: "", measuredQuantity: "Rz 6,3", characteristicType: "Drsnost",
+        class: "N", unit: "µm", lowerLimit: "0", upperLimit: "6.3", nominalValue: "6.3"
+      });
+      renderCharacteristics();
+      document.querySelector("#characteristics").lastElementChild.querySelector("[data-field='number']").focus();
+    });
+
+    document.querySelector("#export-draft").addEventListener("click", () => {
+      try {
+        const draft = createDraft();
+        downloadJson(draft);
+        setStatus("Soubor dílu byl exportován.");
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    });
+
+    document.querySelector("#print-draft").addEventListener("click", () => {
+      try {
+        const header = collectHeader();
+        const items = collectCharacteristics();
+        validateDraft(header, items);
+        refreshPrintPreview();
+        window.print();
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    });
+
+    document.querySelector("#load-draft").addEventListener("click", () => {
+      document.querySelector("#draft-file").value = "";
+      document.querySelector("#draft-file").click();
+    });
+
+    document.querySelector("#draft-file").addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const draft = JSON.parse(await file.text());
+        if (draft.format !== "schlote-part-draft" || draft.version !== 1 ||
+            !draft.part || typeof draft.part.header !== "object" ||
+            !Array.isArray(draft.part.characteristics)) {
+          throw new Error("Soubor není platná předpříprava dílu.");
+        }
+        const previousUnit = typeof draft.part.header.unit === "string" && draft.part.header.unit.trim()
+          ? draft.part.header.unit
+          : "µm";
+        delete draft.part.header.unit;
+        for (const [key] of headerFields) {
+          draft.part.header[key] ??= "";
+        }
+        for (const item of draft.part.characteristics) {
+          for (const [key] of characteristicFields) item[key] ??= "";
+          item.unit ||= previousUnit;
+          item.nominalValue ||= item.upperLimit;
+          item.description = item.name;
+        }
+        renderHeader(draft.part.header);
+        characteristics = draft.part.characteristics;
+        renderCharacteristics();
+        setStatus("Předpříprava byla načtena.");
+      } catch (error) {
+        setStatus(`Soubor se nepodařilo načíst: ${error.message}`, true);
+      } finally {
+        event.target.value = "";
+      }
+    });
+
+    renderHeader();
+    renderCharacteristics();
+  </script>
+</body>
+</html>

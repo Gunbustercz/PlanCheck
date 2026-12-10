@@ -1,0 +1,287 @@
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup"]);
+const SETTINGS_FILENAME = "directories.json";
+let mainWindow;
+let autoUpdater = null;
+const SETTINGS_PASSWORD_HASH = crypto.createHash("sha256").update("sh438kldmk").digest("hex");
+
+function assertDirectoryKind(kind) {
+  if (!DIRECTORY_KINDS.has(kind)) {
+    throw new Error("Neplatný typ cílové složky.");
+  }
+}
+
+function settingsPath() {
+  return path.join(app.getPath("userData"), SETTINGS_FILENAME);
+}
+
+async function readDirectories() {
+  try {
+    const contents = await fs.readFile(settingsPath(), "utf8");
+    const parsed = JSON.parse(contents);
+    const storedDfqPath = typeof parsed.dfq === "string" ? parsed.dfq : null;
+    return {
+      version: 2,
+      dfq: parsed.version === 2 || path.basename(storedDfqPath || "") !== "FG4"
+        ? storedDfqPath
+        : path.dirname(storedDfqPath),
+      pdf: typeof parsed.pdf === "string" ? parsed.pdf : null,
+      backup: typeof parsed.backup === "string" ? parsed.backup : null
+    };
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return { dfq: null, pdf: null };
+    }
+    throw error;
+  }
+}
+
+async function writeDirectories(directories) {
+  const filePath = settingsPath();
+  const temporaryPath = `${filePath}.tmp`;
+  await fs.writeFile(temporaryPath, JSON.stringify({ ...directories, version: 2 }, null, 2), "utf8");
+  await fs.rename(temporaryPath, filePath);
+}
+
+async function getDirectoryInfo(kind) {
+  assertDirectoryKind(kind);
+  const directories = await readDirectories();
+  const directoryPath = directories[kind];
+  if (!directoryPath) {
+    return null;
+  }
+  return {
+    name: path.basename(directoryPath),
+    targetName: kind === "dfq" ? "FG4" : path.basename(directoryPath),
+    parentPath: kind === "dfq" ? directoryPath : null
+  };
+}
+
+async function selectDirectory(kind, requestedDefaultPath) {
+  assertDirectoryKind(kind);
+  let defaultPath = typeof requestedDefaultPath === "string" && requestedDefaultPath.trim()
+    ? path.resolve(requestedDefaultPath.trim())
+    : app.getPath("documents");
+  try {
+    const stat = await fs.stat(defaultPath);
+    if (!stat.isDirectory()) {
+      defaultPath = app.getPath("documents");
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
+      throw error;
+    }
+    defaultPath = app.getPath("documents");
+  }
+
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: kind === "dfq" ? "Vyberte cílovou složku pro DFQ (podsložka FG4)" : "Vyberte složku pro PDF",
+    defaultPath,
+    properties: ["openDirectory", "createDirectory"]
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+
+  const selectedPath = result.filePaths[0];
+  const directories = await readDirectories();
+  directories[kind] = selectedPath;
+  await writeDirectories(directories);
+
+  return {
+    name: path.basename(selectedPath),
+    targetName: kind === "dfq" ? "FG4" : path.basename(selectedPath),
+    parentPath: kind === "dfq" ? selectedPath : null
+  };
+}
+
+async function clearDirectory(kind) {
+  assertDirectoryKind(kind);
+  const directories = await readDirectories();
+  directories[kind] = null;
+  await writeDirectories(directories);
+}
+
+async function writeOutputFile(kind, filename, data) {
+  assertDirectoryKind(kind);
+  if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
+    throw new Error("Neplatný název výstupního souboru.");
+  }
+  if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) {
+    throw new Error("Obsah souboru má neplatný formát.");
+  }
+
+  const directories = await readDirectories();
+  let directoryPath = directories[kind];
+  if (!directoryPath) {
+    throw new Error("Cílová složka není vybraná. Vyberte ji v nastavení aplikace.");
+  }
+  if (kind === "dfq") {
+    const stat = await fs.stat(directoryPath);
+    if (!stat.isDirectory()) {
+      throw new Error("Vybraná cílová cesta DFQ není složka.");
+    }
+    directoryPath = path.join(directoryPath, "FG4");
+    await fs.mkdir(directoryPath, { recursive: true });
+  }
+  const contents = Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
+  await fs.writeFile(path.join(directoryPath, filename), contents);
+}
+
+function executableDirectory() {
+  return app.isPackaged ? path.dirname(process.execPath) : __dirname;
+}
+
+async function getBackupDirectory() {
+  const directories = await readDirectories();
+  return directories.backup || executableDirectory();
+}
+
+async function selectBackupDirectory(requestedDefaultPath) {
+  let defaultPath = typeof requestedDefaultPath === "string" && requestedDefaultPath.trim()
+    ? path.resolve(requestedDefaultPath.trim())
+    : await getBackupDirectory();
+  try {
+    const stat = await fs.stat(defaultPath);
+    if (!stat.isDirectory()) {
+      defaultPath = await getBackupDirectory();
+    }
+  } catch {
+    defaultPath = await getBackupDirectory();
+  }
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Vyberte složku pro zálohy",
+    defaultPath,
+    properties: ["openDirectory", "createDirectory"]
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return null;
+  }
+  const directories = await readDirectories();
+  directories.backup = result.filePaths[0];
+  await writeDirectories(directories);
+  return result.filePaths[0];
+}
+
+async function saveBackupFile(filename, content) {
+  if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
+    throw new Error("Neplatný název zálohy.");
+  }
+  const directoryPath = await getBackupDirectory();
+  await fs.mkdir(directoryPath, { recursive: true });
+  await fs.writeFile(path.join(directoryPath, filename), String(content), "utf8");
+  return path.join(directoryPath, filename);
+}
+
+async function resetBackupDirectory() {
+  const directories = await readDirectories();
+  directories.backup = executableDirectory();
+  await writeDirectories(directories);
+  return directories.backup;
+}
+
+async function readDocumentation(kind) {
+  if (!["license", "manual"].includes(kind)) {
+    throw new Error("Neplatný typ dokumentace.");
+  }
+  const filename = kind === "license" ? "LICENSE.txt" : "MANUAL.md";
+  return fs.readFile(path.join(__dirname, filename), "utf8");
+}
+
+async function readDefaultSettings() {
+  return fs.readFile(path.join(__dirname, "default-settings.json"), "utf8");
+}
+
+function verifySettingsPassword(password) {
+  const hash = crypto.createHash("sha256").update(String(password || "")).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(SETTINGS_PASSWORD_HASH));
+}
+
+async function checkForUpdates() {
+  if (!app.isPackaged) {
+    return { status: "development", message: "Automatická kontrola je v instalované aplikaci dostupná." };
+  }
+  try {
+    if (!autoUpdater) {
+      ({ autoUpdater } = require("electron-updater"));
+      autoUpdater.autoDownload = false;
+      autoUpdater.on("update-available", (info) => {
+        mainWindow?.webContents.send("updates:available", info.version);
+      });
+      autoUpdater.on("update-not-available", (info) => {
+        mainWindow?.webContents.send("updates:none", info.version);
+      });
+      autoUpdater.on("update-downloaded", () => {
+        mainWindow?.webContents.send("updates:downloaded");
+      });
+      autoUpdater.on("error", (error) => {
+        mainWindow?.webContents.send("updates:error", error.message);
+      });
+    }
+    const result = await autoUpdater.checkForUpdates();
+    return {
+      status: result && result.updateInfo ? "checked" : "none",
+      message: "Kontrola aktualizace byla zahájena."
+    };
+  } catch (error) {
+    return { status: "error", message: error.message };
+  }
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 900,
+    minWidth: 760,
+    minHeight: 600,
+    title: "Měření drsnosti",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://")) {
+      shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+  mainWindow.loadFile(path.join(__dirname, "Měření Drsností.html"));
+}
+
+ipcMain.handle("directory:get", (_event, kind) => getDirectoryInfo(kind));
+ipcMain.handle("directory:select", (_event, kind, defaultPath) => selectDirectory(kind, defaultPath));
+ipcMain.handle("directory:clear", (_event, kind) => clearDirectory(kind));
+ipcMain.handle("file:write", (_event, kind, filename, data) => writeOutputFile(kind, filename, data));
+ipcMain.handle("backup:getDirectory", () => getBackupDirectory());
+ipcMain.handle("backup:selectDirectory", (_event, defaultPath) => selectBackupDirectory(defaultPath));
+ipcMain.handle("backup:save", (_event, filename, content) => saveBackupFile(filename, content));
+ipcMain.handle("backup:resetDirectory", () => resetBackupDirectory());
+ipcMain.handle("documentation:read", (_event, kind) => readDocumentation(kind));
+ipcMain.handle("settings:getDefault", () => readDefaultSettings());
+ipcMain.handle("settings:verifyPassword", (_event, password) => verifySettingsPassword(password));
+ipcMain.handle("updates:check", () => checkForUpdates());
+ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
+ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
+
+app.whenReady().then(() => {
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
+});

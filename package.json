@@ -1,0 +1,64 @@
+{
+  "name": "schlote-mereni-drsnosti",
+  "version": "0.6.0",
+  "description": "Aplikace pro měření drsnosti a tvorbu souborů DFQ a protokolů PDF",
+  "main": "main.cjs",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64",
+    "test": "node tests/app-check.cjs"
+  },
+  "devDependencies": {
+    "electron": "^36.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "build": {
+    "appId": "cz.schlote.merenidrsnosti",
+    "productName": "Měření drsnosti",
+    "compression": "maximum",
+    "electronLanguages": [
+      "cs",
+      "en-US"
+    ],
+    "files": [
+      "Měření Drsností.html",
+      "main.cjs",
+      "preload.cjs",
+      "README.md",
+      "MANUAL.md",
+      "LICENSE.txt",
+      "Příprava nového dílu.html",
+      "app-icon.png",
+      "app-icon.ico",
+      "app-icon.svg",
+      "default-settings.json",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Gunbustercz",
+        "repo": "Schlote-Mereni-Electron",
+        "private": true
+      }
+    ],
+    "icon": "app-icon.ico",
+    "win": {
+      "target": "nsis",
+      "artifactName": "${productName}-0.6.0.10-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
