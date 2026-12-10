@@ -298,24 +298,20 @@
       gap: 12px;
     }
     .preview-dialog-header h2 { margin: 0; }
-    .about-dialog { width: min(620px, 94vw); display: grid; grid-template-rows: auto; gap: 14px; }
+    .about-dialog { width: min(620px, 94vw); max-height: 92vh; overflow-y: auto; display: grid; grid-template-rows: auto; gap: 14px; }
     .about-dialog p { margin: 0; }
     .about-details { display: grid; gap: 8px; padding: 14px; border: 1px solid #d8e0e8; border-radius: 8px; }
     .about-details strong { color: #164b78; }
-    .kofi-donate-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 44px;
-      padding: 0 18px;
-      border-radius: 999px;
-      background: #c7354b;
-      color: #fff;
-      font-weight: 700;
-      text-decoration: none;
+    #kofiframe {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      padding: 4px;
+      border: 0;
+      border-radius: 10px;
+      background: #f9f9f9;
+      box-sizing: border-box;
     }
-    .kofi-donate-link:hover { background: #ad293e; }
-    .kofi-donate-link:focus-visible { outline: 3px solid #17212b; outline-offset: 3px; }
     #text-prompt-dialog {
       width: min(440px, 94vw);
       max-width: none;
@@ -1295,7 +1291,8 @@
           <p><strong>Autor:</strong> Štěpán Koranda</p>
           <p><strong>Určení:</strong> Zadávání výsledků měření a tvorba souborů DFQ a protokolů PDF.</p>
         </div>
-        <a id="support-ko-fi" class="kofi-donate-link" href="https://ko-fi.com/V1A12C5ZHD" target="_blank" rel="noopener noreferrer" aria-label="Podpořit vývoj PlanCheck na Ko-fi (otevře se v prohlížeči)">Podpořit vývoj PlanCheck na Ko-fi</a>
+        <iframe id="kofiframe" src="https://ko-fi.com/V1A12C5ZHD/?hidefeed=true&amp;widget=true&amp;embed=true&amp;preview=true" height="712" title="Ko-fi – podpora vývoje PlanCheck" loading="lazy"></iframe>
+        <p>Pokud se widget nezobrazí, <a href="https://ko-fi.com/V1A12C5ZHD" target="_blank" rel="noopener noreferrer">otevřete stránku PlanCheck na Ko-fi</a>.</p>
         <details>
           <summary>Licence GNU GPL v3</summary>
           <pre id="about-license" class="documentation-content"></pre>
@@ -1589,7 +1586,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.7.7";
+    const APP_VERSION = "0.7.8";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1669,7 +1666,7 @@
     const DEFAULT_PDF_HEADER_TITLE = "Protokol měření";
     const DEFAULT_PDF_HEADER_SUBTITLE = "Měření drsnosti";
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.7.7";
+    const APPLICATION_VERSION = "0.7.8";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);

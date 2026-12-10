@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const https = require("node:https");
@@ -325,6 +325,7 @@ function createWindow() {
     height: 900,
     minWidth: 760,
     minHeight: 600,
+    autoHideMenuBar: true,
     title: "PlanCheck",
     icon: path.join(__dirname, "app-icon.png"),
     webPreferences: {
@@ -335,6 +336,7 @@ function createWindow() {
     }
   });
 
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) {
       shell.openExternal(url);
@@ -360,6 +362,7 @@ ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
 ipcMain.handle("updates:portable", (_event, zipUrl, latestVersion) => downloadPortableUpdate(zipUrl, latestVersion));
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
