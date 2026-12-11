@@ -1529,7 +1529,7 @@
             <select id="dfq-type-selector"></select>
           </div>
           <p id="dfq-fields-hint" class="hint"></p>
-          <p class="hint">Pořadí polí měňte šipkami a uložte nastavení. Ve výstupu je K0100 vždy první a výsledky následují až za charakteristikami.</p>
+          <p class="hint">Pořadí polí měňte šipkami a uložte nastavení. Ve výstupu je K0100 vždy první, hodnoty jsou za charakteristikami a před doplňkovými údaji výsledků.</p>
           <div class="settings-toolbar">
             <button id="add-setting" class="secondary" type="button">Přidat pole K</button>
           </div>
@@ -1729,6 +1729,7 @@
     const STORAGE_KEY = "schlote-dfq-settings-v5";
     const DFQ_SHARED_SETTINGS_STORAGE_KEY = "plancheck-dfq-settings-v6";
     const DFQ_TYPE_SETTINGS_STORAGE_KEY = "plancheck-dfq-type-settings-v1";
+    const DFQ_PROFILE_VERSION_STORAGE_KEY = "plancheck-dfq-profile-version";
     const FILENAME_TEMPLATE_STORAGE_KEY = "schlote-dfq-filename-template-v1";
     const PDF_FILENAME_TEMPLATE_STORAGE_KEY = "schlote-pdf-filename-template-v1";
     const PDF_HEADER_TITLE_STORAGE_KEY = "schlote-pdf-header-title-v1";
@@ -1818,7 +1819,7 @@
       ["K2402/0", "{{machineName}}", "header"],
       ["K2406/0", "Carl Zeiss Oberkochen", "header"],
       ["K8500/0", "3", "header"],
-      ["K2001/{i}", "", "characteristic"],
+      ["K2001/{i}", "{{characteristicNumber}}", "characteristic"],
       ["K2002/{i}", "{{characteristicNumber}} {{characteristicName}}", "characteristic"],
       ["K2003/{i}", "{{measuredQuantity}}", "characteristic"],
       ["K2004/{i}", "0", "characteristic"],
@@ -1837,9 +1838,8 @@
       ["K2121/{i}", "", "characteristic"],
       ["K2130/{i}", "", "characteristic"],
       ["K2131/{i}", "", "characteristic"],
-      ["K2141/{i}", "{{unit}}", "characteristic"],
+      ["K2142/{i}", "{{unit}}", "characteristic"],
       ["K2151/{i}", "", "characteristic"],
-      ["K2213/{i}", "{{measurementValue}}", "characteristic"],
       ["K0001/{i}", "{{measurementValue}}", "result"],
       ["K0004/{i}", "{{timestamp}}", "result"],
       ["K0010/{i}", "", "result"],
@@ -1878,29 +1878,17 @@
 
     function migrateCharacteristicUnitSettings(settings) {
       let migrated = false;
-      let hasCharacteristicUnit = false;
+      const hasUnit = settings.some((setting) => setting.code === "K2142/{i}" && setting.group === "characteristic");
       const retainedSettings = [];
       for (const setting of settings) {
-        if (setting.code === "K2142/0") {
+        if (setting.code === "K2141/{i}" && setting.group === "characteristic" && setting.value === "{{unit}}") {
+          if (!hasUnit && !retainedSettings.some((item) => item.code === "K2142/{i}" && item.group === "characteristic")) {
+            retainedSettings.push({ ...setting, code: "K2142/{i}" });
+          }
           migrated = true;
           continue;
         }
-        if (setting.code === "K2141/{i}" && setting.group === "characteristic") {
-          if (hasCharacteristicUnit) {
-            migrated = true;
-            continue;
-          }
-          hasCharacteristicUnit = true;
-          if (setting.value !== "{{unit}}") {
-            setting.value = "{{unit}}";
-            migrated = true;
-          }
-        }
         retainedSettings.push(setting);
-      }
-      if (!hasCharacteristicUnit) {
-        retainedSettings.push({ code: "K2141/{i}", value: "{{unit}}", group: "characteristic" });
-        migrated = true;
       }
       if (migrated) {
         settings.splice(0, settings.length, ...retainedSettings);
@@ -1978,7 +1966,21 @@
     let characteristicTypeK2009 = loadCharacteristicTypeK2009();
     let dfqTypeSettings = loadDfqTypeSettings();
     if (!dfqSettingsLoadError && dfqTypeSettings) {
-      ({ settings: dfqSettings, typeSettings: dfqTypeSettings } = migrateK2004(dfqSettings, dfqTypeSettings));
+      const profileVersion = localStorage.getItem(DFQ_PROFILE_VERSION_STORAGE_KEY);
+      if (profileVersion === null) {
+        ({ settings: dfqSettings, typeSettings: dfqTypeSettings } = migrateK2004(dfqSettings, dfqTypeSettings));
+        ({ settings: dfqSettings, typeSettings: dfqTypeSettings } = configureQdasProfiles(dfqSettings, dfqTypeSettings));
+        if (localStorage.getItem(DFQ_SHARED_SETTINGS_STORAGE_KEY) !== null || localStorage.getItem(STORAGE_KEY) !== null) {
+          settingsStatus.className = "hint";
+          settingsStatus.textContent = t("Mapování DFQ bylo převedeno pro Q-DAS. Zkontrolujte ho a uložte nastavení; původní zálohu si ponechte.");
+        }
+      } else if (profileVersion !== "3" ||
+          [DFQ_SHARED_SETTINGS_STORAGE_KEY, DFQ_TYPE_SETTINGS_STORAGE_KEY, CHARACTERISTIC_TYPE_K2009_STORAGE_KEY]
+            .some((key) => localStorage.getItem(key) === null)) {
+        dfqSettingsLoadError = t("Neznámá nebo neúplná verze nastavení DFQ. Obnovte zálohu.");
+        settingsStatus.className = "error";
+        settingsStatus.textContent = dfqSettingsLoadError;
+      }
     }
     let dfqHeaderDraft = structuredClone(dfqSettings.filter((setting) => setting.group === "header"));
     let dfqTypeSettingsDraft = structuredClone(dfqTypeSettings);
@@ -2615,6 +2617,63 @@
       return {
         settings: insertFields(settings.filter((setting) => setting.group !== "header" || setting.code !== "K2004/0")),
         typeSettings: Object.fromEntries(Object.entries(typeSettings).map(([type, fields]) => [type, insertFields(fields)]))
+      };
+    }
+
+    function configureQdasProfiles(settings, typeSettings) {
+      const configure = (fields, binary) => {
+        const next = structuredClone(fields);
+        migrateCharacteristicUnitSettings(next);
+        const defaultsToRemove = new Map([
+          ["K2100/{i}", "{{characteristicNominal}}"],
+          ["K2101/{i}", "{{characteristicNominal}}"],
+          ["K2110/{i}", "{{characteristicLowerLimit}}"],
+          ["K2111/{i}", "{{characteristicUpperLimit}}"],
+          ["K2112/{i}", "{{characteristicLowerDeviation}}"],
+          ["K2113/{i}", "{{characteristicUpperDeviation}}"],
+          ["K2120/{i}", "1"],
+          ["K2121/{i}", "1"],
+          ["K2142/{i}", "{{unit}}"]
+        ]);
+        const retained = next.filter((field) =>
+          !(field.group === "characteristic" && field.code === "K2213/{i}" && field.value === "{{measurementValue}}") &&
+          !(binary && field.group === "characteristic" && defaultsToRemove.get(field.code) === field.value) &&
+          !(binary && field.group === "result" && ["K0001/{i}", "K0020/{i}", "K0021/{i}"].includes(field.code))
+        );
+        const setField = (code, value, group) => {
+          const matches = retained.filter((field) => field.code === code && field.group === group);
+          if (matches.length) {
+            for (const field of matches) field.value = value;
+          } else {
+            retained.push({ code, value, group });
+          }
+        };
+        for (const field of retained) {
+          if (field.code === "K2001/{i}" && field.group === "characteristic" && !field.value) {
+            field.value = "{{characteristicNumber}}";
+          }
+        }
+        if (!retained.some((field) => field.code === "K2001/{i}" && field.group === "characteristic")) {
+          retained.push({ code: "K2001/{i}", value: "{{characteristicNumber}}", group: "characteristic" });
+        }
+        setField("K2004/{i}", binary ? "1" : "0", "characteristic");
+        if (binary) {
+          setField("K2011/{i}", "100", "characteristic");
+          setField("K8500/{i}", "1", "characteristic");
+          setField("K8501/{i}", "1", "characteristic");
+          setField("K8503/{i}", "2", "characteristic");
+          const firstResult = retained.findIndex((field) => field.group === "result");
+          retained.splice(firstResult < 0 ? retained.length : firstResult, 0,
+            { code: "K0020/{i}", value: "1000", group: "result" },
+            { code: "K0021/{i}", value: "{{measurementValue}}", group: "result" });
+        }
+        return retained;
+      };
+      return {
+        settings: configure(settings, false),
+        typeSettings: Object.fromEntries(Object.entries(typeSettings).map(([type, fields]) => [
+          type, configure(fields, type === BINARY_CHARACTERISTIC_TYPE)
+        ]))
       };
     }
 
@@ -3470,7 +3529,7 @@
             characteristicCount: rows.length
           }))
       ];
-      const renderRowSettings = (row, group) => {
+      const renderRowSettings = (row, group, measuredValues = false) => {
         if (!Object.hasOwn(dfqTypeSettings, row.characteristicType)) {
           throw new Error(t("Chybí nastavení DFQ pro typ „{0}“.", row.characteristicType));
         }
@@ -3495,12 +3554,20 @@
           measuredQuantity: row.measuredQuantity,
           measurementValue: row.value
         };
-        return dfqTypeSettings[row.characteristicType]
-          .filter((setting) => setting.group === group && setting.code !== "K0100")
+        const fields = dfqTypeSettings[row.characteristicType]
+          .filter((setting) => setting.group === group && setting.code !== "K0100" &&
+            (group !== "result" || ["K0001", "K0020", "K0021"].includes(setting.code.split("/")[0]) === measuredValues));
+        if (group === "result" && measuredValues && row.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+          fields.sort((a, b) => ["K0020", "K0021"].indexOf(a.code.split("/")[0]) - ["K0020", "K0021"].indexOf(b.code.split("/")[0]));
+        }
+        return fields
           .map((setting) => renderSetting(setting, values));
       };
       const characteristicRecords = rows.flatMap((row) => renderRowSettings(row, "characteristic"));
-      const resultRecords = rows.flatMap((row) => renderRowSettings(row, "result"));
+      const resultRecords = [
+        ...rows.flatMap((row) => renderRowSettings(row, "result", true)),
+        ...rows.flatMap((row) => renderRowSettings(row, "result"))
+      ];
       return [...header, ...characteristicRecords, "", ...resultRecords, ""].join("\r\n");
     }
 
@@ -3863,7 +3930,7 @@
     }
 
     function validateBackup(data) {
-      if (!data || data.format !== "schlote-dfq-settings" || ![1, 2].includes(data.version) ||
+      if (!data || data.format !== "schlote-dfq-settings" || ![1, 2, 3].includes(data.version) ||
           !Array.isArray(data.parts) ||
           !Array.isArray(data.dfqSettings) || typeof data.selectedPartId !== "string") {
         throw new Error(t("Soubor není platná záloha nastavení programu."));
@@ -3902,7 +3969,7 @@
       if (!data.dfqParentPath) {
         throw new Error(t("Záloha neobsahuje výchozí složku pro ukládání DFQ."));
       }
-      if (data.version === 2 && (!data.characteristicTypeK2009 ||
+      if (data.version >= 2 && (!data.characteristicTypeK2009 ||
           !Object.hasOwn(data.characteristicTypeK2009, BINARY_CHARACTERISTIC_TYPE))) {
         throw new Error(t("Nastavení typů charakteristik a hodnot K2009 není platné."));
       }
@@ -3956,7 +4023,10 @@
       data.dfqTypeSettings = data.version === 1
         ? createDfqTypeSettings(data.dfqSettings, data.characteristicTypeK2009)
         : validateDfqTypeSettings(data.dfqTypeSettings, data.characteristicTypeK2009, data.dfqSettings.filter((setting) => setting.group === "header"));
-      ({ settings: data.dfqSettings, typeSettings: data.dfqTypeSettings } = migrateK2004(data.dfqSettings, data.dfqTypeSettings));
+      if (data.version < 3) {
+        ({ settings: data.dfqSettings, typeSettings: data.dfqTypeSettings } = migrateK2004(data.dfqSettings, data.dfqTypeSettings));
+        ({ settings: data.dfqSettings, typeSettings: data.dfqTypeSettings } = configureQdasProfiles(data.dfqSettings, data.dfqTypeSettings));
+      }
       return data;
     }
 
@@ -3964,6 +4034,7 @@
       const entries = [
         [DFQ_SHARED_SETTINGS_STORAGE_KEY, JSON.stringify(settings)],
         [DFQ_TYPE_SETTINGS_STORAGE_KEY, JSON.stringify(nextTypeSettings)],
+        [DFQ_PROFILE_VERSION_STORAGE_KEY, "3"],
         [FILENAME_TEMPLATE_STORAGE_KEY, nextFilenameTemplate],
         [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(typeK2009Values)],
         [DFQ_SUBFOLDER_NAME_STORAGE_KEY, nextDfqSubfolderName]
@@ -4027,6 +4098,7 @@
         [`${PARTS_STORAGE_KEY}-selected`, data.selectedPartId],
         [DFQ_SHARED_SETTINGS_STORAGE_KEY, JSON.stringify(data.dfqSettings)],
         [DFQ_TYPE_SETTINGS_STORAGE_KEY, JSON.stringify(data.dfqTypeSettings)],
+        [DFQ_PROFILE_VERSION_STORAGE_KEY, "3"],
         [FILENAME_TEMPLATE_STORAGE_KEY, data.filenameTemplate],
         [PDF_FILENAME_TEMPLATE_STORAGE_KEY, data.pdfFilenameTemplate],
         [PDF_HEADER_TITLE_STORAGE_KEY, data.pdfHeaderTitle],
@@ -5067,12 +5139,13 @@
         const previousTypeK2009Values = structuredClone(characteristicTypeK2009);
         const previousFilenameTemplate = filenameTemplate;
         const previousDfqSubfolderName = dfqSubfolderName;
-        const defaultDfqSettings = structuredClone(defaultSettings);
+        let defaultDfqSettings = structuredClone(defaultSettings);
         const defaultTypeK2009Values = Object.fromEntries([
           ...Object.entries(defaultCharacteristicTypeK2009),
           ...Object.entries(characteristicTypeK2009).filter(([type]) => !builtinCharacteristicTypes.includes(type))
         ]);
-        const defaultTypeSettings = createDfqTypeSettings(defaultDfqSettings, defaultTypeK2009Values);
+        let defaultTypeSettings = createDfqTypeSettings(defaultDfqSettings, defaultTypeK2009Values);
+        ({ settings: defaultDfqSettings, typeSettings: defaultTypeSettings } = configureQdasProfiles(defaultDfqSettings, defaultTypeSettings));
         persistDfqConfiguration(defaultDfqSettings, DEFAULT_FILENAME_TEMPLATE, defaultTypeK2009Values, "", defaultTypeSettings);
         dfqSettings = defaultDfqSettings;
         dfqTypeSettings = defaultTypeSettings;
@@ -5120,7 +5193,7 @@
         validateDfqTypeSettings(dfqTypeSettings, characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
         const backup = {
           format: "schlote-dfq-settings",
-          version: 2,
+          version: 3,
           exportedAt: new Date().toISOString(),
           selectedPartId,
           parts,
@@ -5392,7 +5465,7 @@
     async function applyBundledDefaultSettings() {
       const existingKeys = [
         PARTS_STORAGE_KEY, OPERATORS_STORAGE_KEY, STORAGE_KEY, DFQ_SHARED_SETTINGS_STORAGE_KEY,
-        DFQ_TYPE_SETTINGS_STORAGE_KEY, CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, ...LEGACY_STORAGE_KEYS
+        DFQ_TYPE_SETTINGS_STORAGE_KEY, DFQ_PROFILE_VERSION_STORAGE_KEY, CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, ...LEGACY_STORAGE_KEYS
       ];
       if (dfqSettingsLoadError || !dfqTypeSettings || existingKeys.some((key) => localStorage.getItem(key) !== null)) {
         return;

@@ -788,10 +788,9 @@ def administrator_pages(language):
                     "for each selected type. Save all changes. The <code>{i}</code> "
                     "placeholder represents each characteristic. A new custom "
                     "numeric type copies the current Roughness mapping. "
-                    "Dimension OK / NOK exports OK as 0, NOK as 1, with default "
-                    "nominal value and limits of 0, an empty unit and empty K2009. "
-                    "These are not a validated attribute specification: configure "
-                    "and test the mapping against the receiving system. These "
+                    "Dimension OK / NOK uses attribute type 1, K0020=1000 and "
+                    "K0021=0 for OK or 1 for NOK. The default subgroup is 1. "
+                    "Verify all settings and test the output in the receiving system. These "
                     "features are not in the originally released 0.9.6 packages.",
                 ),
                 table(
@@ -1005,10 +1004,9 @@ def administrator_pages(language):
                 "a zvlášť pole charakteristiky a výsledku pro každý vybraný typ. "
                 "Všechny změny uložte. Zápis <code>{i}</code> označuje jednotlivé "
                 "charakteristiky. Nový vlastní číselný typ převezme aktuální "
-                "mapování Drsnosti. Rozměr OK / NOK exportuje OK jako 0 a NOK "
-                "jako 1, výchozí nominální hodnotu a meze 0, prázdnou jednotku "
-                "a K2009. Nejde o ověřený předpis pro atributivní znak: "
-                "mapování nastavte a otestujte v navazujícím systému. Tyto funkce "
+                "mapování Drsnosti. Rozměr OK / NOK používá atributivní typ 1, "
+                "K0020=1000 a K0021=0 pro OK nebo 1 pro NOK. Výchozí podskupina "
+                "má velikost 1. Nastavení a výstup ověřte v navazujícím systému. Tyto funkce "
                 "nejsou v původně vydaných balíčcích 0.9.6.",
             ),
             table(

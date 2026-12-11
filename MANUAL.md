@@ -44,15 +44,15 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
 - **Nastavení DFQ:** v části **Mapování polí DFQ** upravte na záložce **Společná hlavička** pole sdílená všemi typy. Na záložce **Podle typu charakteristiky** vyberte typ a nastavte jeho pole charakteristiky a výsledku. Zde také nastavíte K2009, šablonu názvu a cílovou složku DFQ. Změny všech záložek a typů uložte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Mapování jednotlivých typů jsou při převodu staršího nastavení stejná, ale následně se upravují nezávisle.
 
-  Šipkami u polí K lze změnit jejich pořadí; změny je nutné uložit. V exportu zůstává K0100 vždy první a pole výsledků následují až za poli charakteristik. Pořadí je součástí zálohy.
+  Šipkami u polí K lze změnit jejich pořadí; změny je nutné uložit. V exportu zůstává K0100 vždy první, naměřené hodnoty následují za charakteristikami a před doplňkovými údaji výsledků. Pořadí je součástí zálohy.
 
-  Pole **K2004/{i}** se nastavuje zvlášť pro každý typ a exportuje se pro každou charakteristiku. Při převodu staršího nastavení nebo zálohy se hodnota z hlavičky K2004/0 přenese do jednotlivých typů; již existující typové pole K2004/{i} má přednost. Pokud původní K2004/0 chybělo, pole se automaticky nepřidává.
+  Pole **K2004/{i}** se nastavuje zvlášť pro každý typ: číselné typy používají 0, atributivní typ 1. Číslo charakteristiky se zapisuje do K2001 a jednotka číselného typu do K2142.
 
   Tlačítkem **Přidat vlastní typ charakteristiky** založíte další číselný typ. Jeho mapování se zkopíruje z aktuálního nastavení typu Drsnost; poté je můžete samostatně upravit a uložit. Nepoužívaný vlastní typ lze odebrat. Obnovení výchozího nastavení vrátí mapování všech typů na výchozí hodnoty, ale ponechá vlastní typy a jejich K2009.
 
-  Hodnota K2009 pro **Rozměr OK / NOK** je výchozím stavem prázdná a lze ji upravit; prázdné pole se zapíše do DFQ jako prázdná hodnota. Výsledek OK se exportuje jako **0**, NOK jako **1**. Výchozí nominální hodnota a obě meze jsou **0**, jednotka je prázdná. Jde o výchozí hodnoty, nikoli ověřený předpis pro atributivní znak: jeho pole nastavte podle navazujícího systému a výsledek před nasazením otestujte.
+  Pro **Rozměr OK / NOK** se u jednotlivého kusu exportuje `K0020/{i} 1000` a do `K0021/{i}` počet chyb: **0 pro OK**, **1 pro NOK**. Výchozí podskupina má velikost 1, klouzavý typ a jednotlivé ukládání (`K8500=1`, `K8501=1`, `K8503=2`); rozdělení je binomické (`K2011=100`). K2009 je výchozím stavem prázdné a lze je upravit. Výchozí mapování neexportuje nominál ani meze atributivního znaku. Nastavení i výsledné soubory před nasazením ověřte ve svém qs-STAT.
 
-  Záloha zahrnuje společnou hlavičku, jednotlivá mapování a hodnoty K2009. Starší zálohy lze importovat; nové zálohy s oddělenými mapováními nelze importovat do starší verze aplikace.
+  Záloha zahrnuje společnou hlavičku, jednotlivá mapování a hodnoty K2009. Starší nastavení a zálohy se převedou pro Q-DAS: změní se typ znaku, atributivní hodnoty a podskupina i výchozí mapování čísla charakteristiky a jednotky; ostatní vlastní pole se zachovají. Původní zálohu si ponechte a převedené nastavení zkontrolujte. Nové zálohy verze 3 nelze importovat do starších verzí aplikace.
 - **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 

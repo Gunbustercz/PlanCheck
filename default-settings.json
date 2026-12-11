@@ -161,7 +161,7 @@
     },
     {
       "code": "K2001/{i}",
-      "value": "",
+      "value": "{{characteristicNumber}}",
       "group": "characteristic"
     },
     {
@@ -265,11 +265,6 @@
       "group": "characteristic"
     },
     {
-      "code": "K2213/{i}",
-      "value": "{{measurementValue}}",
-      "group": "characteristic"
-    },
-    {
       "code": "K0001/{i}",
       "value": "{{measurementValue}}",
       "group": "result"
@@ -293,11 +288,6 @@
       "code": "K0014/{i}",
       "value": "{{serialNumber}}",
       "group": "result"
-    },
-    {
-      "code": "K2141/{i}",
-      "value": "{{unit}}",
-      "group": "characteristic"
     }
   ],
   "characteristicTypeK2009": {

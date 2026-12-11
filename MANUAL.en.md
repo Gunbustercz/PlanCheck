@@ -44,15 +44,15 @@ Open the settings with the **Settings** button. They are intended for managing l
 - **Operator:** manage the shared list of names available when measuring.
 - **DFQ settings:** under **DFQ field mappings**, edit fields shared by all types on the **Shared header** tab. On **By characteristic type**, select a type and edit its characteristic and result fields. Here you also configure K2009, the name template and DFQ destination. Save changes to all tabs and types with **Save DFQ settings and file name**. Mappings are initially copied from older settings and can then be edited independently.
 
-  Use the arrows beside K fields to change their order, then save the settings. In the export, K0100 is always first and result fields follow characteristic fields. The order is included in backups.
+  Use the arrows beside K fields to change their order, then save the settings. In the export, K0100 is always first, measured values follow characteristic fields and precede additional result data. The order is included in backups.
 
-  **K2004/{i}** is configured separately for each type and exported for each characteristic. When older settings or backups are converted, the K2004/0 header value is copied to each type; an existing per-type K2004/{i} takes precedence. If the original K2004/0 was absent, the field is not added automatically.
+  **K2004/{i}** is configured separately for each type: numeric types use 0 and the attribute type uses 1. The characteristic number is written to K2001 and the numeric unit to K2142.
 
   Use **Add custom characteristic type** to add a numeric type. Its mapping is copied from the current Roughness mapping and can then be edited and saved separately. An unused custom type can be removed. Restoring defaults resets mappings for all types but retains custom types and their K2009 values.
 
-  K2009 for **Dimension OK / NOK** is initially empty and can be edited; an empty field is exported to DFQ as an empty value. OK is exported as **0**, NOK as **1**. The default nominal value and both limits are **0**, and the unit is empty. These defaults are not a validated specification for an attribute characteristic: configure its fields for the receiving system and test the output before use.
+  For **Dimension OK / NOK**, each individual part is exported with `K0020/{i} 1000` and the error count in `K0021/{i}`: **0 for OK**, **1 for NOK**. The default subgroup size is 1, with moving type and individual storage (`K8500=1`, `K8501=1`, `K8503=2`); the distribution is binomial (`K2011=100`). K2009 is initially empty and editable. The default mapping does not export a nominal value or limits for the attribute. Verify the settings and resulting files in your qs-STAT before use.
 
-  A backup includes the shared header, per-type mappings and K2009 values. Older backups can be imported; new backups with separate mappings cannot be imported into an older application version.
+  A backup includes the shared header, per-type mappings and K2009 values. Older settings and backups are converted for Q-DAS: characteristic type, attribute values and subgroup, and the default characteristic-number and unit mappings change; other custom fields are retained. Keep the original backup and review the converted settings. New version 3 backups cannot be imported into older application versions.
 - **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; you can check a change in the PDF preview.
 - **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
 
