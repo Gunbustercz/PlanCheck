@@ -20,6 +20,8 @@ Nová instalace začíná bez předvyplněných dílů a obsluh. Před měření
 
 Tlačítko **Vyčistit formulář** vymaže sériové číslo a všechny naměřené hodnoty. Vybraný výrobek a obsluha zůstanou beze změny. Tuto akci použijte například před zadáním dalšího kusu.
 
+Na stránce měření lze tlačítkem **Dotykový režim** zvětšit pole a tlačítka a zobrazit charakteristiky pod sebou. Opětovným stiskem se vrátíte k běžnému zobrazení; rozepsané měření zůstane zachováno. Volba se ukládá na tomto zařízení a není součástí zálohy nastavení.
+
 ## 3. Kam se soubory ukládají
 
 V záložce **Nastavení** vyberte cílové složky v částech **Nastavení DFQ** a **Nastavení PDF**:

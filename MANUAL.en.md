@@ -20,6 +20,8 @@ A new installation starts without any pre-filled parts or operators. Before meas
 
 The **Clear form** button clears the serial number and all measured values. The selected product and operator stay unchanged. Use it, for example, before entering the next piece.
 
+On the measurement page, **Touch mode** enlarges fields and buttons and displays characteristics in one column. Press it again to return to the standard layout without losing the current measurement. The choice is saved on this device and is not included in settings backups.
+
 ## 3. Where the files are saved
 
 In **Settings**, select the target folders in **DFQ settings** and **PDF settings**:

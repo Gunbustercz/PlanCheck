@@ -364,6 +364,46 @@ function checkCharacteristicTypes() {
 
 checkCharacteristicTypes();
 
+function checkTouchMode() {
+  const start = html.indexOf("function setTouchMode(");
+  const end = html.indexOf("\n    setTouchMode(", start);
+  assert.ok(start >= 0 && end > start);
+  const saved = new Map();
+  const label = { textContent: "" };
+  const context = {
+    TOUCH_MODE_STORAGE_KEY: "touch",
+    measurementPage: { dataset: {} },
+    touchModeButton: {
+      setAttribute: (_name, value) => { context.pressed = value; },
+      querySelector: () => label
+    },
+    localStorage: { setItem: (key, value) => saved.set(key, value) },
+    touchModeStatus: { hidden: true },
+    t: (message, value) => message.replace("{0}", value)
+  };
+  const setTouchMode = vm.runInNewContext(`(${html.slice(start, end)})`, context);
+  setTouchMode(true);
+  assert.equal(saved.get("touch"), "on");
+  assert.equal(context.measurementPage.dataset.touchMode, "on");
+  assert.equal(context.pressed, "true");
+  assert.equal(label.textContent, "Zapnuto");
+  setTouchMode(false, false);
+  assert.equal(saved.get("touch"), "on");
+  assert.equal(context.measurementPage.dataset.touchMode, "off");
+  context.localStorage.setItem = () => { throw new Error("storage failure"); };
+  setTouchMode(true);
+  assert.equal(context.measurementPage.dataset.touchMode, "off");
+  assert.equal(context.touchModeStatus.hidden, false);
+  assert.match(context.touchModeStatus.textContent, /storage failure/);
+  setTouchMode(false);
+  assert.equal(context.touchModeStatus.hidden, false);
+  context.localStorage.setItem = (key, value) => saved.set(key, value);
+  setTouchMode(true);
+  assert.equal(context.touchModeStatus.hidden, true);
+}
+
+checkTouchMode();
+
 async function checkPdfClasses() {
   const start = html.indexOf("function wrapCanvasText(");
   const end = html.indexOf("\n    function displayPdfPreview(", start);

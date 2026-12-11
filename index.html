@@ -1214,6 +1214,30 @@
       .report-title h1 { font-size: 1.35rem; }
       .hero-graphic svg { transform: translateX(24px); }
     }
+    .measurement-display-options { display: flex; justify-content: flex-end; margin: 0 0 16px; }
+    #toggle-touch-mode { min-height: 48px; }
+    #toggle-touch-mode[aria-pressed="true"] { background: #3478bd; color: #fff; }
+    #toggle-touch-mode span { margin-left: 6px; font-weight: 500; }
+    #measurement-page[data-touch-mode="on"] #measurement-form .measurements { grid-template-columns: 1fr; gap: 16px; }
+    #measurement-page[data-touch-mode="on"] #measurement-form .measurement { min-height: 0; gap: 12px; padding: 20px; }
+    #measurement-page[data-touch-mode="on"] #measurement-form .measurement > .field { grid-column: 1 / -1; }
+    #measurement-page[data-touch-mode="on"] #measurement-form input,
+    #measurement-page[data-touch-mode="on"] #measurement-form select {
+      min-height: 64px;
+      padding: 12px 16px;
+      font-size: 1.25rem;
+    }
+    #measurement-page[data-touch-mode="on"] #measurement-form label,
+    #measurement-page[data-touch-mode="on"] .measurement-title { font-size: 1.1rem; }
+    #measurement-page[data-touch-mode="on"] .measurement-spec,
+    #measurement-page[data-touch-mode="on"] .tolerance-status { font-size: 1rem; }
+    #measurement-page[data-touch-mode="on"] #measurement-form > .actions button {
+      min-height: 60px;
+      padding: 8px 12px;
+      font-size: 1rem;
+      line-height: 1.2;
+    }
+    #measurement-page[data-touch-mode="on"] #status { bottom: 96px; }
   </style>
 </head>
 <body>
@@ -1347,6 +1371,10 @@
 
     <section id="measurement-page">
       <p class="intro" data-i18n="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
+      <div class="measurement-display-options">
+        <button id="toggle-touch-mode" class="secondary" type="button" aria-pressed="false">Dotykový režim <span>Vypnuto</span></button>
+      </div>
+      <p id="touch-mode-status" class="hint error" role="status" aria-live="polite" hidden></p>
       <form id="measurement-form" novalidate>
         <section class="header-section">
           <h2 data-i18n="product">Výrobek</h2>
@@ -1728,6 +1756,28 @@
     const directoryStatus = document.querySelector("#directory-status");
     const pdfDirectoryStatus = document.querySelector("#pdf-directory-status");
     const measurementPage = document.querySelector("#measurement-page");
+    const touchModeButton = document.querySelector("#toggle-touch-mode");
+    const touchModeStatus = document.querySelector("#touch-mode-status");
+    const TOUCH_MODE_STORAGE_KEY = "plancheck-touch-mode";
+
+    function setTouchMode(enabled, persist = true) {
+      if (persist) {
+        try {
+          localStorage.setItem(TOUCH_MODE_STORAGE_KEY, enabled ? "on" : "off");
+        } catch (error) {
+          touchModeStatus.textContent = t("Dotykový režim se nepodařilo uložit: {0}", error.message);
+          touchModeStatus.hidden = false;
+          return;
+        }
+      }
+      touchModeStatus.hidden = true;
+      measurementPage.dataset.touchMode = enabled ? "on" : "off";
+      touchModeButton.setAttribute("aria-pressed", String(enabled));
+      touchModeButton.querySelector("span").textContent = enabled ? t("Zapnuto") : t("Vypnuto");
+    }
+
+    setTouchMode(localStorage.getItem(TOUCH_MODE_STORAGE_KEY) === "on", false);
+    touchModeButton.addEventListener("click", () => setTouchMode(measurementPage.dataset.touchMode !== "on"));
     const settingsPage = document.querySelector("#settings-page");
     const pdfPreviewUrls = new WeakMap();
     let pdfPreviewRefreshTimer = null;
