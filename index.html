@@ -197,6 +197,11 @@
     .setting-row label { font-size: .8rem; }
     .setting-row button { min-height: 40px; }
     .setting-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dfq-fold { margin: 10px 0; }
+    .dfq-fold > summary { cursor: pointer; font-size: 1.05rem; font-weight: 700; }
+    .dfq-fold[open] > summary { margin-bottom: 14px; }
+    #settings-list { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 2px 2px; }
+    #settings-list:focus-visible { outline: 2px solid #3584e4; outline-offset: 3px; }
     .type-k-setting-row {
       display: grid;
       grid-template-columns: minmax(200px, 1fr) minmax(140px, .7fr) auto;
@@ -1461,8 +1466,8 @@
       </section>
       <section id="dfq-panel" class="settings-panel" hidden>
         <h2>Nastavení polí DFQ – společné pro všechny díly</h2>
-        <section class="placeholder-reference" aria-labelledby="placeholder-reference-title">
-          <h3 id="placeholder-reference-title">Odkud se bere hodnota a do kterého pole K se zapisuje</h3>
+        <details class="header-section dfq-fold" aria-labelledby="placeholder-reference-title">
+          <summary id="placeholder-reference-title">Odkud se bere hodnota a do kterého pole K se zapisuje</summary>
           <p class="hint">Pole K se odvozují z aktuálně uloženého nastavení DFQ. Zápis <code>{i}</code> znamená samostatné číslo pro každou charakteristiku. Hodnota pole K0100 se vždy automaticky nastaví podle počtu exportovaných charakteristik.</p>
           <p class="hint">Typová pole v přehledu odpovídají typu vybranému v mapování DFQ.</p>
           <div class="placeholder-table-wrap">
@@ -1477,17 +1482,17 @@
               <tbody id="placeholder-reference-rows"></tbody>
             </table>
           </div>
-        </section>
-        <section class="header-section">
-          <h2>Název souboru DFQ</h2>
+        </details>
+        <details class="header-section dfq-fold">
+          <summary>Název souboru DFQ</summary>
           <p class="hint">Zadejte šablonu názvu bez přípony; .dfq se doplní automaticky. Dostupné proměnné: <code>{{partName}}</code>, <code>{{program}}</code>, <code>{{operator}}</code>, <code>{{serialNumber}}</code>, <code>{{reportNumber}}</code>, <code>{{machineNumber}}</code>, <code>{{timestamp}}</code>.</p>
           <div class="field">
             <label for="dfq-filename-template">Šablona názvu souboru</label>
             <input id="dfq-filename-template" autocomplete="off">
           </div>
-        </section>
-        <section class="header-section">
-          <h2>Složka pro ukládání DFQ</h2>
+        </details>
+        <details class="header-section dfq-fold">
+          <summary>Složka pro ukládání DFQ</summary>
           <p id="directory-status" class="hint" role="status">Není vybrána složka. Soubory se stáhnou obvyklým způsobem v prohlížeči.</p>
           <p class="hint">Vyberte složku, do které chcete DFQ ukládat. Pokud zadáte název podsložky, soubory se uloží do ní; prázdné pole znamená ukládání přímo do vybrané složky.</p>
           <div class="field">
@@ -1508,16 +1513,16 @@
             <button id="choose-directory" type="button">Vybrat nebo změnit složku pro DFQ</button>
             <button id="clear-directory" class="secondary" type="button">Zrušit výběr složky</button>
           </div>
-        </section>
-        <section class="header-section">
-          <h2>Hodnoty K2009 podle typu charakteristiky</h2>
+        </details>
+        <details class="header-section dfq-fold">
+          <summary>Hodnoty K2009 podle typu charakteristiky</summary>
           <p class="hint">Při exportu se do K2009/{i} vloží hodnota přiřazená vybranému typu charakteristiky.</p>
           <p class="hint">Vlastní typy používají číselné měření. Prázdná hodnota K2009 se exportuje jako prázdné pole.</p>
           <div id="characteristic-type-k2009-settings" class="settings-list"></div>
           <div class="settings-toolbar">
             <button id="add-characteristic-type" class="secondary" type="button">Přidat vlastní typ charakteristiky</button>
           </div>
-        </section>
+        </details>
         <section class="header-section">
           <h2>Mapování polí DFQ</h2>
           <div class="settings-toolbar" role="group" aria-label="Část nastavení DFQ">
@@ -1533,7 +1538,7 @@
           <div class="settings-toolbar">
             <button id="add-setting" class="secondary" type="button">Přidat pole K</button>
           </div>
-          <div id="settings-list" class="settings-list"></div>
+          <div id="settings-list" class="settings-list" role="region" aria-label="Mapování polí DFQ" tabindex="0"></div>
         </section>
         <div class="settings-toolbar">
           <button id="save-settings" type="button">Uložit nastavení DFQ a názvu souboru</button>
@@ -3102,7 +3107,7 @@
       const pageHeight = 1754;
       const renderScale = 2;
       const margin = 80;
-      const columns = [80, 250, 220, 180, 160, 190];
+      const columns = [80, 200, 185, 90, 175, 180, 170];
       const pageBottom = 1640;
       const pages = [];
 
@@ -3167,16 +3172,16 @@
       };
 
       const drawTableHeader = (context, y) => {
-        const labels = [t("Číslo"), t("Charakteristika"), t("Typ charakteristiky"), t("Toleranční meze"), t("Naměřeno"), t("Výsledek")];
+        const labels = [t("Číslo"), t("Charakteristika"), t("Typ charakteristiky"), t("Třída"), t("Toleranční meze"), t("Naměřeno"), t("Výsledek")];
         let x = margin;
         context.font = "bold 20px Arial, sans-serif";
         context.textBaseline = "top";
         for (const [index, label] of labels.entries()) {
-          context.fillStyle = "#eff6fb";
+          context.fillStyle = "#245c91";
           context.fillRect(x, y, columns[index], 64);
-          context.strokeStyle = "#d8e0e8";
+          context.strokeStyle = "#5783ac";
           context.strokeRect(x, y, columns[index], 64);
-          context.fillStyle = "#17212b";
+          context.fillStyle = "#fff";
           const lines = wrapCanvasText(context, label, columns[index] - 20);
           lines.forEach((line, lineIndex) => context.fillText(line, x + 10, y + 12 + lineIndex * 24));
           x += columns[index];
@@ -3203,31 +3208,35 @@
           context.fillText(t("Údaje o dílu a měření"), margin, 245);
           const detailsY = 285;
           const cellWidth = (pageWidth - 2 * margin) / 2;
+          let cellY = detailsY;
           for (let index = 0; index < details.length; index += 2) {
-            const row = index / 2;
+            context.font = "bold 20px Arial, sans-serif";
+            const cellLines = details.slice(index, index + 2).map(([, value]) =>
+              wrapCanvasText(context, value, cellWidth - 24).slice(0, 2)
+            );
+            const cellHeight = 35 + 22 * Math.max(...cellLines.map((lines) => lines.length));
             for (let column = 0; column < 2; column += 1) {
-              const [label, rawValue] = details[index + column];
+              const [label] = details[index + column];
               const x = margin + column * cellWidth;
-              const cellY = detailsY + row * 57;
               context.fillStyle = "#f7f9fb";
-              context.fillRect(x, cellY, cellWidth, 57);
+              context.fillRect(x, cellY, cellWidth, cellHeight);
               context.strokeStyle = "#d8e0e8";
-              context.strokeRect(x, cellY, cellWidth, 57);
+              context.strokeRect(x, cellY, cellWidth, cellHeight);
               context.fillStyle = "#526170";
               context.font = "16px Arial, sans-serif";
               context.fillText(label, x + 12, cellY + 6);
               context.fillStyle = "#17212b";
               context.font = "bold 20px Arial, sans-serif";
-              const lines = wrapCanvasText(context, rawValue, cellWidth - 24);
-              lines.slice(0, 2).forEach((line, lineIndex) =>
+              cellLines[column].forEach((line, lineIndex) =>
                 context.fillText(line, x + 12, cellY + 28 + lineIndex * 22)
               );
             }
+            cellY += cellHeight;
           }
-          y = detailsY + 6 * 57 + 36;
+          y = cellY + 48;
           context.fillStyle = "#164b78";
           context.font = "bold 26px Arial, sans-serif";
-          context.fillText(t("Naměřené hodnoty"), margin, y - 28);
+          context.fillText(t("Naměřené hodnoty"), margin, y - 36);
         } else {
           y = 275;
           context.fillStyle = "#164b78";
@@ -3249,6 +3258,7 @@
             row.number,
             row.name,
             displayCharacteristicType(row.characteristicType),
+            row.class,
             binary ? "—" : `${row.lowerLimit}–${row.upperLimit} ${row.unit}`,
             binary ? (passes === null ? "—" : passes ? "OK" : "NOK") : `${row.value} ${row.unit}`,
             passes === null ? "—" : passes ? "OK" : "NOK"
@@ -3256,30 +3266,44 @@
           passes
         };
       });
-      for (const { values, passes } of rowData) {
+      for (const [rowIndex, { values, passes }] of rowData.entries()) {
         page.context.font = "18px Arial, sans-serif";
         const wrappedCells = values.map((value, index) =>
           wrapCanvasText(page.context, value, columns[index] - 20)
         );
-        const rowHeight = Math.max(54, ...wrappedCells.map((lines) => lines.length * 24 + 18));
+        const lineCount = Math.max(...wrappedCells.map((lines) => lines.length));
+        const rowHeight = Math.max(54, lineCount * 24 + 18);
         if (page.y + rowHeight > pageBottom) {
           page = createPage(true);
           page.context.font = "18px Arial, sans-serif";
         }
-        let x = margin;
-        for (const [index, lines] of wrappedCells.entries()) {
-          page.context.fillStyle = index === 5 && passes !== null ? (passes ? "#e8f5ec" : "#fbeaea") : "#fff";
-          page.context.fillRect(x, page.y, columns[index], rowHeight);
-          page.context.strokeStyle = "#d8e0e8";
-          page.context.strokeRect(x, page.y, columns[index], rowHeight);
-          page.context.fillStyle = index === 5 && passes !== null ? (passes ? "#176b3a" : "#a32121") : "#17212b";
-          page.context.font = index === 5 ? "bold 18px Arial, sans-serif" : "18px Arial, sans-serif";
-          lines.forEach((line, lineIndex) =>
-            page.context.fillText(line, x + 10, page.y + 10 + lineIndex * 24)
-          );
-          x += columns[index];
+        let lineOffset = 0;
+        while (lineOffset < lineCount) {
+          const capacity = Math.floor((pageBottom - page.y - 18) / 24);
+          if (capacity < 1 || pageBottom - page.y < 54) {
+            page = createPage(true);
+            continue;
+          }
+          const segmentLines = Math.min(capacity, lineCount - lineOffset);
+          const segmentHeight = Math.max(54, segmentLines * 24 + 18);
+          let x = margin;
+          for (const [index, lines] of wrappedCells.entries()) {
+            page.context.fillStyle = index === 6 && passes !== null
+              ? (passes ? "#e8f5ec" : "#fbeaea")
+              : (rowIndex % 2 ? "#f7f9fc" : "#fff");
+            page.context.fillRect(x, page.y, columns[index], segmentHeight);
+            page.context.strokeStyle = "#d8e0e8";
+            page.context.strokeRect(x, page.y, columns[index], segmentHeight);
+            page.context.fillStyle = index === 6 && passes !== null ? (passes ? "#176b3a" : "#a32121") : "#17212b";
+            page.context.font = index === 6 ? "bold 18px Arial, sans-serif" : "18px Arial, sans-serif";
+            lines.slice(lineOffset, lineOffset + segmentLines).forEach((line, lineIndex) =>
+              page.context.fillText(line, x + 10, page.y + 10 + lineIndex * 24, columns[index] - 20)
+            );
+            x += columns[index];
+          }
+          page.y += segmentHeight;
+          lineOffset += segmentLines;
         }
-        page.y += rowHeight;
       }
 
       for (const [index, item] of pages.entries()) {
@@ -3287,7 +3311,7 @@
         item.context.font = "16px Arial, sans-serif";
         item.context.fillText(t("Protokol vytvořen {0}", dateText), margin, 1680);
         item.context.textAlign = "right";
-        item.context.fillText(`Strana ${index + 1} z ${pages.length}`, pageWidth - margin, 1680);
+        item.context.fillText(t("Stránka {0} z {1}", index + 1, pages.length), pageWidth - margin, 1680);
         item.context.textAlign = "left";
       }
 
@@ -3715,6 +3739,7 @@
     }
 
     function renderDfqFields() {
+      const scrollTop = settingsList.scrollTop;
       settingsList.replaceChildren();
       const editable = Boolean(dfqTypeSettingsDraft) && !dfqSettingsLoadError;
       document.querySelector("#save-settings").disabled = !editable;
@@ -3823,6 +3848,7 @@
         row.append(codeField.wrapper, valueField.wrapper, groupWrapper, actions);
         settingsList.append(row);
       }
+      settingsList.scrollTop = scrollTop;
     }
 
     function displayCharacteristicType(type) {
@@ -5038,6 +5064,7 @@
       document.querySelector(id).addEventListener("click", () => {
         syncDfqEditorDraft();
         dfqEditorTab = tab;
+        settingsList.scrollTop = 0;
         renderDfqFields();
       });
     }
@@ -5045,6 +5072,7 @@
     document.querySelector("#dfq-type-selector").addEventListener("change", (event) => {
       syncDfqEditorDraft();
       selectedDfqType = event.target.value;
+      settingsList.scrollTop = 0;
       renderDfqFields();
       renderPlaceholderReference();
     });

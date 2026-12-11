@@ -331,6 +331,57 @@ function checkCharacteristicTypes() {
 
 checkCharacteristicTypes();
 
+async function checkPdfClasses() {
+  const start = html.indexOf("function wrapCanvasText(");
+  const end = html.indexOf("\n    function displayPdfPreview(", start);
+  assert.ok(start >= 0 && end > start);
+  const pages = [];
+  const noop = () => {};
+  const context = {
+    PlanCheckI18n: { locale: "cs-CZ" },
+    BINARY_CHARACTERISTIC_TYPE: "Rozměr OK / NOK",
+    pdfHeaderTitle: "Protokol",
+    pdfHeaderSubtitle: "",
+    t: (message, ...args) => message.replace(/\{(\d+)\}/g, (_match, index) => String(args[index])),
+    displayCharacteristicType: (type) => type,
+    measurementPasses: (_row, value) => value === "0" ? true : value === "1" ? false : null,
+    Path2D: class {},
+    createPdfBlob: (images) => images.length,
+    document: {
+      createElement: () => {
+        const text = [];
+        pages.push(text);
+        const drawing = {
+          save: noop, restore: noop, beginPath: noop, roundRect: noop, fill: noop,
+          translate: noop, scale: noop, arc: noop, stroke: noop, fillRect: noop,
+          strokeRect: noop, moveTo: noop, lineTo: noop,
+          measureText: (value) => ({ width: String(value).length * 10 }),
+          fillText: (value, x, y) => text.push({ value: String(value), x, y })
+        };
+        return {
+          getContext: () => drawing,
+          toBlob: (callback) => callback({ arrayBuffer: async () => new Uint8Array([1]).buffer })
+        };
+      }
+    }
+  };
+  const createPdf = vm.runInNewContext(`(() => { ${html.slice(start, end)}; return createPdf; })()`, context);
+  const longClass = "A".repeat(900) + "END";
+  const rows = [
+    { number: "1", name: "Rozměr", class: "N", characteristicType: "Drsnost", lowerLimit: "0", upperLimit: "2", unit: "mm", value: "0" },
+    { number: "2", name: "Kontrola", class: "C", characteristicType: "Rozměr OK / NOK", value: "1" },
+    { number: "3", name: "Dlouhá třída", class: longClass, characteristicType: "Drsnost", lowerLimit: "0", upperLimit: "2", unit: "mm", value: "0" }
+  ];
+  const pageCount = await createPdf(rows, new Date("2026-01-01T12:00:00Z"), {});
+  assert.ok(pageCount > 1, "Dlouhá třída musí pokračovat na dalších stránkách.");
+  const classColumn = pages[0].find((item) => item.value === "Třída");
+  assert.ok(classColumn);
+  const classText = pages.flat().filter((item) => item.x === classColumn.x && item.y < 1640 && item.value !== "Třída").map((item) => item.value).join("");
+  assert.ok(classText.includes("N") && classText.includes("C") && classText.includes(longClass));
+  assert.ok(pages.flat().some((item) => item.value === "NOK"));
+  assert.ok(pages.flat().filter((item) => item.x === classColumn.x).every((item) => item.y < 1640));
+}
+
 async function checkOutputDirectories() {
   const writes = [];
   const directory = (name) => ({
@@ -494,7 +545,7 @@ async function checkPortableUpdateAvailability() {
   assert.equal((await check()).status, "none");
 }
 
-Promise.all([checkOutputDirectories(), checkPortableExtraction(), checkPortableUpdateAvailability()]).then(() => {
+Promise.all([checkPdfClasses(), checkOutputDirectories(), checkPortableExtraction(), checkPortableUpdateAvailability()]).then(() => {
   console.log("Kontrola aplikace: OK");
 }).catch((error) => {
   console.error(error);

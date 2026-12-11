@@ -44,7 +44,7 @@ Open the settings with the **Settings** button. They are intended for managing l
 - **Operator:** manage the shared list of names available when measuring.
 - **DFQ settings:** under **DFQ field mappings**, edit fields shared by all types on the **Shared header** tab. On **By characteristic type**, select a type and edit its characteristic and result fields. Here you also configure K2009, the name template and DFQ destination. Save changes to all tabs and types with **Save DFQ settings and file name**. Mappings are initially copied from older settings and can then be edited independently.
 
-  Use the arrows beside K fields to change their order, then save the settings. In the export, K0100 is always first, measured values follow characteristic fields and precede additional result data. The order is included in backups.
+  Click the relevant heading to open the variable reference, DFQ file name and folder, or K2009 values. The mapping list scrolls. Use the arrows beside K fields to change their order, then save the settings. In the export, K0100 is always first, measured values follow characteristic fields and precede additional result data. The order is included in backups.
 
   **K2004/{i}** is configured separately for each type: numeric types use 0 and the attribute type uses 1. The characteristic number is written to K2001 and the numeric unit to K2142.
 
@@ -53,7 +53,7 @@ Open the settings with the **Settings** button. They are intended for managing l
   For **Dimension OK / NOK**, each individual part is exported with `K0020/{i} 1000` and the error count in `K0021/{i}`: **0 for OK**, **1 for NOK**. The default subgroup size is 1, with moving type and individual storage (`K8500=1`, `K8501=1`, `K8503=2`); the distribution is binomial (`K2011=100`). K2009 is initially empty and editable. The default mapping does not export a nominal value or limits for the attribute. Verify the settings and resulting files in your qs-STAT before use.
 
   A backup includes the shared header, per-type mappings and K2009 values. Older settings and backups are converted for Q-DAS: characteristic type, attribute values and subgroup, and the default characteristic-number and unit mappings change; other custom fields are retained. Keep the original backup and review the converted settings. New version 3 backups cannot be imported into older application versions.
-- **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; you can check a change in the PDF preview.
+- **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; the results table includes the characteristic class. You can check changes in the PDF preview.
 - **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
 
 Configuration changes must be saved with the corresponding button in that section. Switching the selected part on the measurement page clears the current serial number and the entered values.

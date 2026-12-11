@@ -44,7 +44,7 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
 - **Nastavení DFQ:** v části **Mapování polí DFQ** upravte na záložce **Společná hlavička** pole sdílená všemi typy. Na záložce **Podle typu charakteristiky** vyberte typ a nastavte jeho pole charakteristiky a výsledku. Zde také nastavíte K2009, šablonu názvu a cílovou složku DFQ. Změny všech záložek a typů uložte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Mapování jednotlivých typů jsou při převodu staršího nastavení stejná, ale následně se upravují nezávisle.
 
-  Šipkami u polí K lze změnit jejich pořadí; změny je nutné uložit. V exportu zůstává K0100 vždy první, naměřené hodnoty následují za charakteristikami a před doplňkovými údaji výsledků. Pořadí je součástí zálohy.
+  Přehled proměnných, název a složku DFQ i hodnoty K2009 otevřete kliknutím na příslušný nadpis. Seznam mapování je posuvný. Šipkami u polí K lze změnit jejich pořadí; změny je nutné uložit. V exportu zůstává K0100 vždy první, naměřené hodnoty následují za charakteristikami a před doplňkovými údaji výsledků. Pořadí je součástí zálohy.
 
   Pole **K2004/{i}** se nastavuje zvlášť pro každý typ: číselné typy používají 0, atributivní typ 1. Číslo charakteristiky se zapisuje do K2001 a jednotka číselného typu do K2142.
 
@@ -53,7 +53,7 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
   Pro **Rozměr OK / NOK** se u jednotlivého kusu exportuje `K0020/{i} 1000` a do `K0021/{i}` počet chyb: **0 pro OK**, **1 pro NOK**. Výchozí podskupina má velikost 1, klouzavý typ a jednotlivé ukládání (`K8500=1`, `K8501=1`, `K8503=2`); rozdělení je binomické (`K2011=100`). K2009 je výchozím stavem prázdné a lze je upravit. Výchozí mapování neexportuje nominál ani meze atributivního znaku. Nastavení i výsledné soubory před nasazením ověřte ve svém qs-STAT.
 
   Záloha zahrnuje společnou hlavičku, jednotlivá mapování a hodnoty K2009. Starší nastavení a zálohy se převedou pro Q-DAS: změní se typ znaku, atributivní hodnoty a podskupina i výchozí mapování čísla charakteristiky a jednotky; ostatní vlastní pole se zachovají. Původní zálohu si ponechte a převedené nastavení zkontrolujte. Nové zálohy verze 3 nelze importovat do starších verzí aplikace.
-- **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; změnu lze zkontrolovat v náhledu PDF.
+- **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; tabulka výsledků obsahuje i třídu charakteristiky. Změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 
 Změny konfigurace je potřeba uložit příslušným tlačítkem v dané části. Přepnutí vybraného dílu na stránce měření smaže aktuální sériové číslo a zadané hodnoty.
