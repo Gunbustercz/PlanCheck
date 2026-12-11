@@ -2,9 +2,11 @@
 
 Verze 0.9.6
 
+Tento návod zahrnuje i novější změny: vlastní typy a Rozměr OK / NOK nejsou součástí původně vydaných balíčků 0.9.6.
+
 ## 1. K čemu aplikace slouží
 
-Aplikace slouží k zadání údajů o výrobku a měření (drsnost, vzdálenost, průměr, rádius, úhel), kontrole naměřených hodnot vůči nastaveným tolerancím a vytvoření souboru DFQ a protokolu PDF.
+Aplikace slouží k zadání údajů o výrobku a měření, kontrole naměřených hodnot vůči nastaveným tolerancím a vytvoření souboru DFQ a protokolu PDF. Podporuje také přímý výběr výsledku OK/NOK a vlastní typy číselných charakteristik.
 
 Nová instalace začíná bez předvyplněných dílů a obsluh. Před měřením založte díl, nastavte jeho hlavičku a charakteristiky a přidejte alespoň jednu obsluhu.
 
@@ -12,8 +14,8 @@ Nová instalace začíná bez předvyplněných dílů a obsluh. Před měření
 
 1. Na stránce **Měření** vyberte označení výrobku.
 2. Vyberte **Obsluhu** a zadejte **Sériové číslo**.
-3. Vyplňte každou položku v části **Naměřené hodnoty**. U každé hodnoty aplikace zobrazí, zda je v toleranci (**OK**) nebo mimo ni (**NOK**).
-   Po zadání hodnoty můžete přejít na další měřenou charakteristiku klávesou **Enter**. Enter u poslední charakteristiky výsledky automaticky nepotvrdí.
+3. Vyplňte každou položku v části **Naměřené hodnoty**. U číselné hodnoty aplikace zobrazí, zda je v toleranci (**OK**) nebo mimo ni (**NOK**). U typu **Rozměr OK / NOK** vyberte přímo výsledek kontroly.
+   Po zadání číselné hodnoty můžete přejít na další měřenou charakteristiku klávesou **Enter**. Enter u poslední číselné charakteristiky výsledky automaticky nepotvrdí.
    Stav OK nebo NOK je zobrazen přímo jako barevné označení pod hodnotou.
 4. Kliknutím na **Náhled PDF** zkontrolujte protokol. Náhled se aktualizuje podle aktuálních údajů a hodnot.
 5. Kliknutím na **Potvrdit výsledky** vytvořte a uložte výstupní soubory. Hodnota mimo toleranci se označí jako NOK, ale sama o sobě nebrání vytvoření souborů.
@@ -38,9 +40,11 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 
 - **Díly:** klikněte na **Založit nový díl** a zadejte jeho označení. Pokud už upravujete jiný díl, nový převezme jeho charakteristiky; při založení prvního dílu začínáte s prázdnou hlavičkou a seznamem charakteristik.
 - **Hlavička:** vyplňte údaje výrobku, které se mají uvádět ve výstupních souborech a protokolu.
-- **Charakteristiky:** nastavte číslo, název, typ, jednotku a toleranční meze každé měřené položky. Dolní mez nesmí být vyšší než horní mez.
+- **Charakteristiky:** nastavte číslo, název a typ každé položky. U číselných typů nastavte i jednotku a toleranční meze; dolní mez nesmí být vyšší než horní mez. Typ **Rozměr OK / NOK** místo toho vyžaduje při kontrole výběr výsledku.
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
-- **Nastavení DFQ:** upravte mapování do polí K, hodnoty K2009, název souboru a cílovou složku DFQ. Při změnách ověřte mapování podle požadavků navazujícího systému.
+- **Nastavení DFQ:** upravte mapování do polí K, hodnoty K2009, název souboru a cílovou složku DFQ. Tlačítkem **Přidat vlastní typ charakteristiky** založíte další typ číselného měření a zadáte jeho K2009; změny potvrďte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Nepoužívaný vlastní typ lze odebrat. Vlastní typy a jejich hodnoty zůstávají zachovány při obnovení výchozího nastavení DFQ a jsou součástí zálohy.
+
+  Hodnota K2009 pro **Rozměr OK / NOK** je výchozím stavem prázdná a lze ji upravit; prázdné pole se zapíše do DFQ jako prázdná hodnota. Výsledek OK se exportuje jako **1**, NOK jako **0**. Pro výchozí mapování DFQ mají tento typ nominální hodnotu a obě meze **1** a prázdnou jednotku. Před nasazením ověřte kód K2009, prázdné pole, hodnoty i mapování podle požadavků navazujícího systému.
 - **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 

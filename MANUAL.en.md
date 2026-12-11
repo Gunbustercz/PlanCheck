@@ -2,9 +2,11 @@
 
 Version 0.9.6
 
+This guide also describes newer changes: custom types and Dimension OK / NOK are not included in the originally released 0.9.6 packages.
+
 ## 1. What the application is for
 
-The application is used to enter product data and measurements (roughness, distance, diameter, radius, angle), check the measured values against the configured tolerances, and create a DFQ file and a PDF report.
+The application is used to enter product data and measurements, check measured values against configured tolerances, and create a DFQ file and a PDF report. It also supports direct OK/NOK selection and custom numeric characteristic types.
 
 A new installation starts without any pre-filled parts or operators. Before measuring, create a part, set its header and characteristics, and add at least one operator.
 
@@ -12,8 +14,8 @@ A new installation starts without any pre-filled parts or operators. Before meas
 
 1. On the **Measurement** page, select the product name.
 2. Select the **Operator** and enter the **Serial number**.
-3. Fill in every item in the **Measured values** section. For each value the application shows whether it is within tolerance (**OK**) or outside it (**NOK**).
-   After entering a value you can move to the next measured characteristic with the **Enter** key. Pressing Enter on the last characteristic does not confirm the results automatically.
+3. Fill in every item in the **Measured values** section. For a numeric value the application shows whether it is within tolerance (**OK**) or outside it (**NOK**). For **Dimension OK / NOK**, select the inspection result directly.
+   After entering a numeric value you can move to the next measured characteristic with the **Enter** key. Pressing Enter on the last numeric characteristic does not confirm the results automatically.
    The OK or NOK status is shown directly as a colored label below the value.
 4. Click **PDF preview** to check the report. The preview updates according to the current details and values.
 5. Click **Confirm results** to create and save the output files. A value outside tolerance is marked NOK, but it does not by itself prevent the files from being created.
@@ -38,9 +40,11 @@ Open the settings with the **Settings** button. They are intended for managing l
 
 - **Parts:** click **Create new part** and enter its name. If you are already editing another part, the new one takes over its characteristics; when you create the first part, you start with an empty header and characteristic list.
 - **Header:** fill in the product details that should appear in the output files and the report.
-- **Characteristics:** set the number, name, type, unit and tolerance limits of each measured item. The lower limit must not be higher than the upper limit.
+- **Characteristics:** set the number, name and type of each item. For numeric types, also set the unit and tolerance limits; the lower limit must not be higher than the upper limit. **Dimension OK / NOK** instead requires selecting the inspection result.
 - **Operator:** manage the shared list of names available when measuring.
-- **DFQ settings:** edit the K-field mapping, K2009 values, file name and DFQ target folder. When making changes, verify the mapping against the requirements of the downstream system.
+- **DFQ settings:** edit the K-field mapping, K2009 values, file name and DFQ target folder. Use **Add custom characteristic type** to add another numeric type and enter its K2009; confirm changes with **Save DFQ settings and file name**. An unused custom type can be removed. Custom types and their values are included in backups and retained when restoring default DFQ settings.
+
+  K2009 for **Dimension OK / NOK** is initially empty and can be edited; an empty field is exported to DFQ as an empty value. OK is exported as **1**, NOK as **0**. With the default DFQ mapping, this type has a nominal value and both limits of **1**, and an empty unit. Before production use, verify the K2009 code, empty field, values and mapping against the receiving system's requirements.
 - **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; you can check a change in the PDF preview.
 - **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
 

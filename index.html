@@ -198,7 +198,7 @@
     .setting-row button { min-height: 40px; }
     .type-k-setting-row {
       display: grid;
-      grid-template-columns: minmax(200px, 1fr) minmax(140px, .7fr);
+      grid-template-columns: minmax(200px, 1fr) minmax(140px, .7fr) auto;
       align-items: end;
       gap: 10px;
       max-width: 560px;
@@ -206,6 +206,7 @@
       border: 1px solid #d8e0e8;
       border-radius: 8px;
     }
+    .tolerance-block[hidden] { display: none; }
     .settings-note { padding: 12px 14px; border-left: 4px solid #1267a5; background: #eff6fb; }
     .current-part-context {
       display: grid;
@@ -575,7 +576,8 @@
       font-size: .82rem;
     }
 
-    #measurement-form .measurement input {
+    #measurement-form .measurement input,
+    #measurement-form .measurement select {
       min-height: 48px;
       font-size: 1.05rem;
       font-variant-numeric: tabular-nums;
@@ -1507,7 +1509,11 @@
         <section class="header-section">
           <h2>Hodnoty K2009 podle typu charakteristiky</h2>
           <p class="hint">Při exportu se do K2009/{i} vloží hodnota přiřazená vybranému typu charakteristiky.</p>
+          <p class="hint">Vlastní typy používají číselné měření. Prázdná hodnota K2009 se exportuje jako prázdné pole.</p>
           <div id="characteristic-type-k2009-settings" class="settings-list"></div>
+          <div class="settings-toolbar">
+            <button id="add-characteristic-type" class="secondary" type="button">Přidat vlastní typ charakteristiky</button>
+          </div>
         </section>
         <div class="settings-toolbar">
           <button id="save-settings" type="button">Uložit nastavení DFQ a názvu souboru</button>
@@ -1611,7 +1617,7 @@
         sessionStorage.setItem(LANGUAGE_DRAFT_KEY, JSON.stringify({
           operator: document.querySelector("#operator").value,
           serialNumber: document.querySelector("#serial-number").value,
-          values: [...document.querySelectorAll('#measurements input[name^="value-"]')].map((input) => input.value)
+          values: [...document.querySelectorAll('#measurements [name^="value-"]')].map((input) => input.value)
         }));
         PlanCheckI18n.setLanguage(english ? "cs" : "en");
         window.location.reload();
@@ -1631,7 +1637,7 @@
           operatorSelect.value = draft.operator;
         }
         document.querySelector("#serial-number").value = draft.serialNumber ?? "";
-        document.querySelectorAll('#measurements input[name^="value-"]').forEach((input, index) => {
+        document.querySelectorAll('#measurements [name^="value-"]').forEach((input, index) => {
           input.value = draft.values?.[index] ?? "";
           input.dispatchEvent(new Event("input", { bubbles: true }));
         });
@@ -1720,14 +1726,16 @@
     const LEGACY_DIRECTORY_HANDLE_KEY = "target-directory";
     const PDF_DIRECTORY_HANDLE_KEY = "pdf-target-directory";
     const defaultOperators = [];
-    const characteristicTypes = ["Drsnost", "Vzdálenost", "Průměr", "Rádius", "Úhel"];
+    const BINARY_CHARACTERISTIC_TYPE = "Rozměr OK / NOK";
     const defaultCharacteristicTypeK2009 = {
       Drsnost: "150",
       Vzdálenost: "200",
       "Průměr": "202",
       "Rádius": "201",
-      "Úhel": "203"
+      "Úhel": "203",
+      [BINARY_CHARACTERISTIC_TYPE]: ""
     };
+    const builtinCharacteristicTypes = Object.keys(defaultCharacteristicTypeK2009);
     const DEFAULT_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_HEADER_TITLE = "Protokol měření";
@@ -2010,6 +2018,7 @@
         : "µm";
       for (const characteristic of part.characteristics) {
         if (characteristic && typeof characteristic === "object" &&
+            characteristic.characteristicType !== BINARY_CHARACTERISTIC_TYPE &&
             (typeof characteristic.unit !== "string" || !characteristic.unit.trim())) {
           characteristic.unit = previousUnit;
         }
@@ -2143,6 +2152,9 @@
               : "Zadejte {0} naměřených hodnot. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.",
           part.characteristics.length
         );
+      if (!missing.length && part.characteristics.some((item) => item.characteristicType === BINARY_CHARACTERISTIC_TYPE)) {
+        measurementHint.textContent += ` ${t("U rozměru OK / NOK vyberte výsledek přímo.")}`;
+      }
       form.querySelector('button[type="submit"]').disabled = missing.length > 0;
     }
 
@@ -2341,20 +2353,32 @@
         title.className = "measurement-title";
         title.textContent = `${characteristic.number} – ${characteristic.name}`;
 
+        const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
         const spec = document.createElement("p");
         spec.className = "measurement-spec";
-        spec.textContent = t("Typ {0} · {1} · Třída {2} · Toleranční meze {3}–{4}", t(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class, characteristic.lowerLimit, characteristic.upperLimit);
+        spec.textContent = binary
+          ? t("Typ {0} · {1} · Třída {2}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class)
+          : t("Typ {0} · {1} · Třída {2} · Toleranční meze {3}–{4}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class, characteristic.lowerLimit, characteristic.upperLimit);
 
         const valueField = document.createElement("div");
         valueField.className = "field";
         const valueLabel = document.createElement("label");
         valueLabel.htmlFor = `value-${index}`;
-        valueLabel.textContent = t("Naměřená hodnota ({0})", characteristic.unit || t("jednotka"));
-        const valueInput = document.createElement("input");
+        valueLabel.textContent = binary ? t("Výsledek kontroly") : t("Naměřená hodnota ({0})", characteristic.unit || t("jednotka"));
+        const valueInput = document.createElement(binary ? "select" : "input");
         valueInput.id = `value-${index}`;
         valueInput.name = `value-${index}`;
-        valueInput.inputMode = "decimal";
-        valueInput.autocomplete = "off";
+        if (binary) {
+          for (const [value, label] of [["", t("Vyberte výsledek")], ["1", "OK"], ["0", "NOK"]]) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            valueInput.append(option);
+          }
+        } else {
+          valueInput.inputMode = "decimal";
+          valueInput.autocomplete = "off";
+        }
         valueInput.required = true;
         valueField.append(valueLabel, valueInput);
 
@@ -2363,12 +2387,12 @@
         toleranceStatus.id = `tolerance-status-${index}`;
         toleranceStatus.setAttribute("aria-live", "polite");
         valueInput.addEventListener("input", () => updateToleranceStatus(index, valueInput.value, toleranceStatus));
-        valueInput.addEventListener("keydown", (event) => {
+        if (!binary) valueInput.addEventListener("keydown", (event) => {
           if (event.key !== "Enter") {
             return;
           }
           event.preventDefault();
-          const valueInputs = Array.from(measurements.querySelectorAll('input[name^="value-"]'));
+          const valueInputs = Array.from(measurements.querySelectorAll('[name^="value-"]'));
           const currentPosition = valueInputs.indexOf(valueInput);
           if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
             valueInputs[currentPosition + 1].focus();
@@ -2491,12 +2515,27 @@
     }
 
     function validateCharacteristicTypeK2009(values) {
-      if (!values || typeof values !== "object" || Array.isArray(values) ||
-          !characteristicTypes.every((type) => typeof values[type] === "string" && /^\d+$/.test(values[type])) ||
-          Object.keys(values).some((type) => !characteristicTypes.includes(type))) {
-        throw new Error(t("Hodnoty K2009 musí být nezáporná celá čísla pro všech pět typů charakteristik."));
+      if (!values || typeof values !== "object" || Array.isArray(values)) {
+        throw new Error(t("Nastavení typů charakteristik a hodnot K2009 není platné."));
       }
-      return Object.fromEntries(characteristicTypes.map((type) => [type, values[type]]));
+      const entries = Object.entries(values);
+      if (!Object.hasOwn(values, BINARY_CHARACTERISTIC_TYPE)) {
+        entries.push([BINARY_CHARACTERISTIC_TYPE, ""]);
+      }
+      const names = new Set();
+      for (const [type, value] of entries) {
+        if (!type || type !== type.trim() || type.length > 100 ||
+            /[\u0000-\u001f\u007f]/.test(type) || names.has(type.toLocaleLowerCase()) ||
+            typeof value !== "string" || !/^\d*$/.test(value) ||
+            (builtinCharacteristicTypes.includes(type) && type !== BINARY_CHARACTERISTIC_TYPE && !value)) {
+          throw new Error(t("Názvy typů musí být jedinečné a hodnoty K2009 nezáporná celá čísla; u vlastních typů a Rozměru OK / NOK mohou být prázdné."));
+        }
+        names.add(type.toLocaleLowerCase());
+      }
+      if (builtinCharacteristicTypes.some((type) => !entries.some(([name]) => name === type))) {
+        throw new Error(t("Nastavení typů charakteristik a hodnot K2009 není platné."));
+      }
+      return Object.fromEntries(entries);
     }
 
     function loadCharacteristicTypeK2009() {
@@ -2765,6 +2804,12 @@
       return part.characteristics.map((definition, offset) => {
         const index = offset + 1;
         const rawValue = safeLine(form.elements[`value-${index}`].value, t("Hodnota {0}", index));
+        if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+          if (rawValue !== "0" && rawValue !== "1") {
+            throw new Error(t("Vyberte OK nebo NOK u charakteristiky {0}.", index));
+          }
+          return { ...definition, index, tolerance: "", value: rawValue };
+        }
         const normalized = rawValue.replace(",", ".");
         if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
           throw new Error(t("Hodnota u charakteristiky {0} musí být platné číslo.", index));
@@ -2786,21 +2831,31 @@
       return number.toFixed(3).replace(".", ".");
     }
 
-    function updateToleranceStatus(index, rawValue, statusElement) {
-      const normalized = rawValue.trim().replace(",", ".");
-      if (!normalized || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) ||
+    function measurementPasses(definition, rawValue) {
+      const normalized = String(rawValue).trim().replace(",", ".");
+      if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+        return normalized === "1" ? true : normalized === "0" ? false : null;
+      }
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) ||
           !Number.isFinite(Number(normalized))) {
+        return null;
+      }
+      const value = Number(normalized);
+      return value >= Number(definition.lowerLimit) && value <= Number(definition.upperLimit);
+    }
+
+    function updateToleranceStatus(index, rawValue, statusElement) {
+      const definition = currentPart()?.characteristics[index - 1];
+      if (!definition) {
+        return;
+      }
+      const passes = measurementPasses(definition, rawValue);
+      if (passes === null) {
         statusElement.className = "tolerance-status";
         statusElement.textContent = "";
         statusElement.removeAttribute("aria-label");
         return;
       }
-      const value = Number(normalized);
-      const definition = currentPart()?.characteristics[index - 1];
-      if (!definition) {
-        return;
-      }
-      const passes = value >= Number(definition.lowerLimit) && value <= Number(definition.upperLimit);
       statusElement.className = `tolerance-status ${passes ? "pass" : "fail"}`;
       statusElement.textContent = "";
       statusElement.setAttribute("aria-label", passes ? "OK" : "NOK");
@@ -3061,16 +3116,16 @@
 
       let page = createPage();
       const rowData = rows.map((row) => {
-        const passes = Number(row.value) >= Number(row.lowerLimit) &&
-          Number(row.value) <= Number(row.upperLimit);
+        const passes = measurementPasses(row, row.value);
+        const binary = row.characteristicType === BINARY_CHARACTERISTIC_TYPE;
         return {
           values: [
             row.number,
             row.name,
-            t(row.characteristicType),
-            `${row.lowerLimit}–${row.upperLimit} ${row.unit}`,
-            `${row.value} ${row.unit}`,
-            passes ? "OK" : "NOK"
+            displayCharacteristicType(row.characteristicType),
+            binary ? "—" : `${row.lowerLimit}–${row.upperLimit} ${row.unit}`,
+            binary ? (passes === null ? "—" : passes ? "OK" : "NOK") : `${row.value} ${row.unit}`,
+            passes === null ? "—" : passes ? "OK" : "NOK"
           ],
           passes
         };
@@ -3087,11 +3142,11 @@
         }
         let x = margin;
         for (const [index, lines] of wrappedCells.entries()) {
-          page.context.fillStyle = index === 5 ? (passes ? "#e8f5ec" : "#fbeaea") : "#fff";
+          page.context.fillStyle = index === 5 && passes !== null ? (passes ? "#e8f5ec" : "#fbeaea") : "#fff";
           page.context.fillRect(x, page.y, columns[index], rowHeight);
           page.context.strokeStyle = "#d8e0e8";
           page.context.strokeRect(x, page.y, columns[index], rowHeight);
-          page.context.fillStyle = index === 5 ? (passes ? "#176b3a" : "#a32121") : "#17212b";
+          page.context.fillStyle = index === 5 && passes !== null ? (passes ? "#176b3a" : "#a32121") : "#17212b";
           page.context.font = index === 5 ? "bold 18px Arial, sans-serif" : "18px Arial, sans-serif";
           lines.forEach((line, lineIndex) =>
             page.context.fillText(line, x + 10, page.y + 10 + lineIndex * 24)
@@ -3243,6 +3298,9 @@
       const rows = part.characteristics.map((definition, offset) => {
         const index = offset + 1;
         const rawValue = form.elements[`value-${index}`]?.value.trim().replace(",", ".");
+        if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+          return { ...definition, index, tolerance: "", value: rawValue === "0" || rawValue === "1" ? rawValue : "—" };
+        }
         const validValue = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(rawValue) &&
           Number.isFinite(Number(rawValue));
         return {
@@ -3499,7 +3557,7 @@
       }
     }
 
-    function renderSettings() {
+    function renderSettings(typeValues = characteristicTypeK2009) {
       settingsList.replaceChildren();
       for (const [index, setting] of dfqSettings.entries()) {
         const row = document.createElement("div");
@@ -3545,12 +3603,12 @@
           }
           next.splice(index, 1);
           dfqSettings = next;
-          renderSettings();
+          renderSettings(readCharacteristicTypeK2009Inputs());
           showSettingsSaveToast(t("Pole „{0}“ bylo odebráno.", removed.code), false, () => {
             const restored = collectSettings();
             restored.splice(index, 0, removed);
             dfqSettings = restored;
-            renderSettings();
+            renderSettings(readCharacteristicTypeK2009Inputs());
             settingsStatus.className = "success";
             settingsStatus.textContent = t("Smazání pole DFQ bylo vráceno zpět.");
           });
@@ -3559,14 +3617,18 @@
         row.append(codeField.wrapper, valueField.wrapper, groupWrapper, removeButton);
         settingsList.append(row);
       }
-      renderCharacteristicTypeK2009Settings();
+      renderCharacteristicTypeK2009Settings(typeValues);
       renderPlaceholderReference();
     }
 
-    function renderCharacteristicTypeK2009Settings() {
+    function displayCharacteristicType(type) {
+      return builtinCharacteristicTypes.includes(type) ? t(type) : type;
+    }
+
+    function renderCharacteristicTypeK2009Settings(values = characteristicTypeK2009) {
       const container = document.querySelector("#characteristic-type-k2009-settings");
       container.replaceChildren();
-      for (const type of characteristicTypes) {
+      for (const [index, [type, value]] of Object.entries(values).entries()) {
         const row = document.createElement("div");
         row.className = "type-k-setting-row";
 
@@ -3575,7 +3637,7 @@
         const typeLabel = document.createElement("label");
         typeLabel.textContent = t("Typ charakteristiky");
         const typeValue = document.createElement("span");
-        typeValue.textContent = t(type);
+        typeValue.textContent = displayCharacteristicType(type);
         typeField.append(typeLabel, typeValue);
 
         const valueField = document.createElement("div");
@@ -3588,13 +3650,35 @@
         valueInput.step = "1";
         valueInput.inputMode = "numeric";
         valueInput.dataset.characteristicType = type;
-        valueInput.value = characteristicTypeK2009[type];
+        valueInput.value = value;
         valueInput.autocomplete = "off";
-        valueLabel.htmlFor = `characteristic-type-k2009-${characteristicTypes.indexOf(type)}`;
+        valueLabel.htmlFor = `characteristic-type-k2009-${index}`;
         valueInput.id = valueLabel.htmlFor;
         valueField.append(valueLabel, valueInput);
 
         row.append(typeField, valueField);
+        if (!builtinCharacteristicTypes.includes(type)) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "danger";
+          remove.textContent = t("Odebrat");
+          remove.setAttribute("aria-label", t("Odebrat typ charakteristiky {0}", type));
+          remove.addEventListener("click", () => {
+            const used = parts.some((part) => part.characteristics.some((item) => item.characteristicType === type)) ||
+              Array.from(document.querySelectorAll('#characteristic-list select[data-field="characteristicType"]')).some((select) => select.value === type);
+            if (used) {
+              settingsStatus.className = "error";
+              settingsStatus.textContent = t("Typ „{0}“ se používá u některého dílu a nelze jej odebrat.", type);
+              return;
+            }
+            if (!window.confirm(t("Opravdu odebrat typ charakteristiky „{0}“?", type))) return;
+            const remaining = Object.entries(readCharacteristicTypeK2009Inputs()).filter(([name]) => name !== type);
+            renderCharacteristicTypeK2009Settings(Object.fromEntries(remaining));
+            settingsStatus.className = "";
+            settingsStatus.textContent = t("Změnu potvrďte uložením nastavení DFQ.");
+          });
+          row.append(remove);
+        }
         container.append(row);
       }
     }
@@ -3620,13 +3704,17 @@
       }));
     }
 
-    function collectCharacteristicTypeK2009() {
-      return validateCharacteristicTypeK2009(Object.fromEntries(
+    function readCharacteristicTypeK2009Inputs() {
+      return Object.fromEntries(
         Array.from(document.querySelectorAll("#characteristic-type-k2009-settings input"), (input) => [
           input.dataset.characteristicType,
           input.value
         ])
-      ));
+      );
+    }
+
+    function collectCharacteristicTypeK2009() {
+      return validateCharacteristicTypeK2009(readCharacteristicTypeK2009Inputs());
     }
 
     function validateBackup(data) {
@@ -3714,7 +3802,7 @@
         }
         ids.add(part.id);
         part.name = safeLine(part.name, `Název dílu ${index + 1}`);
-        validateCharacteristics(part.characteristics);
+        validateCharacteristics(part.characteristics, data.characteristicTypeK2009);
       }
       if ((data.parts.length === 0 && data.selectedPartId !== "") ||
           (data.parts.length > 0 && !ids.has(data.selectedPartId))) {
@@ -3870,6 +3958,24 @@
       }
     }
 
+    function renderCharacteristicTypeOptions(select, selectedType) {
+      select.replaceChildren();
+      const types = Object.keys(characteristicTypeK2009);
+      for (const type of types) {
+        const option = document.createElement("option");
+        option.value = type;
+        option.textContent = displayCharacteristicType(type);
+        select.append(option);
+      }
+      if (!types.includes(selectedType)) {
+        const option = document.createElement("option");
+        option.value = selectedType;
+        option.textContent = t("{0} (nepodporovaný typ)", selectedType);
+        select.append(option);
+      }
+      select.value = selectedType;
+    }
+
     function renderCharacteristics() {
       const list = document.querySelector("#characteristic-list");
       list.replaceChildren();
@@ -3891,19 +3997,7 @@
           input.dataset.field = field;
           if (field === "characteristicType") {
             const existingType = characteristic[field] ?? "Drsnost";
-            for (const type of characteristicTypes) {
-              const option = document.createElement("option");
-              option.value = type;
-              option.textContent = t(type);
-              input.append(option);
-            }
-            if (!characteristicTypes.includes(existingType)) {
-              const option = document.createElement("option");
-              option.value = existingType;
-              option.textContent = t("{0} (nepodporovaný typ)", existingType);
-              input.append(option);
-            }
-            input.value = existingType;
+            renderCharacteristicTypeOptions(input, existingType);
           } else {
             input.value = characteristic[field] ?? "";
             input.autocomplete = "off";
@@ -3930,6 +4024,12 @@
           wrapper.append(label, input);
           toleranceBlock.append(wrapper);
         }
+        const typeSelect = row.querySelector('select[data-field="characteristicType"]');
+        const updateToleranceFields = () => {
+          toleranceBlock.hidden = typeSelect.value === BINARY_CHARACTERISTIC_TYPE;
+        };
+        typeSelect.addEventListener("change", updateToleranceFields);
+        updateToleranceFields();
         row.append(toleranceBlock);
         const removeButton = document.createElement("button");
         removeButton.type = "button";
@@ -3973,7 +4073,7 @@
       });
     }
 
-    function validateCharacteristics(characteristics) {
+    function validateCharacteristics(characteristics, typeValues = characteristicTypeK2009) {
       if (characteristics.length === 0) {
         throw new Error(t("Díl musí mít alespoň jednu měřenou charakteristiku."));
       }
@@ -3985,22 +4085,29 @@
         if (!characteristic.characteristicType?.trim()) {
           throw new Error(t("Vyplňte typ charakteristiky pro {0}.", label));
         }
-        if (!characteristicTypes.includes(characteristic.characteristicType)) {
+        if (!Object.hasOwn(typeValues, characteristic.characteristicType)) {
           throw new Error(t("Vyberte podporovaný typ charakteristiky pro {0}.", label));
         }
-        if (!characteristic.unit?.trim()) {
-          throw new Error(t("Vyplňte jednotku pro {0}.", label));
-        }
         characteristic.description = characteristic.name;
-        for (const key of ["lowerLimit", "upperLimit", "nominalValue"]) {
-          const normalized = characteristic[key].replace(",", ".");
-          if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
-            throw new Error(t("Pole „{0}“ u {1} musí být číslo.", characteristicFields.find(([field]) => field === key)[1], label));
+        if (characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+          characteristic.unit = "";
+          characteristic.lowerLimit = "1.000";
+          characteristic.upperLimit = "1.000";
+          characteristic.nominalValue = "1.000";
+        } else {
+          if (!characteristic.unit?.trim()) {
+            throw new Error(t("Vyplňte jednotku pro {0}.", label));
           }
-          characteristic[key] = formatDfqDecimal(normalized);
-        }
-        if (Number(characteristic.lowerLimit) > Number(characteristic.upperLimit)) {
-          throw new Error(t("Dolní toleranční mez u {0} nesmí být vyšší než horní toleranční mez.", label));
+          for (const key of ["lowerLimit", "upperLimit", "nominalValue"]) {
+            const normalized = characteristic[key].replace(",", ".");
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+              throw new Error(t("Pole „{0}“ u {1} musí být číslo.", characteristicFields.find(([field]) => field === key)[1], label));
+            }
+            characteristic[key] = formatDfqDecimal(normalized);
+          }
+          if (Number(characteristic.lowerLimit) > Number(characteristic.upperLimit)) {
+            throw new Error(t("Dolní toleranční mez u {0} nesmí být vyšší než horní toleranční mez.", label));
+          }
         }
         for (const [key, value] of Object.entries(characteristic)) {
           characteristic[key] = safeLine(value, `${label} – ${key}`);
@@ -4393,7 +4500,7 @@
     document.querySelector("#clear-measurement-form").addEventListener("click", () => {
       window.clearTimeout(statusTimeout);
       form.elements.serialNumber.value = "";
-      for (const input of measurements.querySelectorAll("input")) {
+      for (const input of measurements.querySelectorAll('[name^="value-"]')) {
         input.value = "";
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
@@ -4714,8 +4821,27 @@
     document.querySelector("#add-setting").addEventListener("click", () => {
       dfqSettings = collectSettings();
       dfqSettings.push({ code: "K0000", value: "", group: "header" });
-      renderSettings();
+      renderSettings(readCharacteristicTypeK2009Inputs());
       settingsList.lastElementChild.querySelector('input[name="code"]').focus();
+    });
+
+    document.querySelector("#add-characteristic-type").addEventListener("click", async () => {
+      try {
+        const entered = await requestTextInput(t("Přidat vlastní typ charakteristiky"), t("Název typu charakteristiky"));
+        if (entered === null) return;
+        const name = safeLine(entered, t("Název typu charakteristiky"));
+        const current = readCharacteristicTypeK2009Inputs();
+        if (!name || name.length > 100 || Object.keys(current).some((type) => type.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+          throw new Error(t("Zadejte jedinečný název typu o nejvýše 100 znacích."));
+        }
+        renderCharacteristicTypeK2009Settings(Object.fromEntries([...Object.entries(current), [name, ""]]));
+        document.querySelector("#characteristic-type-k2009-settings").lastElementChild?.querySelector("input")?.focus();
+        settingsStatus.className = "";
+        settingsStatus.textContent = t("Změnu potvrďte uložením nastavení DFQ.");
+      } catch (error) {
+        settingsStatus.className = "error";
+        settingsStatus.textContent = error.message;
+      }
     });
 
     document.querySelector("#save-settings").addEventListener("click", () => {
@@ -4733,6 +4859,9 @@
         persistDfqConfiguration(nextSettings, nextFilenameTemplate, nextTypeK2009Values, nextDfqSubfolderName);
         dfqSettings = nextSettings;
         characteristicTypeK2009 = nextTypeK2009Values;
+        document.querySelectorAll('#characteristic-list select[data-field="characteristicType"]').forEach((select) => {
+          renderCharacteristicTypeOptions(select, select.value);
+        });
         filenameTemplate = nextFilenameTemplate;
         dfqSubfolderName = nextDfqSubfolderName;
         if (targetDirectory) {
@@ -4749,7 +4878,7 @@
     });
 
     document.querySelector("#reset-settings").addEventListener("click", () => {
-      if (!window.confirm(t("Opravdu obnovit výchozí nastavení DFQ, hodnoty K2009, název souboru a podsložku? Vaše úpravy budou nahrazeny."))) {
+      if (!window.confirm(t("Opravdu obnovit výchozí nastavení DFQ, hodnoty K2009 vestavěných typů, název souboru a podsložku? Vlastní typy a jejich hodnoty zůstanou zachovány."))) {
         return;
       }
       try {
@@ -4758,7 +4887,10 @@
         const previousFilenameTemplate = filenameTemplate;
         const previousDfqSubfolderName = dfqSubfolderName;
         const defaultDfqSettings = structuredClone(defaultSettings);
-        const defaultTypeK2009Values = { ...defaultCharacteristicTypeK2009 };
+        const defaultTypeK2009Values = Object.fromEntries([
+          ...Object.entries(defaultCharacteristicTypeK2009),
+          ...Object.entries(characteristicTypeK2009).filter(([type]) => !builtinCharacteristicTypes.includes(type))
+        ]);
         persistDfqConfiguration(defaultDfqSettings, DEFAULT_FILENAME_TEMPLATE, defaultTypeK2009Values, "");
         dfqSettings = defaultDfqSettings;
         characteristicTypeK2009 = defaultTypeK2009Values;
@@ -4999,7 +5131,7 @@
         return;
       }
       event.preventDefault();
-      measurements.querySelector("input")?.focus();
+      measurements.querySelector('[name^="value-"]')?.focus();
     });
 
     form.addEventListener("submit", async (event) => {

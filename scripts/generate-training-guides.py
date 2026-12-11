@@ -403,7 +403,7 @@ def operator_pages(language):
                         ["1", "Product / part", "Select the exact part required for the job."],
                         ["2", "Operator", "Select your own name from the list."],
                         ["3", "Serial number", "Enter the identifier from the item or job documents."],
-                        ["4", "Measured values", "Enter each value in its matching characteristic; check the unit and status."],
+                        ["4", "Measured values", "Enter each numeric value, or select OK/NOK for Dimension OK / NOK; check the characteristic and status."],
                     ],
                     [45, 130, 330],
                 ),
@@ -428,7 +428,9 @@ def operator_pages(language):
                     "The application compares each numeric value with the "
                     "configured lower and upper tolerance limits. Values on "
                     "either limit count as within tolerance; values below the "
-                    "lower or above the upper limit are out of tolerance.",
+                    "lower or above the upper limit are out of tolerance. For "
+                    "Dimension OK / NOK, select the inspection result directly. "
+                    "This type is not included in the originally released 0.9.6 packages.",
                 ),
                 table(
                     ["Status", "Meaning", "Example"],
@@ -593,7 +595,7 @@ def operator_pages(language):
                     ["1", "Označení výrobku", "Vyberte přesný díl podle výrobního příkazu nebo plánu."],
                     ["2", "Obsluha", "Vyberte své jméno ze seznamu."],
                     ["3", "Sériové číslo", "Opište identifikátor kusu z výrobní dokumentace."],
-                    ["4", "Naměřené hodnoty", "Zadejte každou hodnotu ke správné charakteristice; ověřte jednotku a stav."],
+                    ["4", "Naměřené hodnoty", "Zadejte číselnou hodnotu, nebo u Rozměru OK / NOK vyberte výsledek; ověřte charakteristiku a stav."],
                 ],
                 [45, 130, 330],
             ),
@@ -616,7 +618,9 @@ def operator_pages(language):
             p(
                 "Aplikace porovnává číselnou hodnotu s nastavenou dolní a horní "
                 "toleranční mezí. Hodnoty přesně na mezi jsou v toleranci; "
-                "hodnoty pod dolní nebo nad horní mezí jsou mimo toleranci.",
+                "hodnoty pod dolní nebo nad horní mezí jsou mimo toleranci. "
+                "U Rozměru OK / NOK vyberte výsledek kontroly přímo. "
+                "Tento typ není v původně vydaných balíčcích 0.9.6.",
             ),
             table(
                 ["Stav", "Význam", "Příklad"],
@@ -782,14 +786,21 @@ def administrator_pages(language):
                     "values and the filename template. The <code>{i}</code> "
                     "placeholder represents each characteristic. Verify every "
                     "mapping against the receiving system specification; do "
-                    "not guess field meanings.",
+                    "not guess field meanings. Add custom numeric types and "
+                    "their K2009 values here and save the DFQ settings. "
+                    "Dimension OK / NOK exports OK as 1, NOK as 0, with "
+                    "nominal value and both limits set to 1 and an empty unit. "
+                    "Its K2009 is initially empty; confirm whether the receiving "
+                    "system accepts an empty value or enter its approved code. "
+                    "Custom types and Dimension OK / NOK are not in the "
+                    "originally released 0.9.6 packages.",
                 ),
                 table(
                     ["Setting", "Check before release"],
                     [
                         ["Header K fields", "Part number, part name, drawing/revision and machine/program details use the expected K fields."],
                         ["Characteristic fields", "Characteristic number/name, unit, nominal value, limits and result map to the expected fields."],
-                        ["K2009 by type", "Every characteristic type has the receiving system's approved code."],
+                        ["K2009 by type", "Every assigned value, including any empty value, is approved for the receiving system."],
                         ["Filename template", "The generated name identifies the correct part and measurement; the .dfq extension is added automatically."],
                     ],
                     [140, 365],
@@ -991,14 +1002,21 @@ def administrator_pages(language):
                 "aplikace na pole K, hodnoty K2009 podle typu charakteristiky "
                 "a šablonu názvu souboru. Zástupný zápis <code>{i}</code> "
                 "označuje jednotlivé charakteristiky. Každé mapování ověřte "
-                "podle specifikace navazujícího systému; význam polí neodhadujte.",
+                "podle specifikace navazujícího systému; význam polí neodhadujte. "
+                "Zde můžete přidat vlastní číselné typy a jejich K2009 a nastavení "
+                "DFQ uložit. Rozměr OK / NOK exportuje OK jako 1 a NOK jako 0, "
+                "nominální hodnotu a obě meze jako 1 a prázdnou jednotku. "
+                "Jeho K2009 je výchozím stavem prázdné; ověřte, zda navazující "
+                "systém prázdnou hodnotu přijímá, nebo zadejte schválený kód. "
+                "Vlastní typy a Rozměr OK / NOK nejsou v původně vydaných "
+                "balíčcích 0.9.6.",
             ),
             table(
                 ["Nastavení", "Kontrola před uvolněním konfigurace"],
                 [
                     ["Hlavičková pole K", "Číslo a název dílu, výkres/revize a údaje stroje/programu míří do očekávaných polí."],
                     ["Pole charakteristik", "Číslo/název, jednotka, nominální hodnota, meze a výsledek odpovídají specifikaci."],
-                    ["K2009 podle typu", "Každý typ charakteristiky má schválený kód navazujícího systému."],
+                    ["K2009 podle typu", "Každá přiřazená hodnota včetně případné prázdné je pro navazující systém schválena."],
                     ["Šablona názvu", "Název identifikuje správný díl a měření; přípona .dfq se doplní automaticky."],
                 ],
                 [140, 365],

@@ -77,6 +77,124 @@ assert.ok(packageJson.build.files.includes("i18n.js") && packageJson.build.files
 assert.match(html, /id="toggle-language"/, "Aplikace musí mít přepínač jazyka.");
 assert.match(html, /drawBrandLogo = \(context/, "PDF musí používat logo aplikace.");
 
+function checkCharacteristicTypes() {
+  const extract = (name, next) => {
+    const start = html.indexOf(`function ${name}(`);
+    const end = html.indexOf(`\n    function ${next}(`, start);
+    assert.ok(start >= 0 && end > start, `Nelze najít funkci ${name}.`);
+    return html.slice(start, end);
+  };
+  const binaryType = "Rozměr OK / NOK";
+  const defaults = defaultSettings.characteristicTypeK2009;
+  const context = {
+    BINARY_CHARACTERISTIC_TYPE: binaryType,
+    builtinCharacteristicTypes: Object.keys(defaults),
+    t: (message, ...args) => message.replace(/\{(\d+)\}/g, (_match, index) => String(args[index])),
+    safeLine: (value) => value.trim(),
+    characteristicFields: [],
+    characteristicTypeK2009: defaults
+  };
+  context.formatDfqDecimal = vm.runInNewContext(`(${extract("formatDfqDecimal", "measurementPasses")})`, context);
+  const validateTypes = vm.runInNewContext(`(${extract("validateCharacteristicTypeK2009", "loadCharacteristicTypeK2009")})`, context);
+  const legacy = { ...defaults };
+  delete legacy[binaryType];
+  const migrated = validateTypes(legacy);
+  assert.equal(migrated[binaryType], "");
+  assert.equal(migrated.Drsnost, "150");
+  assert.equal(validateTypes({ ...migrated, "Vlastní typ": "999" })["Vlastní typ"], "999");
+  assert.throws(() => validateTypes({ ...migrated, "Vlastní typ": "-1" }));
+  assert.throws(() => validateTypes({ ...migrated, drsnost: "5" }));
+  assert.throws(() => validateTypes({ ...migrated, Drsnost: "" }));
+
+  const validateCharacteristics = vm.runInNewContext(`(${extract("validateCharacteristics", "showSettingsTab")})`, context);
+  const binary = {
+    number: "1", name: "Kontrola", characteristicType: binaryType,
+    unit: "", lowerLimit: "", upperLimit: "", nominalValue: ""
+  };
+  const custom = {
+    number: "2", name: "Tvar", characteristicType: "Vlastní typ",
+    unit: "mm", lowerLimit: "0", upperLimit: "2", nominalValue: "1"
+  };
+  const types = validateTypes({ ...migrated, "Vlastní typ": "999" });
+  validateCharacteristics([binary, custom], types);
+  assert.equal(binary.unit, "");
+  assert.equal(binary.lowerLimit, "1.000");
+  assert.equal(binary.upperLimit, "1.000");
+  assert.equal(binary.nominalValue, "1.000");
+  assert.throws(() => validateCharacteristics([{ ...custom, characteristicType: "Neznámý" }], types));
+  const passes = vm.runInNewContext(`(${extract("measurementPasses", "updateToleranceStatus")})`, context);
+  assert.equal(passes(binary, "1"), true);
+  assert.equal(passes(binary, "0"), false);
+  assert.equal(passes(binary, ""), null);
+  assert.equal(passes(binary, "2"), null);
+  assert.equal(passes(custom, "2"), true);
+  assert.equal(passes(custom, "3"), false);
+
+  context.currentPart = () => ({ characteristics: [binary, custom] });
+  context.form = { elements: { "value-1": { value: "0" }, "value-2": { value: "1" } } };
+  const readMeasurements = vm.runInNewContext(`(${extract("readMeasurements", "formatDfqDecimal")})`, context);
+  const rows = readMeasurements();
+  assert.equal(rows[0].value, "0");
+  assert.equal(rows[1].value, "1.000");
+  context.form.elements["value-1"].value = "";
+  assert.throws(() => readMeasurements(), /OK nebo NOK/);
+  context.form.elements["value-1"].value = "1";
+  assert.equal(readMeasurements()[0].value, "1");
+
+  context.characteristicTypeK2009 = types;
+  context.dfqSettings = defaultSettings.dfqSettings;
+  const placeholders = [...JSON.stringify(defaultSettings.dfqSettings).matchAll(/\{\{([a-zA-Z][a-zA-Z0-9]*)\}\}/g)];
+  context.readHeaderValues = () => Object.fromEntries(placeholders.map((match) => [match[1], ""]));
+  context.formatTimestamp = () => "2026-01-01/12:00:00";
+  context.renderTemplate = vm.runInNewContext(`(${extract("renderTemplate", "validateSettings")})`, context);
+  const createDfq = vm.runInNewContext(`(${extract("createDfq", "encodeWindows1250")})`, context);
+  const dfq = createDfq(readMeasurements(), new Date());
+  assert.match(dfq, /K2009\/1 \r\n/);
+  assert.match(dfq, /K2009\/2 999\r\n/);
+  assert.match(dfq, /K0001\/1 1\r\n/);
+  context.form.elements["value-1"].value = "0";
+  assert.match(createDfq(readMeasurements(), new Date()), /K0001\/1 0\r\n/);
+
+  Object.assign(context, {
+    defaultCharacteristicTypeK2009: defaults,
+    defaultOperators: [],
+    DEFAULT_FILENAME_TEMPLATE: "{{partName}}",
+    DEFAULT_PDF_FILENAME_TEMPLATE: "{{partName}}",
+    DEFAULT_PDF_HEADER_TITLE: "Protokol",
+    DEFAULT_PDF_HEADER_SUBTITLE: "",
+    DEFAULT_DFQ_PARENT_PATH: "D:\\output",
+    characteristicFields: Object.keys(binary).map((field) => [field, field]),
+    headerFields: [],
+    validateFilenameTemplate: (value) => value,
+    validatePdfHeaderText: (value) => value,
+    validateDfqSubfolderName: (value) => value,
+    validateCharacteristicTypeK2009: validateTypes,
+    validateCharacteristics,
+    validateSettings: () => {},
+    migrateCharacteristicUnits: () => {},
+    migrateCharacteristicNominal: () => {},
+    migrateCharacteristicToleranceSettings: () => {},
+    migrateCharacteristicUnitSettings: () => {}
+  });
+  context.characteristicTypeK2009 = defaults;
+  const validateBackup = vm.runInNewContext(`(${extract("validateBackup", "persistDfqConfiguration")})`, context);
+  const backup = {
+    format: "schlote-dfq-settings", version: 1, selectedPartId: "part",
+    parts: [{ id: "part", name: "Díl", header: {}, characteristics: [binary, custom] }],
+    dfqSettings: structuredClone(defaultSettings.dfqSettings), characteristicTypeK2009: types
+  };
+  const restored = validateBackup(structuredClone(backup));
+  assert.equal(restored.characteristicTypeK2009["Vlastní typ"], "999");
+  assert.equal(restored.parts[0].characteristics[0].unit, "");
+  const invalidBackup = structuredClone(backup);
+  delete invalidBackup.characteristicTypeK2009["Vlastní typ"];
+  assert.throws(() => validateBackup(invalidBackup), /podporovaný typ/);
+  const oldBackup = { ...structuredClone(backup), parts: [], selectedPartId: "", characteristicTypeK2009: legacy };
+  assert.equal(validateBackup(oldBackup).characteristicTypeK2009[binaryType], "");
+}
+
+checkCharacteristicTypes();
+
 async function checkOutputDirectories() {
   const writes = [];
   const directory = (name) => ({

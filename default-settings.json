@@ -305,7 +305,8 @@
     "Vzdálenost": "200",
     "Průměr": "202",
     "Rádius": "201",
-    "Úhel": "203"
+    "Úhel": "203",
+    "Rozměr OK / NOK": ""
   },
   "filenameTemplate": "{{partName}}_{{timestamp}}",
   "pdfFilenameTemplate": "{{partName}}_{{timestamp}}",
