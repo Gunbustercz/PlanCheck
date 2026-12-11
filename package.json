@@ -1,6 +1,6 @@
 {
   "name": "plancheck",
-  "version": "0.9.6",
+  "version": "1.0.0",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "main": "main.cjs",
   "private": true,
@@ -61,7 +61,7 @@
     "icon": "app-icon.ico",
     "win": {
       "target": "nsis",
-      "artifactName": "plancheck-setup-0.9.6.${ext}"
+      "artifactName": "plancheck-setup-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -71,7 +71,7 @@
       "icon": "app-icon.png",
       "category": "Utility",
       "maintainer": "Gunbustercz",
-      "artifactName": "plancheck-linux-0.9.6.${ext}"
+      "artifactName": "plancheck-linux-${version}.${ext}"
     },
     "flatpak": {
       "runtime": "org.freedesktop.Platform",
@@ -88,7 +88,7 @@
         "--filesystem=xdg-documents",
         "--filesystem=xdg-download"
       ],
-      "artifactName": "plancheck-linux-0.9.6.${ext}"
+      "artifactName": "plancheck-linux-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

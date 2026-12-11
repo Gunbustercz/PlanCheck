@@ -1,8 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 0.9.6
-
-Tento návod zahrnuje i novější změny: vlastní typy a Rozměr OK / NOK nejsou součástí původně vydaných balíčků 0.9.6.
+Verze 1.0.0
 
 ## 1. K čemu aplikace slouží
 

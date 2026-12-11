@@ -429,8 +429,7 @@ def operator_pages(language):
                     "configured lower and upper tolerance limits. Values on "
                     "either limit count as within tolerance; values below the "
                     "lower or above the upper limit are out of tolerance. For "
-                    "Dimension OK / NOK, select the inspection result directly. "
-                    "This type is not included in the originally released 0.9.6 packages.",
+                    "Dimension OK / NOK, select the inspection result directly.",
                 ),
                 table(
                     ["Status", "Meaning", "Example"],
@@ -464,10 +463,10 @@ def operator_pages(language):
                     "save the final PDF by itself.",
                 ),
                 screenshot(f"{shot}-pdf.png", 405, 365),
-                p("Example of the current measurement report preview.", "Caption"),
+                p("Illustrative measurement report preview; the layout may differ.", "Caption"),
                 p("Check these details before confirming", "SubTitle"),
                 bullet("<b>Identity:</b> selected part, serial number and operator."),
-                bullet("<b>Measurements:</b> characteristic, unit, value and tolerance."),
+                bullet("<b>Measurements:</b> characteristic, class, unit, value and tolerance."),
                 bullet("<b>Results:</b> all OK/NOK statuses; follow the work procedure for NOK."),
                 callout(
                     "Confirm results",
@@ -619,8 +618,7 @@ def operator_pages(language):
                 "Aplikace porovnává číselnou hodnotu s nastavenou dolní a horní "
                 "toleranční mezí. Hodnoty přesně na mezi jsou v toleranci; "
                 "hodnoty pod dolní nebo nad horní mezí jsou mimo toleranci. "
-                "U Rozměru OK / NOK vyberte výsledek kontroly přímo. "
-                "Tento typ není v původně vydaných balíčcích 0.9.6.",
+                "U Rozměru OK / NOK vyberte výsledek kontroly přímo.",
             ),
             table(
                 ["Stav", "Význam", "Příklad"],
@@ -654,10 +652,10 @@ def operator_pages(language):
                 "výsledný soubor.",
             ),
             screenshot(f"{shot}-pdf.png", 405, 365),
-            p("Ukázka náhledu aktuálního protokolu.", "Caption"),
+            p("Ilustrační náhled protokolu; vzhled se může lišit.", "Caption"),
             p("Před potvrzením porovnejte", "SubTitle"),
             bullet("<b>Identifikaci:</b> vybraný díl, sériové číslo a obsluhu."),
-            bullet("<b>Měření:</b> charakteristiku, jednotku, hodnotu a toleranci."),
+            bullet("<b>Měření:</b> charakteristiku, třídu, jednotku, hodnotu a toleranci."),
             bullet("<b>Výsledky:</b> všechny stavy OK/NOK; při NOK dodržte pracovní postup."),
             callout(
                 "Potvrdit výsledky",
@@ -790,8 +788,9 @@ def administrator_pages(language):
                     "numeric type copies the current Roughness mapping. "
                     "Dimension OK / NOK uses attribute type 1, K0020=1000 and "
                     "K0021=0 for OK or 1 for NOK. The default subgroup is 1. "
-                    "Verify all settings and test the output in the receiving system. These "
-                    "features are not in the originally released 0.9.6 packages.",
+                    "Open the other sections by their headings; the mapping list scrolls. "
+                    "For numeric types, K2121=1 enables an ordinary upper limit. "
+                    "Verify all settings and test the output in the receiving system.",
                 ),
                 table(
                     ["Setting", "Check before release"],
@@ -1006,8 +1005,9 @@ def administrator_pages(language):
                 "charakteristiky. Nový vlastní číselný typ převezme aktuální "
                 "mapování Drsnosti. Rozměr OK / NOK používá atributivní typ 1, "
                 "K0020=1000 a K0021=0 pro OK nebo 1 pro NOK. Výchozí podskupina "
-                "má velikost 1. Nastavení a výstup ověřte v navazujícím systému. Tyto funkce "
-                "nejsou v původně vydaných balíčcích 0.9.6.",
+                "má velikost 1. Další části otevřete jejich nadpisy; seznam mapování "
+                "je posuvný. U číselných typů K2121=1 označuje běžnou horní mez. "
+                "Nastavení a výstup ověřte v navazujícím systému.",
             ),
             table(
                 ["Nastavení", "Kontrola před uvolněním konfigurace"],

@@ -1,8 +1,6 @@
 # User Guide – PlanCheck
 
-Version 0.9.6
-
-This guide also describes newer changes: custom types and Dimension OK / NOK are not included in the originally released 0.9.6 packages.
+Version 1.0.0
 
 ## 1. What the application is for
 
