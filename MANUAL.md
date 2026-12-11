@@ -74,6 +74,8 @@ Výchozí složka záloh je složka, kde je spouštěcí soubor aplikace. Lze ji
 
 Pro obnovu použijte **Importovat zálohu**. Před importem zkontrolujte, že vybíráte správný soubor; úplná záloha nahradí odpovídající uložené nastavení. Po importu znovu vyberte cílové složky.
 
+Portable verze 0.9.5 a starší aktualizujte ručně: zálohu uložte mimo složku aplikace a nový ZIP rozbalte do nové složky. Jejich vestavěný aktualizátor může smazat soubory. Nový aktualizátor potřebuje volné místo na kopii celé složky; po ověřeném spuštění nové verze původní kopii odstraní a při chybě se pokusí obnovit původní verzi. Důležitá data zálohujte samostatně i nadále.
+
 ## 6. Licence
 
 Aplikace je distribuována pod licencí GNU GPL verze 3. Úplné znění licence je dostupné přímo v aplikaci pod tlačítkem **Licence**.

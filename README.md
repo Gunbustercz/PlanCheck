@@ -32,7 +32,7 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
 - **Zálohy** – export a import všech dat (díly, obsluha, DFQ, PDF, vzhled) do jednoho JSON souboru.
 - **Světlý a tmavý režim**, vestavěný manuál a licence.
-- **Automatické aktualizace** přes GitHub Releases (instalovaná verze) i ruční aktualizace portable verze.
+- **Aktualizace** přes GitHub Releases pro instalovanou verzi i nové portable verze.
 
 ## Ukázky
 
@@ -51,11 +51,15 @@ Hotové verze pro Windows a Linux jsou ke stažení v [Releases](https://github.
 | Soubor | Popis |
 |---|---|
 | `plancheck-setup-X.Y.Z.exe` | Instalátor (doporučeno, podporuje automatické aktualizace) |
-| `plancheck-portable-X.Y.Z.zip` | Portable verze – stačí rozbalit a spustit |
+| `plancheck-portable-X.Y.Z.zip` | Portable verze – rozbalte ji do nové složky a spusťte |
 | `plancheck-linux-X.Y.Z.AppImage` | Linux – `chmod +x` a spustit (případně `.tar.gz` k rozbalení) |
 | `plancheck-linux-X.Y.Z.flatpak` | Flatpak – `flatpak install --user plancheck-linux-X.Y.Z.flatpak` |
 
 > Instalátor zatím není digitálně podepsán, proto Windows SmartScreen může zobrazit upozornění.
+
+Portable verze 0.9.5 a starší aktualizujte **ručně**: zálohujte data mimo složku aplikace a nový ZIP rozbalte do nové složky. Jejich vestavěný aktualizátor může smazat soubory.
+
+Portable verze vytvořené s novým aktualizátorem ověřují stažený ZIP a soubory, zachovávají uživatelská data a při selhání se pokusí obnovit původní verzi. Během aktualizace potřebují volné místo na kopii celé složky aplikace; po ověřeném spuštění nové verze se původní kopie odstraní. I nadále zálohujte důležitá data samostatně.
 
 Nová instalace začíná **bez předvyplněných dílů a obsluh** – založte díl v *Nastavení → Díly* a přidejte obsluhu v *Nastavení → Obsluha*.
 
@@ -95,6 +99,7 @@ npm run portable   # portable ZIP (po dist:win)
 - Instalační balíček používá maximální kompresi a obsahuje pouze české a anglické jazykové soubory Electronu.
 - Nastavení cílových složek se ukládá do uživatelských dat Electronu; název vlastní podsložky DFQ lze upravit v nastavení DFQ, prázdné pole ukládá přímo do cílové složky.
 - Publikace aktualizací používá GitHub Releases podle `build.publish` v [package.json](./package.json). Pro soukromý repozitář je potřeba GitHub Personal Access Token s oprávněním k Release. Podepsaný instalátor vyžaduje Code Signing certifikát.
+- Pro automatickou portable aktualizaci publikujte do `PlanCheck-Updates` oba soubory `plancheck-portable-safe-X.Y.Z.zip` a `plancheck-portable-safe-X.Y.Z.zip.sha256`. Původní `plancheck-portable-X.Y.Z.zip` do aktualizačního repozitáře **nepublikujte**, jinak by jej staré nebezpečné aktualizátory mohly použít. Kontrolní součet ověřuje integritu, nenahrazuje digitální podpis.
 
 ### Struktura projektu
 
@@ -131,7 +136,7 @@ PlanCheck is a desktop application (Electron) for entering measurement results (
 - **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
 - **Backups** – export and import all data (parts, operators, DFQ, PDF, appearance) as a single JSON file.
 - **Light and dark mode**, built-in manual and license.
-- **Automatic updates** via GitHub Releases (installed version) and manual updates for the portable version.
+- **Updates** via GitHub Releases for the installed version and newer portable versions.
 
 ## Screenshots
 
@@ -150,11 +155,15 @@ Ready-made Windows and Linux builds are available in [Releases](https://github.c
 | File | Description |
 |---|---|
 | `plancheck-setup-X.Y.Z.exe` | Installer (recommended, supports automatic updates) |
-| `plancheck-portable-X.Y.Z.zip` | Portable version – just unpack and run |
+| `plancheck-portable-X.Y.Z.zip` | Portable version – unpack into a new folder and run |
 | `plancheck-linux-X.Y.Z.AppImage` | Linux – `chmod +x` and run (or the `.tar.gz` archive) |
 | `plancheck-linux-X.Y.Z.flatpak` | Flatpak – `flatpak install --user plancheck-linux-X.Y.Z.flatpak` |
 
 > The installer is not code-signed yet, so Windows SmartScreen may show a warning.
+
+Update portable versions 0.9.5 and older **manually**: back up your data outside the application folder and unpack the new ZIP into a new folder. Their built-in updater can delete files.
+
+Portable versions built with the new updater verify the ZIP and its files, preserve user data and attempt to restore the previous version on failure. The update needs enough free space for a copy of the entire application folder; the old copy is removed after the new version confirms startup. Continue to back up important data separately.
 
 A new installation starts **without any pre-filled parts or operators** – create a part in *Settings → Parts* and add an operator in *Settings → Operator*.
 
@@ -192,6 +201,7 @@ npm run portable   # portable ZIP (after dist:win)
 - The installer uses maximum compression and bundles only the Czech and English Electron locale files.
 - Target folder settings are stored in Electron's user data; set a custom DFQ subfolder in the DFQ settings, or leave the field empty to save directly in the target folder.
 - Updates are published through GitHub Releases according to `build.publish` in [package.json](./package.json). A private repository requires a GitHub Personal Access Token with Release permission. A signed installer requires a code-signing certificate.
+- For automatic portable updates, publish both `plancheck-portable-safe-X.Y.Z.zip` and `plancheck-portable-safe-X.Y.Z.zip.sha256` to `PlanCheck-Updates`. **Do not** publish the old `plancheck-portable-X.Y.Z.zip` name there: unsafe older updaters could use it. The checksum verifies integrity, not a digital signature.
 
 ### Project structure
 

@@ -391,7 +391,7 @@
     "Kontroluji aktualizace…": "Checking for updates…",
     "Stahuji portable aktualizaci…": "Downloading the portable update…",
     "Automatická kontrola je dostupná po spuštění aplikace v Electronu.": "Automatic checking is available when the application runs in Electron.",
-    "Je dostupná portable aktualizace {0}. Stáhnout ZIP, rozbalit ji a restartovat aplikaci?": "Portable update {0} is available. Download the ZIP, unpack it and restart the application?",
+    "Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?": "Portable update {0} is available. The application will close and unsaved data will be lost. The update needs space for a copy of the entire folder; the old copy is removed after the new version starts successfully. Continue?",
     "Kontrola aktualizace se nepodařila: {0}": "The update check failed: {0}",
     "Je dostupná aktualizace {0}.": "Update {0} is available.",
     "Je dostupná aktualizace na verzi {0}. Chcete ji stáhnout a nainstalovat?": "An update to version {0} is available. Do you want to download and install it?",

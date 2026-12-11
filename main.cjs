@@ -1,9 +1,12 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
+const rawFs = require("original-fs");
 const path = require("node:path");
 const https = require("node:https");
 const { spawn } = require("node:child_process");
 const os = require("node:os");
+const { pipeline } = require("node:stream/promises");
+const { hashFile, validateSource, ensureSafeReplacement } = require("./portable-update.cjs");
 
 const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup"]);
 const SETTINGS_FILENAME = "directories.json";
@@ -27,6 +30,11 @@ const MESSAGES_EN = {
   "Stažení aktualizace skončilo kódem {0}.": "Downloading the update ended with status code {0}.",
   "Automatická kontrola je v instalované aplikaci dostupná.": "Automatic checking is available in the installed application.",
   "Metadata aktualizace neobsahují verzi.": "The update metadata does not contain a version.",
+  "Bezpečná portable aktualizace není k dispozici. Aktualizujte aplikaci ručně podle návodu.": "A safe portable update is not available. Update the application manually as described in the manual.",
+  "Kontrolní součet portable aktualizace je neplatný.": "The portable update checksum is invalid.",
+  "Kontrola stažené portable aktualizace selhala.": "The downloaded portable update failed verification.",
+  "Neplatná verze portable aktualizace.": "Invalid portable update version.",
+  "Portable aktualizaci nelze bezpečně provést. Zálohujte data a aktualizujte aplikaci ručně podle návodu.": "The portable update cannot be applied safely. Back up your data and update the application manually as described in the manual.",
   "Používaná verze je aktuální.": "The version in use is up to date.",
   "Kontrola aktualizace byla zahájena.": "The update check has started."
 };
@@ -243,11 +251,13 @@ async function readDefaultSettings() {
 
 async function extractPortableUpdate(zipPath, extractDirectory) {
   const archive = await require("unzipper").Open.file(zipPath);
+  const names = new Set();
   for (const entry of archive.files) {
     const name = entry.path;
     const components = name.replace(/\/$/, "").split("/");
     const isSymlink = ((entry.externalFileAttributes >>> 16) & 0xf000) === 0xa000;
-    if (!name || name.startsWith("..") || isSymlink || components.some((component) =>
+    const key = name.replace(/\/$/, "").toLowerCase();
+    if (!name || name.startsWith("..") || isSymlink || names.has(key) || components.some((component) =>
       !component || component === "." || component === ".." ||
       /[<>:"\\|?*\u0000-\u001f]/.test(component) ||
       /[. ]$/.test(component) ||
@@ -255,62 +265,152 @@ async function extractPortableUpdate(zipPath, extractDirectory) {
     )) {
       throw new Error(L("Aktualizace obsahuje neplatnou položku ZIP archivu."));
     }
+    names.add(key);
   }
-  await archive.extract({ path: extractDirectory });
+  for (const entry of archive.files) {
+    const destination = path.join(extractDirectory, ...entry.path.replace(/\/$/, "").split("/"));
+    if (entry.type === "Directory") {
+      await rawFs.promises.mkdir(destination, { recursive: true });
+    } else if (entry.type === "File") {
+      await rawFs.promises.mkdir(path.dirname(destination), { recursive: true });
+      await pipeline(entry.stream(), rawFs.createWriteStream(destination, { flags: "wx" }));
+    } else {
+      throw new Error(L("Aktualizace obsahuje neplatnou položku ZIP archivu."));
+    }
+  }
 }
 
-async function downloadPortableUpdate(zipUrl, latestVersion) {
+function portableUrl(version) {
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(L("Neplatná verze portable aktualizace."));
+  }
+  return `https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/plancheck-portable-safe-${version}.zip`;
+}
+
+function getResponse(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    const request = https.get(url, (response) => {
+      if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
+        response.resume();
+        const next = new URL(response.headers.location, url);
+        if (redirects >= 5 || next.protocol !== "https:") {
+          reject(new Error("Invalid update download redirect"));
+        } else {
+          resolve(getResponse(next.toString(), redirects + 1));
+        }
+        return;
+      }
+      if (response.statusCode !== 200) {
+        response.resume();
+        reject(new Error(L("Stažení aktualizace skončilo kódem {0}.", response.statusCode)));
+        return;
+      }
+      resolve(response);
+    });
+    request.setTimeout(30000, () => request.destroy(new Error("Update download timed out")));
+    request.on("error", reject);
+  });
+}
+
+async function fetchText(url) {
+  const response = await getResponse(url);
+  let data = "";
+  response.setEncoding("utf8");
+  for await (const chunk of response) {
+    data += chunk;
+    if (data.length > 100000) throw new Error("Update metadata is too large");
+  }
+  return data;
+}
+
+async function downloadPortableUpdate(latestVersion) {
+  const zipUrl = portableUrl(latestVersion);
   const appDirectory = path.dirname(process.resourcesPath);
   const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
-  const zipPath = path.join(tempDirectory, "plancheck-update.zip");
-  await new Promise((resolve, reject) => {
-    const download = (url) => {
-      https.get(url, (response) => {
-        if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-          download(response.headers.location);
-          return;
-        }
-        if (response.statusCode !== 200) {
-          reject(new Error(L("Stažení aktualizace skončilo kódem {0}.", response.statusCode)));
-          return;
-        }
-        const file = require("node:fs").createWriteStream(zipPath);
-        response.pipe(file);
-        file.on("finish", () => file.close(resolve));
-        file.on("error", reject);
-      }).on("error", reject);
-    };
-    download(zipUrl);
-  });
+  let helperStarted = false;
+  try {
+    const relativeTemp = path.relative(appDirectory, tempDirectory);
+    if (path.resolve(appDirectory) === path.parse(appDirectory).root || !relativeTemp ||
+        (!relativeTemp.startsWith(`..${path.sep}`) && relativeTemp !== ".." && !path.isAbsolute(relativeTemp))) {
+      throw new Error("The portable application cannot be updated from this folder");
+    }
+    const checksum = (await fetchText(`${zipUrl}.sha256`)).trim();
+    if (!/^[a-f0-9]{64}$/.test(checksum)) throw new Error(L("Kontrolní součet portable aktualizace je neplatný."));
+    const zipPath = path.join(tempDirectory, "plancheck-update.zip");
+    await pipeline(await getResponse(zipUrl), require("node:fs").createWriteStream(zipPath));
+    if (await hashFile(zipPath) !== checksum) throw new Error(L("Kontrola stažené portable aktualizace selhala."));
 
-  const extractDirectory = path.join(tempDirectory, "extracted");
-  await fs.mkdir(extractDirectory, { recursive: true });
-  await extractPortableUpdate(zipPath, extractDirectory);
-  let sourceDirectory = extractDirectory;
-  const entries = await fs.readdir(extractDirectory, { withFileTypes: true });
-  if (entries.length === 1 && entries[0].isDirectory()) {
-    sourceDirectory = path.join(extractDirectory, entries[0].name);
+    const extractDirectory = path.join(tempDirectory, "extracted");
+    await fs.mkdir(extractDirectory, { recursive: true });
+    await extractPortableUpdate(zipPath, extractDirectory);
+    let sourceDirectory = extractDirectory;
+    const entries = await fs.readdir(extractDirectory, { withFileTypes: true });
+    if (entries.length === 1 && entries[0].isDirectory()) {
+      sourceDirectory = path.join(extractDirectory, entries[0].name);
+    }
+    const executableName = path.basename(process.execPath);
+    const manifest = await validateSource(sourceDirectory, executableName);
+    try {
+      await ensureSafeReplacement(appDirectory, manifest);
+    } catch (error) {
+      throw new Error(`${L("Portable aktualizaci nelze bezpečně provést. Zálohujte data a aktualizujte aplikaci ručně podle návodu.")} ${error.message}`);
+    }
+    await Promise.all(["portable-update.cjs", "portable-update-runner.cjs"].map((name) =>
+      fs.copyFile(path.join(__dirname, name), path.join(tempDirectory, name))
+    ));
+    const configPath = path.join(tempDirectory, "config.json");
+    await fs.writeFile(configPath, JSON.stringify({
+      root: appDirectory, source: sourceDirectory, executableName,
+      version: latestVersion, pid: process.pid, cleanupDirectory: tempDirectory, language
+    }), "utf8");
+    const logPath = path.join(tempDirectory, "update.log");
+    const log = await fs.open(logPath, "w");
+    let child;
+    try {
+      child = spawn(path.join(sourceDirectory, executableName), [
+        path.join(tempDirectory, "portable-update-runner.cjs"), configPath
+      ], {
+        detached: true, stdio: ["ignore", log.fd, log.fd], cwd: tempDirectory,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }
+      });
+      await new Promise((resolve, reject) => {
+        child.once("spawn", resolve);
+        child.once("error", reject);
+      });
+    } finally {
+      await log.close();
+    }
+    let ready = false;
+    for (let attempt = 0; attempt < 300; attempt++) {
+      try {
+        await fs.access(path.join(tempDirectory, "helper-ready"));
+        ready = true;
+        break;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      if (child.exitCode !== null || child.signalCode !== null) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (!ready || child.exitCode !== null || child.signalCode !== null) {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await new Promise((resolve) => {
+          if (child.exitCode !== null || child.signalCode !== null) return resolve();
+          child.once("exit", resolve);
+          setTimeout(resolve, 10000).unref();
+        });
+      }
+      const details = (await fs.readFile(logPath, "utf8")).trim();
+      throw new Error(`The portable update helper could not start.${details ? ` ${details}` : ""}`);
+    }
+    child.unref();
+    helperStarted = true;
+    app.quit();
+    return { status: "started", version: latestVersion };
+  } finally {
+    if (!helperStarted) await rawFs.promises.rm(tempDirectory, { recursive: true, force: true });
   }
-
-  const executablePath = process.execPath;
-  const scriptPath = path.join(tempDirectory, "apply-update.ps1");
-  const script = [
-    "Start-Sleep -Seconds 3",
-    `$root = ${JSON.stringify(appDirectory)}`,
-    `$source = ${JSON.stringify(sourceDirectory)}`,
-    `$exe = ${JSON.stringify(executablePath)}`,
-    "Get-ChildItem -LiteralPath $root -Force | Remove-Item -Recurse -Force",
-    "Get-ChildItem -LiteralPath $source -Force | Copy-Item -Destination $root -Recurse -Force",
-    "Start-Process -FilePath $exe",
-  ].join("\r\n");
-  await fs.writeFile(scriptPath, script, "utf8");
-  spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath], {
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true
-  }).unref();
-  app.quit();
-  return { status: "started", version: latestVersion };
 }
 
 async function checkForUpdates() {
@@ -321,28 +421,6 @@ async function checkForUpdates() {
   if (fs && await fs.stat(path.join(appDirectory, "portable.marker")).then(() => true).catch(() => false)) {
     try {
       const latestUrl = "https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/latest.yml";
-      const fetchText = (url, redirects = 0) => new Promise((resolve, reject) => {
-        https.get(url, (response) => {
-          if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-            response.resume();
-            if (redirects >= 5) {
-              reject(new Error("Too many redirects"));
-              return;
-            }
-            resolve(fetchText(new URL(response.headers.location, url).toString(), redirects + 1));
-            return;
-          }
-          if (response.statusCode !== 200) {
-            response.resume();
-            reject(new Error(`HTTP ${response.statusCode}`));
-            return;
-          }
-          let data = "";
-          response.setEncoding("utf8");
-          response.on("data", (chunk) => { data += chunk; });
-          response.on("end", () => resolve(data));
-        }).on("error", reject);
-      });
       const latestText = await fetchText(latestUrl);
       const versionMatch = latestText.match(/^version:\s*(.+)$/m);
       const latestVersion = versionMatch ? versionMatch[1].trim() : null;
@@ -350,13 +428,26 @@ async function checkForUpdates() {
         throw new Error(L("Metadata aktualizace neobsahují verzi."));
       }
       const currentVersion = app.getVersion();
-      if (latestVersion === currentVersion) {
+      portableUrl(latestVersion);
+      if (!/^\d+\.\d+\.\d+$/.test(currentVersion)) throw new Error(L("Neplatná verze portable aktualizace."));
+      const currentParts = currentVersion.split(".").map(BigInt);
+      const latestParts = latestVersion.split(".").map(BigInt);
+      const comparison = latestParts.findIndex((part, index) => part !== currentParts[index]);
+      if (comparison === -1 || latestParts[comparison] < currentParts[comparison]) {
         return { status: "none", message: L("Používaná verze je aktuální.") };
       }
+      const checksumUrl = `${portableUrl(latestVersion)}.sha256`;
+      let checksum;
+      try {
+        checksum = (await fetchText(checksumUrl)).trim();
+      } catch (error) {
+        throw new Error(`${L("Bezpečná portable aktualizace není k dispozici. Aktualizujte aplikaci ručně podle návodu.")} ${error.message}`);
+      }
+      if (!/^[a-f0-9]{64}$/.test(checksum)) throw new Error(L("Kontrolní součet portable aktualizace je neplatný."));
       return {
         status: "portable-available",
         version: latestVersion,
-        zipUrl: `https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/plancheck-portable-${latestVersion}.zip`
+        message: L("Kontrola aktualizace byla zahájena.")
       };
     } catch (error) {
       return { status: "error", message: error.message };
@@ -413,7 +504,48 @@ function createWindow() {
     }
     return { action: "deny" };
   });
+  const readyArgument = process.argv.find((argument) => argument.startsWith("--portable-update-ready="));
+  if (readyArgument) {
+    mainWindow.webContents.once("did-finish-load", () => {
+      confirmPortableStartup(readyArgument.slice("--portable-update-ready=".length)).catch((error) => {
+        dialog.showErrorBox("PlanCheck", `Portable update startup confirmation failed: ${error.message}`);
+      });
+    });
+  }
   mainWindow.loadFile(path.join(__dirname, "index.html"));
+}
+
+async function cleanupPortableDownload(data) {
+  const directory = data.cleanupDirectory;
+  if (typeof directory !== "string" || path.dirname(directory).toLowerCase() !== os.tmpdir().toLowerCase() ||
+      !path.basename(directory).startsWith("plancheck-update-") ||
+      !Number.isSafeInteger(data.helperPid) || data.helperPid <= 0) {
+    throw new Error("Invalid portable update cleanup parameters");
+  }
+  for (let attempt = 0; attempt < 600; attempt++) {
+    try {
+      process.kill(data.helperPid, 0);
+    } catch (error) {
+      if (error.code !== "ESRCH") throw error;
+      await rawFs.promises.rm(directory, { recursive: true, force: true });
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`The update helper is still running. Temporary files: ${directory}`);
+}
+
+async function confirmPortableStartup(encoded) {
+  const data = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
+  const expectedParent = path.dirname(executableDirectory());
+  if (data.version !== app.getVersion() || typeof data.readyPath !== "string" ||
+      path.basename(data.readyPath) !== "ready" ||
+      !path.basename(path.dirname(data.readyPath)).startsWith(".plancheck-update-") ||
+      path.dirname(path.dirname(data.readyPath)).toLowerCase() !== expectedParent.toLowerCase()) {
+    throw new Error("Invalid portable update startup confirmation");
+  }
+  await fs.writeFile(data.readyPath, data.version, { encoding: "utf8", flag: "wx" });
+  await cleanupPortableDownload(data);
 }
 
 ipcMain.handle("directory:get", (_event, kind) => getDirectoryInfo(kind));
@@ -433,11 +565,22 @@ ipcMain.handle("settings:getDefault", () => readDefaultSettings());
 ipcMain.handle("updates:check", () => checkForUpdates());
 ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
 ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
-ipcMain.handle("updates:portable", (_event, zipUrl, latestVersion) => downloadPortableUpdate(zipUrl, latestVersion));
+ipcMain.handle("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createWindow();
+  const cleanupArgument = process.argv.find((argument) => argument.startsWith("--portable-update-cleanup="));
+  if (cleanupArgument) {
+    try {
+      const data = JSON.parse(Buffer.from(cleanupArgument.slice("--portable-update-cleanup=".length), "base64").toString("utf8"));
+      cleanupPortableDownload(data).catch((error) => {
+        dialog.showErrorBox("PlanCheck", `Portable update cleanup failed: ${error.message}`);
+      });
+    } catch (error) {
+      dialog.showErrorBox("PlanCheck", `Invalid portable update cleanup: ${error.message}`);
+    }
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();

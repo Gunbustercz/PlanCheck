@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { MANIFEST, hashFile, makeManifest } = require("../portable-update.cjs");
 
 const root = path.resolve(__dirname, "..");
 const unpacked = path.join(root, "dist", "win-unpacked");
@@ -11,16 +12,31 @@ const version = packageJson.version;
 const folderName = `PlanCheck-portable-${packageJson.version}`;
 const archivePath = path.join(root, "dist", `plancheck-portable-${packageJson.version}.zip`);
 
-if (!fs.existsSync(unpacked)) {
-  throw new Error("Nejprve sestavte aplikaci příkazem npm run dist:win.");
+async function main() {
+  if (!fs.existsSync(unpacked)) {
+    throw new Error("Nejprve sestavte aplikaci příkazem npm run dist:win.");
+  }
+  const temporaryFolder = fs.mkdtempSync(path.join(root, "dist", ".portable-build-"));
+  const contents = path.join(temporaryFolder, folderName);
+  try {
+    fs.cpSync(unpacked, contents, { recursive: true });
+    fs.writeFileSync(path.join(contents, "portable.marker"), "PlanCheck portable edition\n", "utf8");
+    fs.writeFileSync(path.join(contents, MANIFEST), JSON.stringify(await makeManifest(contents), null, 2), "utf8");
+    execFileSync("python3", ["-c", [
+      "import shutil",
+      `shutil.make_archive(${JSON.stringify(archivePath.replace(/\.zip$/, ""))}, 'zip', ${JSON.stringify(temporaryFolder)}, ${JSON.stringify(folderName)})`
+    ].join("; ")], { stdio: "inherit" });
+    const safeArchive = path.join(root, "dist", `plancheck-portable-safe-${version}.zip`);
+    fs.copyFileSync(archivePath, safeArchive);
+    fs.writeFileSync(`${safeArchive}.sha256`, `${await hashFile(safeArchive)}\n`, "utf8");
+    console.log(`Portable archiv: ${archivePath}`);
+    console.log(`Bezpečný aktualizační archiv: ${safeArchive}`);
+  } finally {
+    fs.rmSync(temporaryFolder, { recursive: true, force: true });
+  }
 }
-fs.writeFileSync(path.join(unpacked, "portable.marker"), "PlanCheck portable edition\n", "utf8");
-const temporaryFolder = path.join(root, "dist", folderName);
-fs.rmSync(temporaryFolder, { recursive: true, force: true });
-fs.cpSync(unpacked, temporaryFolder, { recursive: true });
-execFileSync("python3", ["-c", [
-  "import shutil",
-  `shutil.make_archive(${JSON.stringify(archivePath.replace(/\.zip$/, ""))}, 'zip', ${JSON.stringify(path.join(root, "dist"))}, ${JSON.stringify(folderName)})`
-].join("; ")], { stdio: "inherit" });
-fs.rmSync(temporaryFolder, { recursive: true, force: true });
-console.log(`Portable archiv: ${archivePath}`);
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

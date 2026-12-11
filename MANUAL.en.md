@@ -74,6 +74,8 @@ The default backup folder is the folder containing the application's executable 
 
 To restore, use **Import backup**. Before importing, check that you are selecting the correct file; a full backup replaces the corresponding saved settings. After importing, select the target folders again.
 
+Update portable versions 0.9.5 and older manually: save the backup outside the application folder and unpack the new ZIP into a new folder. Their built-in updater can delete files. The new updater needs enough space for a copy of the whole folder; after the new version confirms startup it removes the old copy, and on failure it attempts to restore the previous version. Continue to back up important data separately.
+
 ## 6. License
 
 The application is distributed under the GNU GPL version 3 license. The full license text is available directly in the application under the **License** button.

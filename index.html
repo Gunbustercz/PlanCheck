@@ -1651,7 +1651,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "0.9.5";
+    const APP_VERSION = "0.9.6";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1735,7 +1735,7 @@
     // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě.
     const storedHeaderText = (value) => [DEFAULT_PDF_HEADER_TITLE, DEFAULT_PDF_HEADER_SUBTITLE].find((text) => t(text) === value) ?? value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "0.9.5";
+    const APPLICATION_VERSION = "0.9.6";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -4439,9 +4439,9 @@
         const result = await window.electronAPI.checkForUpdates();
         updateStatus.className = result.status === "error" ? "hint error" : "hint";
         updateStatus.textContent = result.message;
-        if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Stáhnout ZIP, rozbalit ji a restartovat aplikaci?", result.version))) {
+        if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?", result.version))) {
           updateStatus.textContent = t("Stahuji portable aktualizaci…");
-          await window.electronAPI.downloadPortableUpdate(result.zipUrl, result.version);
+          await window.electronAPI.downloadPortableUpdate(result.version);
         }
       } catch (error) {
         updateStatus.className = "hint error";

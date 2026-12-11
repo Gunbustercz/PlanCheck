@@ -1,6 +1,6 @@
 {
   "name": "plancheck",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "main": "main.cjs",
   "private": true,
@@ -10,7 +10,7 @@
     "dist:win": "electron-builder --win nsis --x64",
     "dist:linux": "electron-builder --linux AppImage tar.gz --x64",
     "dist:flatpak": "electron-builder --linux flatpak --x64 -c.appId=io.github.gunbustercz.PlanCheck",
-    "test": "node tests/app-check.cjs",
+    "test": "node tests/app-check.cjs && node tests/portable-update-check.cjs",
     "portable": "node scripts/package-portable.cjs"
   },
   "devDependencies": {
@@ -34,6 +34,8 @@
       "index.html",
       "main.cjs",
       "preload.cjs",
+      "portable-update.cjs",
+      "portable-update-runner.cjs",
       "README.md",
       "MANUAL.md",
       "MANUAL.en.md",
@@ -59,7 +61,7 @@
     "icon": "app-icon.ico",
     "win": {
       "target": "nsis",
-      "artifactName": "plancheck-setup-0.9.5.${ext}"
+      "artifactName": "plancheck-setup-0.9.6.${ext}"
     },
     "linux": {
       "target": [
@@ -69,7 +71,7 @@
       "icon": "app-icon.png",
       "category": "Utility",
       "maintainer": "Gunbustercz",
-      "artifactName": "plancheck-linux-0.9.5.${ext}"
+      "artifactName": "plancheck-linux-0.9.6.${ext}"
     },
     "flatpak": {
       "runtime": "org.freedesktop.Platform",
@@ -86,7 +88,7 @@
         "--filesystem=xdg-documents",
         "--filesystem=xdg-download"
       ],
-      "artifactName": "plancheck-linux-0.9.5.${ext}"
+      "artifactName": "plancheck-linux-0.9.6.${ext}"
     },
     "nsis": {
       "oneClick": false,

@@ -65,7 +65,6 @@ assert.match(html, /id="text-prompt-dialog"/, "Vstupní dialog musí fungovat i 
 assert.doesNotMatch(html, /window\.prompt/, "Textové vstupy nesmí záviset na nativním promptu.");
 assert.doesNotMatch(html, /Zkušební plán|Prüfplan/, "Výchozí hlavička PDF nesmí obsahovat starý název.");
 assert.match(main, /downloadPortableUpdate/, "Portable verze musí podporovat automatickou aktualizaci ZIP.");
-assert.match(main, /Get-ChildItem -LiteralPath \$source -Force \| Copy-Item -Destination \$root -Recurse -Force/, "Aktualizace musí kopírovat obsah rozbalené složky včetně skrytých souborů.");
 assert.ok(packageJson.build.files.includes("index.html"), "Hlavní stránka musí být součástí Windows balíku.");
 assert.match(main, /loadFile\(path\.join\(__dirname, "index\.html"\)\)/, "Electron musí načítat hlavní stránku aplikace.");
 
@@ -167,10 +166,13 @@ async function checkOutputDirectories() {
 
 async function checkPortableExtraction() {
   const start = main.indexOf("async function extractPortableUpdate(");
-  const end = main.indexOf("\nasync function downloadPortableUpdate(", start);
+  const end = main.indexOf("\nfunction portableUrl(", start);
   assert.ok(start >= 0 && end > start);
   const extract = vm.runInNewContext(`(${main.slice(start, end)})`, {
     require,
+    rawFs: require("node:fs"),
+    path,
+    pipeline: require("node:stream/promises").pipeline,
     L: (message) => message
   });
   const fixture = Buffer.from("UEsDBBQAAAAIAFW5il0F6eDGCAAAAAYAAAAgAAAAUGxhbkNoZWNrLXBvcnRhYmxlL1BsYW5DaGVjay5leGVLysxLLKoEAFBLAwQUAAAACABVuYpdZKZtwgoAAAAIAAAAIgAAAFBsYW5DaGVjay1wb3J0YWJsZS9wb3J0YWJsZS5tYXJrZXIryC8qSUzKSQUAUEsBAhQDFAAAAAgAVbmKXQXp4MYIAAAABgAAACAAAAAAAAAAAAAAAIABAAAAAFBsYW5DaGVjay1wb3J0YWJsZS9QbGFuQ2hlY2suZXhlUEsBAhQDFAAAAAgAVbmKXWSmbcIKAAAACAAAACIAAAAAAAAAAAAAAIABRgAAAFBsYW5DaGVjay1wb3J0YWJsZS9wb3J0YWJsZS5tYXJrZXJQSwUGAAAAAAIAAgCeAAAAkAAAAAAA", "base64");
@@ -205,7 +207,40 @@ async function checkPortableExtraction() {
   }
 }
 
-Promise.all([checkOutputDirectories(), checkPortableExtraction()]).then(() => {
+async function checkPortableUpdateAvailability() {
+  const urlStart = main.indexOf("function portableUrl(");
+  const urlEnd = main.indexOf("\nfunction getResponse(", urlStart);
+  const portableUrl = vm.runInNewContext(`(${main.slice(urlStart, urlEnd)})`, { L: (message) => message });
+  const start = main.indexOf("async function checkForUpdates(");
+  const end = main.indexOf("\nfunction createWindow(", start);
+  let latest = "0.9.6";
+  let checksumAvailable = true;
+  const urls = [];
+  const check = vm.runInNewContext(`(${main.slice(start, end)})`, {
+    app: { isPackaged: true, getVersion: () => "0.9.5" },
+    process: { resourcesPath: "/app/resources" },
+    fs: { stat: async () => ({}) },
+    path,
+    L: (message) => message,
+    portableUrl,
+    fetchText: async (url) => {
+      urls.push(url);
+      if (url.endsWith("latest.yml")) return `version: ${latest}`;
+      if (!checksumAvailable) throw new Error("HTTP 404");
+      return "a".repeat(64);
+    }
+  });
+  assert.equal((await check()).status, "portable-available");
+  assert.match(urls.at(-1), /plancheck-portable-safe-0\.9\.6\.zip\.sha256$/);
+  checksumAvailable = false;
+  const missing = await check();
+  assert.equal(missing.status, "error");
+  assert.match(missing.message, /ručně/);
+  latest = "0.9.4";
+  assert.equal((await check()).status, "none");
+}
+
+Promise.all([checkOutputDirectories(), checkPortableExtraction(), checkPortableUpdateAvailability()]).then(() => {
   console.log("Kontrola aplikace: OK");
 }).catch((error) => {
   console.error(error);
