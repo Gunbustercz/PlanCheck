@@ -52,7 +52,9 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 
   Pro **Rozměr OK / NOK** se u jednotlivého kusu exportuje `K0020/{i} 1000` a do `K0021/{i}` počet chyb: **0 pro OK**, **1 pro NOK**. Výchozí podskupina má velikost 1, klouzavý typ a jednotlivé ukládání (`K8500=1`, `K8501=1`, `K8503=2`); rozdělení je binomické (`K2011=100`). K2009 je výchozím stavem prázdné a lze je upravit. Výchozí mapování neexportuje nominál ani meze atributivního znaku. Nastavení i výsledné soubory před nasazením ověřte ve svém qs-STAT.
 
-  Záloha zahrnuje společnou hlavičku, jednotlivá mapování a hodnoty K2009. Starší nastavení a zálohy se převedou pro Q-DAS: změní se typ znaku, atributivní hodnoty a podskupina i výchozí mapování čísla charakteristiky a jednotky; ostatní vlastní pole se zachovají. Původní zálohu si ponechte a převedené nastavení zkontrolujte. Nové zálohy verze 3 nelze importovat do starších verzí aplikace.
+  U číselných typů `K2111/{i}` obsahuje horní mez a `K2121/{i}` má pro běžnou mez hodnotu `1`. Při převodu staršího nastavení a záloh se prázdné K2121 u číselných typů se zadanou horní mezí změní na `1`; vlastní neprázdné hodnoty i atributivní typ zůstanou zachovány. Zkontrolujte mapování, uložte nastavení a ověřte nový export v qs-STAT.
+
+  Záloha zahrnuje společnou hlavičku, jednotlivá mapování a hodnoty K2009. Starší nastavení a zálohy se převedou pro Q-DAS: změní se typ znaku, atributivní hodnoty a podskupina i výchozí mapování čísla charakteristiky a jednotky; ostatní vlastní pole se zachovají. Původní zálohu si ponechte a převedené nastavení zkontrolujte. Nové zálohy verze 4 nelze importovat do starších verzí aplikace.
 - **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; tabulka výsledků obsahuje i třídu charakteristiky. Změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 

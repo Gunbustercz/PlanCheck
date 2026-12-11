@@ -52,7 +52,9 @@ Open the settings with the **Settings** button. They are intended for managing l
 
   For **Dimension OK / NOK**, each individual part is exported with `K0020/{i} 1000` and the error count in `K0021/{i}`: **0 for OK**, **1 for NOK**. The default subgroup size is 1, with moving type and individual storage (`K8500=1`, `K8501=1`, `K8503=2`); the distribution is binomial (`K2011=100`). K2009 is initially empty and editable. The default mapping does not export a nominal value or limits for the attribute. Verify the settings and resulting files in your qs-STAT before use.
 
-  A backup includes the shared header, per-type mappings and K2009 values. Older settings and backups are converted for Q-DAS: characteristic type, attribute values and subgroup, and the default characteristic-number and unit mappings change; other custom fields are retained. Keep the original backup and review the converted settings. New version 3 backups cannot be imported into older application versions.
+  For numeric types, `K2111/{i}` contains the upper limit and `K2121/{i}` is `1` for an ordinary limit. When older settings and backups are converted, an empty K2121 becomes `1` for numeric types with an upper limit mapping; non-empty custom values and the attribute type are preserved. Review and save the mapping and verify a new export in qs-STAT.
+
+  A backup includes the shared header, per-type mappings and K2009 values. Older settings and backups are converted for Q-DAS: characteristic type, attribute values and subgroup, and the default characteristic-number and unit mappings change; other custom fields are retained. Keep the original backup and review the converted settings. New version 4 backups cannot be imported into older application versions.
 - **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; the results table includes the characteristic class. You can check changes in the PDF preview.
 - **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
 

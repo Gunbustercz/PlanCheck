@@ -25,6 +25,7 @@
     "Zavřít": "Close",
     "Neznámá nebo neúplná verze nastavení DFQ. Obnovte zálohu.": "The DFQ configuration version is unknown or incomplete. Restore a backup.",
     "Mapování DFQ bylo převedeno pro Q-DAS. Zkontrolujte ho a uložte nastavení; původní zálohu si ponechte.": "The DFQ mapping was converted for Q-DAS. Review and save the settings; keep the original backup.",
+    "U číselných charakteristik byla opravena horní toleranční mez. Zkontrolujte mapování a uložte nastavení.": "The upper specification limit for numeric characteristics was corrected. Review and save the mapping.",
     "Posunout pole na řádku {0} nahoru": "Move field on row {0} up",
     "Posunout pole na řádku {0} dolů": "Move field on row {0} down",
     "Pořadí polí měňte šipkami a uložte nastavení. Ve výstupu je K0100 vždy první, hodnoty jsou za charakteristikami a před doplňkovými údaji výsledků.": "Use the arrows to reorder fields and save the settings. In the output, K0100 is always first, and measured values follow characteristics and precede additional result data.",

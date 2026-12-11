@@ -1840,7 +1840,7 @@
       ["K2112/{i}", "{{characteristicLowerDeviation}}", "characteristic"],
       ["K2113/{i}", "{{characteristicUpperDeviation}}", "characteristic"],
       ["K2120/{i}", "1", "characteristic"],
-      ["K2121/{i}", "", "characteristic"],
+      ["K2121/{i}", "1", "characteristic"],
       ["K2130/{i}", "", "characteristic"],
       ["K2131/{i}", "", "characteristic"],
       ["K2142/{i}", "{{unit}}", "characteristic"],
@@ -1979,12 +1979,18 @@
           settingsStatus.className = "hint";
           settingsStatus.textContent = t("Mapování DFQ bylo převedeno pro Q-DAS. Zkontrolujte ho a uložte nastavení; původní zálohu si ponechte.");
         }
-      } else if (profileVersion !== "3" ||
+      } else if (!["3", "4"].includes(profileVersion) ||
           [DFQ_SHARED_SETTINGS_STORAGE_KEY, DFQ_TYPE_SETTINGS_STORAGE_KEY, CHARACTERISTIC_TYPE_K2009_STORAGE_KEY]
             .some((key) => localStorage.getItem(key) === null)) {
         dfqSettingsLoadError = t("Neznámá nebo neúplná verze nastavení DFQ. Obnovte zálohu.");
         settingsStatus.className = "error";
         settingsStatus.textContent = dfqSettingsLoadError;
+      }
+      if (!dfqSettingsLoadError && profileVersion !== "4" && migrateUpperToleranceSettings(dfqSettings, dfqTypeSettings) &&
+          (profileVersion !== null || localStorage.getItem(STORAGE_KEY) !== null ||
+            localStorage.getItem(DFQ_SHARED_SETTINGS_STORAGE_KEY) !== null)) {
+        settingsStatus.className = "hint";
+        settingsStatus.textContent = t("U číselných charakteristik byla opravena horní toleranční mez. Zkontrolujte mapování a uložte nastavení.");
       }
     }
     let dfqHeaderDraft = structuredClone(dfqSettings.filter((setting) => setting.group === "header"));
@@ -2680,6 +2686,26 @@
           type, configure(fields, type === BINARY_CHARACTERISTIC_TYPE)
         ]))
       };
+    }
+
+    function migrateUpperToleranceSettings(settings, typeSettings) {
+      const migrate = (fields) => {
+        if (!fields.some((field) => field.group === "characteristic" &&
+            field.code === "K2111/{i}" && field.value.trim())) return false;
+        let changed = false;
+        for (const field of fields) {
+          if (field.group === "characteristic" && field.code === "K2121/{i}" && field.value === "") {
+            field.value = "1";
+            changed = true;
+          }
+        }
+        return changed;
+      };
+      let changed = migrate(settings);
+      for (const [type, fields] of Object.entries(typeSettings)) {
+        if (type !== BINARY_CHARACTERISTIC_TYPE && migrate(fields)) changed = true;
+      }
+      return changed;
     }
 
     function validateFilenameTemplate(template, format = "DFQ") {
@@ -3956,7 +3982,7 @@
     }
 
     function validateBackup(data) {
-      if (!data || data.format !== "schlote-dfq-settings" || ![1, 2, 3].includes(data.version) ||
+      if (!data || data.format !== "schlote-dfq-settings" || ![1, 2, 3, 4].includes(data.version) ||
           !Array.isArray(data.parts) ||
           !Array.isArray(data.dfqSettings) || typeof data.selectedPartId !== "string") {
         throw new Error(t("Soubor není platná záloha nastavení programu."));
@@ -4053,6 +4079,9 @@
         ({ settings: data.dfqSettings, typeSettings: data.dfqTypeSettings } = migrateK2004(data.dfqSettings, data.dfqTypeSettings));
         ({ settings: data.dfqSettings, typeSettings: data.dfqTypeSettings } = configureQdasProfiles(data.dfqSettings, data.dfqTypeSettings));
       }
+      if (data.version < 4) {
+        migrateUpperToleranceSettings(data.dfqSettings, data.dfqTypeSettings);
+      }
       return data;
     }
 
@@ -4060,7 +4089,7 @@
       const entries = [
         [DFQ_SHARED_SETTINGS_STORAGE_KEY, JSON.stringify(settings)],
         [DFQ_TYPE_SETTINGS_STORAGE_KEY, JSON.stringify(nextTypeSettings)],
-        [DFQ_PROFILE_VERSION_STORAGE_KEY, "3"],
+        [DFQ_PROFILE_VERSION_STORAGE_KEY, "4"],
         [FILENAME_TEMPLATE_STORAGE_KEY, nextFilenameTemplate],
         [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(typeK2009Values)],
         [DFQ_SUBFOLDER_NAME_STORAGE_KEY, nextDfqSubfolderName]
@@ -4124,7 +4153,7 @@
         [`${PARTS_STORAGE_KEY}-selected`, data.selectedPartId],
         [DFQ_SHARED_SETTINGS_STORAGE_KEY, JSON.stringify(data.dfqSettings)],
         [DFQ_TYPE_SETTINGS_STORAGE_KEY, JSON.stringify(data.dfqTypeSettings)],
-        [DFQ_PROFILE_VERSION_STORAGE_KEY, "3"],
+        [DFQ_PROFILE_VERSION_STORAGE_KEY, "4"],
         [FILENAME_TEMPLATE_STORAGE_KEY, data.filenameTemplate],
         [PDF_FILENAME_TEMPLATE_STORAGE_KEY, data.pdfFilenameTemplate],
         [PDF_HEADER_TITLE_STORAGE_KEY, data.pdfHeaderTitle],
@@ -5221,7 +5250,7 @@
         validateDfqTypeSettings(dfqTypeSettings, characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
         const backup = {
           format: "schlote-dfq-settings",
-          version: 3,
+          version: 4,
           exportedAt: new Date().toISOString(),
           selectedPartId,
           parts,
