@@ -381,7 +381,9 @@ def operator_pages(language):
                     "<b>Measurement</b> is the entry form. <b>PDF preview</b> "
                     "shows the current report but does not save it. "
                     "<b>Settings</b> is for authorized setup staff. Language "
-                    "and theme buttons only change display preferences.",
+                    "and theme buttons only change display preferences. On the "
+                    "measurement page, <b>Touch mode</b> enlarges controls "
+                    "without changing entered values.",
                 ),
                 callout(
                     "Do not change part setup",
@@ -572,7 +574,8 @@ def operator_pages(language):
                 "<b>Měření</b> je formulář pro zadávání. <b>Náhled PDF</b> "
                 "zobrazí aktuální protokol, ale samo jej neuloží. "
                 "<b>Nastavení</b> je určeno pověřeným osobám. Přepnutí jazyka "
-                "nebo vzhledu nemění naměřené hodnoty.",
+                "nebo vzhledu nemění naměřené hodnoty. Na stránce měření "
+                "<b>Dotykový režim</b> zvětší ovládací prvky bez změny hodnot.",
             ),
             callout(
                 "Neměňte nastavení dílu",
