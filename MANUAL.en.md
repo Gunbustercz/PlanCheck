@@ -46,6 +46,8 @@ Open the settings with the **Settings** button. They are intended for managing l
 
   Use the arrows beside K fields to change their order, then save the settings. In the export, K0100 is always first and result fields follow characteristic fields. The order is included in backups.
 
+  **K2004/{i}** is configured separately for each type and exported for each characteristic. When older settings or backups are converted, the K2004/0 header value is copied to each type; an existing per-type K2004/{i} takes precedence. If the original K2004/0 was absent, the field is not added automatically.
+
   Use **Add custom characteristic type** to add a numeric type. Its mapping is copied from the current Roughness mapping and can then be edited and saved separately. An unused custom type can be removed. Restoring defaults resets mappings for all types but retains custom types and their K2009 values.
 
   K2009 for **Dimension OK / NOK** is initially empty and can be edited; an empty field is exported to DFQ as an empty value. OK is exported as **0**, NOK as **1**. The default nominal value and both limits are **0**, and the unit is empty. These defaults are not a validated specification for an attribute characteristic: configure its fields for the receiving system and test the output before use.

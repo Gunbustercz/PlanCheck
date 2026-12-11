@@ -1802,7 +1802,6 @@
       ["K1203", "Ruční měření", "header"],
       ["K1303", "", "header"],
       ["K1900", "", "header"],
-      ["K2004/0", "0", "header"],
       ["K2005/0", "3", "header"],
       ["K2007/0", "", "header"],
       ["K2011/0", "", "header"],
@@ -1822,6 +1821,7 @@
       ["K2001/{i}", "", "characteristic"],
       ["K2002/{i}", "{{characteristicNumber}} {{characteristicName}}", "characteristic"],
       ["K2003/{i}", "{{measuredQuantity}}", "characteristic"],
+      ["K2004/{i}", "0", "characteristic"],
       ["K2005/{i}", "", "characteristic"],
       ["K2008/{i}", "", "characteristic"],
       ["K2009/{i}", "{{characteristicTypeK2009}}", "characteristic"],
@@ -1977,6 +1977,9 @@
     let dfqSettings = loadSettings();
     let characteristicTypeK2009 = loadCharacteristicTypeK2009();
     let dfqTypeSettings = loadDfqTypeSettings();
+    if (!dfqSettingsLoadError && dfqTypeSettings) {
+      ({ settings: dfqSettings, typeSettings: dfqTypeSettings } = migrateK2004(dfqSettings, dfqTypeSettings));
+    }
     let dfqHeaderDraft = structuredClone(dfqSettings.filter((setting) => setting.group === "header"));
     let dfqTypeSettingsDraft = structuredClone(dfqTypeSettings);
     let dfqEditorTab = "header";
@@ -2483,8 +2486,16 @@
             ["K2112/{i}", new Set([""])],
             ["K2113/{i}", new Set([""])]
           ]);
-          const migrated = defaultSettings.map((setting) => {
-            const existing = parsed.find((item) => item.code === setting.code && item.group === setting.group);
+          const migrated = defaultSettings.filter((setting) =>
+            setting.code !== "K2004/{i}" || parsed.some((item) =>
+              (item.code === "K2004/0" && item.group === "header") ||
+              (item.code === "K2004/{i}" && item.group === "characteristic")
+            )
+          ).map((setting) => {
+            const existing = parsed.find((item) => item.code === setting.code && item.group === setting.group)
+              ?? (setting.code === "K2004/{i}"
+                ? parsed.find((item) => item.code === "K2004/0" && item.group === "header")
+                : undefined);
             if (!existing) {
               return { ...setting };
             }
@@ -2588,6 +2599,23 @@
         settingsStatus.textContent = t("Nastavení DFQ podle typu se nepodařilo načíst: {0}", error.message);
         return null;
       }
+    }
+
+    function migrateK2004(settings, typeSettings) {
+      const legacy = settings.filter((setting) => setting.group === "header" && setting.code === "K2004/0");
+      if (!legacy.length) return { settings, typeSettings };
+      const insertFields = (fields) => {
+        if (fields.some((setting) => setting.code === "K2004/{i}")) return fields;
+        const next = [...fields];
+        const position = next.findIndex((setting) => setting.code === "K2005/{i}" || setting.group === "result");
+        next.splice(position < 0 ? next.length : position, 0,
+          ...legacy.map((setting) => ({ ...setting, code: "K2004/{i}", group: "characteristic" })));
+        return next;
+      };
+      return {
+        settings: insertFields(settings.filter((setting) => setting.group !== "header" || setting.code !== "K2004/0")),
+        typeSettings: Object.fromEntries(Object.entries(typeSettings).map(([type, fields]) => [type, insertFields(fields)]))
+      };
     }
 
     function validateFilenameTemplate(template, format = "DFQ") {
@@ -3928,6 +3956,7 @@
       data.dfqTypeSettings = data.version === 1
         ? createDfqTypeSettings(data.dfqSettings, data.characteristicTypeK2009)
         : validateDfqTypeSettings(data.dfqTypeSettings, data.characteristicTypeK2009, data.dfqSettings.filter((setting) => setting.group === "header"));
+      ({ settings: data.dfqSettings, typeSettings: data.dfqTypeSettings } = migrateK2004(data.dfqSettings, data.dfqTypeSettings));
       return data;
     }
 

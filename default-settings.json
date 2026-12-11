@@ -80,11 +80,6 @@
       "group": "header"
     },
     {
-      "code": "K2004/0",
-      "value": "0",
-      "group": "header"
-    },
-    {
       "code": "K2005/0",
       "value": "3",
       "group": "header"
@@ -177,6 +172,11 @@
     {
       "code": "K2003/{i}",
       "value": "{{measuredQuantity}}",
+      "group": "characteristic"
+    },
+    {
+      "code": "K2004/{i}",
+      "value": "0",
       "group": "characteristic"
     },
     {

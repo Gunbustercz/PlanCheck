@@ -148,7 +148,10 @@ function checkCharacteristicTypes() {
   context.validateSettings = vm.runInNewContext(`(${extract("validateSettings", "createDfq")})`, context);
   context.createDfqTypeSettings = vm.runInNewContext(`(${extract("createDfqTypeSettings", "validateDfqTypeSettings")})`, context);
   context.validateDfqTypeSettings = vm.runInNewContext(`(${extract("validateDfqTypeSettings", "loadDfqTypeSettings")})`, context);
+  context.migrateK2004 = vm.runInNewContext(`(${extract("migrateK2004", "validateFilenameTemplate")})`, context);
   context.dfqTypeSettings = context.createDfqTypeSettings(context.dfqSettings, types);
+  context.dfqTypeSettings[binaryType].find((item) => item.code === "K2004/{i}").value = "17";
+  context.dfqTypeSettings["Vlastní typ"].find((item) => item.code === "K2004/{i}").value = "23";
   context.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value = "atributivni";
   context.dfqTypeSettings["Vlastní typ"].find((item) => item.code === "K2008/{i}").value = "ciselny";
   context.dfqTypeSettings[binaryType].push({ code: "K0002/{i}", value: "attr", group: "result" });
@@ -160,6 +163,9 @@ function checkCharacteristicTypes() {
   const dfq = createDfq(readMeasurements(), new Date());
   assert.match(dfq, /K2009\/1 \r\n/);
   assert.match(dfq, /K2009\/2 999\r\n/);
+  assert.match(dfq, /K2004\/1 17\r\n/);
+  assert.match(dfq, /K2004\/2 23\r\n/);
+  assert.doesNotMatch(dfq, /K2004\/0 /);
   assert.match(dfq, /K0001\/1 1\r\n/);
   assert.match(dfq, /K2008\/1 atributivni\r\n/);
   assert.match(dfq, /K2008\/2 ciselny\r\n/);
@@ -216,10 +222,15 @@ function checkCharacteristicTypes() {
   delete invalidBackup.characteristicTypeK2009["Vlastní typ"];
   assert.throws(() => validateBackup(invalidBackup), /podporovaný typ/);
   const oldBackup = { ...structuredClone(backup), parts: [], selectedPartId: "", characteristicTypeK2009: legacy };
+  oldBackup.dfqSettings = oldBackup.dfqSettings.filter((item) => item.code !== "K2004/{i}");
+  oldBackup.dfqSettings.push({ code: "K2004/0", value: "42", group: "header" });
   oldBackup.dfqSettings.find((item) => item.code === "K2110/{i}").value = "42";
   oldBackup.dfqSettings.find((item) => item.code === "K2009/{i}").value = "150";
   oldBackup.dfqSettings.find((item) => item.code === "K2141/{i}").value = "custom-unit";
   const restoredLegacy = validateBackup(oldBackup);
+  assert.ok(!restoredLegacy.dfqSettings.some((item) => item.code === "K2004/0"));
+  assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2004/{i}").value, "42");
+  assert.equal(restoredLegacy.dfqTypeSettings.Drsnost.find((item) => item.code === "K2004/{i}").value, "42");
   assert.equal(restoredLegacy.characteristicTypeK2009[binaryType], "");
   assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value, "");
   assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2110/{i}").value, "42");
@@ -232,6 +243,23 @@ function checkCharacteristicTypes() {
   assert.equal(restoredNew.dfqTypeSettings[binaryType][typeFirst].code, "K2009/{i}");
   assert.equal(restoredNew.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value, "atributivni");
   assert.equal(restoredNew.dfqTypeSettings["Vlastní typ"].find((item) => item.code === "K2008/{i}").value, "ciselny");
+  const oldTypeBackup = structuredClone(newBackup);
+  oldTypeBackup.dfqSettings.push({ code: "K2004/0", value: "42", group: "header" });
+  oldTypeBackup.dfqTypeSettings.Drsnost.splice(oldTypeBackup.dfqTypeSettings.Drsnost.findIndex((item) => item.code === "K2004/{i}"), 1);
+  const restoredTypeBackup = validateBackup(oldTypeBackup);
+  assert.equal(restoredTypeBackup.dfqTypeSettings.Drsnost.find((item) => item.code === "K2004/{i}").value, "42");
+  assert.equal(restoredTypeBackup.dfqTypeSettings[binaryType].find((item) => item.code === "K2004/{i}").value, "17");
+  assert.ok(!restoredTypeBackup.dfqSettings.some((item) => item.code === "K2004/0"));
+  const migratedAgain = context.migrateK2004(restoredTypeBackup.dfqSettings, restoredTypeBackup.dfqTypeSettings);
+  assert.deepEqual(migratedAgain.typeSettings, restoredTypeBackup.dfqTypeSettings);
+  const withoutK2004 = structuredClone(newBackup);
+  withoutK2004.dfqSettings = withoutK2004.dfqSettings.filter((item) => item.code !== "K2004/{i}");
+  for (const fields of Object.values(withoutK2004.dfqTypeSettings)) {
+    const index = fields.findIndex((item) => item.code === "K2004/{i}");
+    fields.splice(index, 1);
+  }
+  const restoredWithoutK2004 = validateBackup(withoutK2004);
+  assert.ok(!restoredWithoutK2004.dfqTypeSettings.Drsnost.some((item) => item.code === "K2004/{i}"));
   const missingType = structuredClone(newBackup);
   delete missingType.dfqTypeSettings[binaryType];
   assert.throws(() => validateBackup(missingType), /typy charakteristik není platné/);
