@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 0.9.3
+Verze 0.9.6
 
 ## 1. K čemu aplikace slouží
 
@@ -22,7 +22,13 @@ Tlačítko **Vyčistit formulář** vymaže sériové číslo a všechny naměř
 
 ## 3. Kam se soubory ukládají
 
-V záložce **Nastavení** vyberte cílové složky v částech **Nastavení DFQ** a **Nastavení PDF**. Pro DFQ vyberte cílovou složku. Do pole **Vlastní podsložka pro DFQ** zadejte název podsložky a uložte ho tlačítkem **Uložit podsložku**; podsložka se při ukládání vytvoří, pokud ještě neexistuje. Ponecháte-li pole prázdné, soubor se uloží přímo do vybrané složky. PDF se ukládá do samostatně vybrané složky.
+V záložce **Nastavení** vyberte cílové složky v částech **Nastavení DFQ** a **Nastavení PDF**:
+
+1. V **Nastavení DFQ** klikněte na **Vybrat nebo změnit složku pro DFQ** a potvrďte cílovou složku.
+2. Chcete-li ukládat do její podsložky, zadejte její název do pole **Vlastní podsložka pro DFQ** a klikněte na **Uložit podsložku**. Zadejte pouze jeden název, nikoli celou cestu; podsložka se při ukládání vytvoří, pokud ještě neexistuje. Prázdné pole po uložení znamená ukládání přímo do vybrané složky.
+3. V **Nastavení PDF** samostatně vyberte složku pro protokoly PDF.
+
+V desktopové aplikaci pole **Výchozí složka pro ukládání DFQ** a tlačítko **Uložit výchozí cestu** mění výchozí umístění výběrového dialogu, nikoli již vybranou cílovou složku. Pro změnu skutečného cíle vždy použijte **Vybrat nebo změnit složku pro DFQ**. Není-li výchozí cesta dostupná, dialog se otevře ve složce Dokumenty; při použití v prohlížeči výchozí umístění určuje prohlížeč.
 
 Pokud cílová složka není vybraná, aplikace nabídne stažení souboru obvyklým způsobem. Výběr cílových složek se ukládá v uživatelských datech aplikace a není součástí zálohy nastavení.
 
@@ -74,12 +80,30 @@ Výchozí složka záloh je složka, kde je spouštěcí soubor aplikace. Lze ji
 
 Pro obnovu použijte **Importovat zálohu**. Před importem zkontrolujte, že vybíráte správný soubor; úplná záloha nahradí odpovídající uložené nastavení. Po importu znovu vyberte cílové složky.
 
-Portable verze 0.9.5 a starší aktualizujte ručně: zálohu uložte mimo složku aplikace a nový ZIP rozbalte do nové složky. Jejich vestavěný aktualizátor může smazat soubory. Nový aktualizátor potřebuje volné místo na kopii celé složky; po ověřeném spuštění nové verze původní kopii odstraní a při chybě se pokusí obnovit původní verzi. Důležitá data zálohujte samostatně i nadále.
+## 6. Aktualizace aplikace
 
-## 6. Licence
+Před aktualizací dokončete měření a vytvořte zálohu mimo složku aplikace. Zvlášť zálohujte také výsledné soubory DFQ a PDF.
+
+### Portable verze 0.9.5 a starší
+
+**Nepoužívejte jejich vestavěný aktualizátor:** může smazat soubory včetně záloh.
+
+1. Zálohujte data mimo složku aplikace.
+2. Z [vydání PlanCheck](https://github.com/Gunbustercz/PlanCheck/releases) stáhněte aktuální `plancheck-portable-X.Y.Z.zip` a rozbalte jej do nové složky.
+3. Spusťte aplikaci z nové složky; potřebné soubory ze staré složky přenášejte až po ověření zálohy.
+
+### Portable verze 0.9.6 a novější
+
+V **O aplikaci** zvolte **Zkontrolovat aktualizace**. Pokud je dostupná novější verze s bezpečným portable balíčkem, potvrďte stažení a restart. Neuložené údaje se při zavření ztratí. Aktualizátor ověří balíček a potřebuje dostatek místa na kopii celé složky aplikace. Při chybě se pokusí obnovit původní verzi; po potvrzeném spuštění nové verze původní kopii odstraní. Chybové hlášení nepřehlížejte a v případě potřeby postupujte podle něj nebo aktualizujte ručně. Samostatnou zálohu uchovávejte i nadále.
+
+### Instalovaná verze a Flatpak
+
+Ve Windows otevřete **O aplikaci → Zkontrolovat aktualizace** a dostupnou aktualizaci případně potvrďte ke stažení a následně k instalaci s restartem. Flatpak aktualizujte podle postupu svého zdroje balíčku; nové samostatné balíčky jsou v [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
+
+## 7. Licence
 
 Aplikace je distribuována pod licencí GNU GPL verze 3. Úplné znění licence je dostupné přímo v aplikaci pod tlačítkem **Licence**.
 
-## 7. Praktické upozornění
+## 8. Praktické upozornění
 
 Před prvním použitím ověřte hlavičky dílů, charakteristiky, meze a mapování DFQ proti platnému zkušebnímu plánu a požadavkům navazujícího systému. Aplikace pomáhá s evidencí a tvorbou souborů; nenahrazuje schválený pracovní postup měření ani pravidla pro uvolnění výrobku. Při NOK nebo nejasnosti postupujte podle schváleného pracovního postupu.

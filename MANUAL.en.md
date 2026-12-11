@@ -1,6 +1,6 @@
 # User Guide – PlanCheck
 
-Version 0.9.3
+Version 0.9.6
 
 ## 1. What the application is for
 
@@ -22,7 +22,13 @@ The **Clear form** button clears the serial number and all measured values. The 
 
 ## 3. Where the files are saved
 
-In the **Settings** tab, select the target folders in the **DFQ settings** and **PDF settings** sections. For DFQ, select the target folder. Enter a folder name in **Custom DFQ subfolder** and click **Save subfolder**; the subfolder is created during saving if it does not exist. Leave the field empty to save directly in the selected folder. The PDF is saved to a separately selected folder.
+In **Settings**, select the target folders in **DFQ settings** and **PDF settings**:
+
+1. In **DFQ settings**, click **Select or change DFQ folder** and confirm the target folder.
+2. To save in a subfolder, enter its name in **Custom DFQ subfolder** and click **Save subfolder**. Enter a single name, not a full path; the subfolder is created when saving if needed. Saving an empty field means files go directly into the selected folder.
+3. In **PDF settings**, select the report folder separately.
+
+In the desktop application, the **Default DFQ output folder** field and **Save default path** button change where the folder selection dialog starts; they do not change the already selected target. To change the actual destination, use **Select or change DFQ folder**. If the default path is unavailable, the dialog opens in Documents; when using a browser, the browser chooses the starting location.
 
 If no target folder is selected, the application offers the file for download the usual way. The selection of target folders is stored in the application's user data and is not part of the settings backup.
 
@@ -74,12 +80,30 @@ The default backup folder is the folder containing the application's executable 
 
 To restore, use **Import backup**. Before importing, check that you are selecting the correct file; a full backup replaces the corresponding saved settings. After importing, select the target folders again.
 
-Update portable versions 0.9.5 and older manually: save the backup outside the application folder and unpack the new ZIP into a new folder. Their built-in updater can delete files. The new updater needs enough space for a copy of the whole folder; after the new version confirms startup it removes the old copy, and on failure it attempts to restore the previous version. Continue to back up important data separately.
+## 6. Updating the application
 
-## 6. License
+Before updating, complete the measurement and create a backup outside the application folder. Back up the generated DFQ and PDF files separately as well.
+
+### Portable versions 0.9.5 and older
+
+**Do not use their built-in updater:** it can delete files, including backups.
+
+1. Back up your data outside the application folder.
+2. Download the latest `plancheck-portable-X.Y.Z.zip` from [PlanCheck releases](https://github.com/Gunbustercz/PlanCheck/releases) and unpack it into a new folder.
+3. Run the application from the new folder; transfer any required files from the old folder only after checking the backup.
+
+### Portable versions 0.9.6 and later
+
+Open **About** and click **Check for updates**. If a newer version with a safe portable package is available, confirm the download and restart. Unsaved data will be lost when the application closes. The updater verifies the package and needs enough space for a copy of the entire application folder. On failure it attempts to restore the previous version; after the new version confirms startup it removes the old copy. Do not ignore error messages; follow their instructions or update manually if needed. Continue keeping separate backups.
+
+### Installed version and Flatpak
+
+On Windows, open **About → Check for updates** and, when an update is available, confirm the download and then installation with restart. Update Flatpak using the procedure for your package source; new standalone bundles are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
+
+## 7. License
 
 The application is distributed under the GNU GPL version 3 license. The full license text is available directly in the application under the **License** button.
 
-## 7. Practical notice
+## 8. Practical notice
 
 Before first use, verify the part headers, characteristics, limits and DFQ mapping against the valid inspection plan and the requirements of the downstream system. The application helps with record keeping and file creation; it does not replace the approved work procedure for measurement or the rules for product release. For an NOK result or uncertainty, follow the approved work procedure.

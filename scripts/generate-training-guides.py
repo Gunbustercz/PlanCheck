@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate PlanCheck role-based training PDFs in Czech and English."""
 
+import json
 from pathlib import Path
 
 try:
@@ -31,6 +32,7 @@ except ImportError as error:
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 SCREENSHOTS = DOCS / "screenshots"
+APP_VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
 
 NAVY = colors.HexColor("#183553")
 BLUE = colors.HexColor("#3479bd")
@@ -281,9 +283,9 @@ def page_chrome(language, role):
             else "PLANCHECK  |  SETUP & ADMIN"
         )
         footer = (
-            "Version 0.9.3  •  Operator training"
+            f"Version {APP_VERSION}  •  Operator training"
             if role == "operator"
-            else "Version 0.9.3  •  Setup and administration"
+            else f"Version {APP_VERSION}  •  Setup and administration"
         )
     else:
         label = (
@@ -292,9 +294,9 @@ def page_chrome(language, role):
             else "PLANCHECK  |  NASTAVENÍ A SPRÁVA"
         )
         footer = (
-            "Verze 0.9.3  •  Zaškolení obsluhy"
+            f"Verze {APP_VERSION}  •  Zaškolení obsluhy"
             if role == "operator"
-            else "Verze 0.9.3  •  Zaškolení seřizovače a správce"
+            else f"Verze {APP_VERSION}  •  Zaškolení seřizovače a správce"
         )
 
     def draw(canvas, doc):
@@ -507,7 +509,8 @@ def operator_pages(language):
                     "Remember",
                     "Correct identification, honest measurement data and "
                     "verified saving matter more than speed. When uncertain, "
-                    "pause and follow the approved work procedure.",
+                    "pause and follow the approved work procedure. Ask the "
+                    "administrator to perform application updates.",
                 ),
             ],
         ]
@@ -694,7 +697,8 @@ def operator_pages(language):
                 "Zapamatujte si",
                 "Správná identifikace, pravdivé výsledky a ověřené uložení jsou "
                 "důležitější než rychlost. Při nejasnosti práci přerušte a "
-                "postupujte podle schváleného pracovního postupu.",
+                "postupujte podle schváleného pracovního postupu. Aktualizaci "
+                "aplikace přenechte správci.",
             ),
         ],
     ]
@@ -793,10 +797,13 @@ def administrator_pages(language):
                 p("DFQ destination", "SubTitle"),
                 p(
                     "Select the target folder. By default, DFQ files are saved "
-                    "directly in it. To use an <b>FG4</b> subfolder, enable "
-                    "<b>Save DFQ files in an FG4 subfolder</b> in DFQ settings "
-                    "and save the settings; PlanCheck creates the subfolder if "
-                    "needed. Confirm the account has permission to write there.",
+                    "directly in it. To use a subfolder, enter its name in "
+                    "<b>Custom DFQ subfolder</b> and click <b>Save subfolder</b>. "
+                    "Leave the field empty and save it to use no subfolder. "
+                    "PlanCheck creates the subfolder when needed. Confirm the "
+                    "account has permission to write there. In the desktop app, "
+                    "the default path only sets where the selection dialog opens; "
+                    "use <b>Select or change DFQ folder</b> to change the target.",
                 ),
                 callout(
                     "Export mapping must be tested",
@@ -821,7 +828,7 @@ def administrator_pages(language):
                 table(
                     ["Output", "Destination behaviour"],
                     [
-                        ["DFQ", "Saved directly in the selected folder by default; the optional FG4 subfolder setting changes the destination."],
+                        ["DFQ", "Saved in the selected folder or its configured custom subfolder."],
                         ["PDF", "Saved in its separately selected folder."],
                         ["No destination selected", "The application uses its normal download/save flow; verify the actual destination."],
                     ],
@@ -876,6 +883,39 @@ def administrator_pages(language):
                     "evaluates data; it does not define the measurement method "
                     "or authorize product release.",
                     alert=True,
+                ),
+            ],
+            [
+                p("5. Update safely", "SectionTitle"),
+                callout(
+                    "Portable 0.9.5 and earlier",
+                    "Do not use the built-in updater: it can delete files "
+                    "including backups. Back up data outside the application "
+                    "folder, download the new portable ZIP from "
+                    '<link href="https://github.com/Gunbustercz/PlanCheck/releases">'
+                    "PlanCheck Releases</link> and unpack it into a new folder.",
+                    alert=True,
+                ),
+                Spacer(1, 4 * mm),
+                p("Portable 0.9.6 and later", "SubTitle"),
+                p(
+                    "Before updating, finish the measurement and back up the "
+                    "settings and output files separately. In <b>About</b>, "
+                    "select <b>Check for updates</b> and confirm an available "
+                    "safe portable update. Unsaved data are lost at restart.",
+                ),
+                p(
+                    "Allow enough free space for a copy of the complete "
+                    "application folder. The updater verifies the package and "
+                    "attempts to restore the previous version on failure. "
+                    "After the new version confirms startup, the old copy is "
+                    "removed. Follow any error message and keep separate backups.",
+                ),
+                p("Installed Windows version and Flatpak", "SubTitle"),
+                p(
+                    "For the Windows installer, check for updates in "
+                    "<b>About</b> and confirm download and installation. "
+                    "Update Flatpak using the instructions for its package source.",
                 ),
             ],
         ]
@@ -966,10 +1006,13 @@ def administrator_pages(language):
             p("Cílová složka DFQ", "SubTitle"),
             p(
                 "Vyberte cílovou složku. Ve výchozím stavu se DFQ ukládá "
-                "přímo do ní. Chcete-li použít podsložku <b>FG4</b>, zapněte "
-                "v nastavení DFQ volbu <b>Ukládat soubory DFQ do podsložky "
-                "FG4</b> a nastavení uložte; PlanCheck podsložku v případě "
-                "potřeby vytvoří. Ověřte oprávnění účtu k zápisu.",
+                "přímo do ní. Chcete-li použít podsložku, zadejte její název "
+                "do pole <b>Vlastní podsložka pro DFQ</b> a klikněte na "
+                "<b>Uložit podsložku</b>. Pro ukládání bez podsložky pole "
+                "vyprázdněte a uložte. PlanCheck ji vytvoří při ukládání, "
+                "pokud chybí. Ověřte oprávnění účtu k zápisu. V desktopové "
+                "aplikaci výchozí cesta určuje jen otevření dialogu; skutečný "
+                "cíl změníte tlačítkem <b>Vybrat nebo změnit složku pro DFQ</b>.",
             ),
             callout(
                 "Mapování exportu otestujte",
@@ -993,7 +1036,7 @@ def administrator_pages(language):
             table(
                 ["Výstup", "Chování cílové složky"],
                 [
-                    ["DFQ", "Ve výchozím stavu se uloží přímo do vybrané složky; volbou v nastavení lze použít podsložku FG4."],
+                    ["DFQ", "Uloží se do vybrané složky nebo její nastavené vlastní podsložky."],
                     ["PDF", "Uloží se do samostatně vybrané složky."],
                     ["Bez vybrané složky", "Použije se běžný způsob stažení/uložení; ověřte skutečné umístění."],
                 ],
@@ -1046,6 +1089,38 @@ def administrator_pages(language):
                 "kontaktní osobu. PlanCheck eviduje a vyhodnocuje údaje; "
                 "neurčuje metodu měření ani neschvaluje uvolnění výrobku.",
                 alert=True,
+            ),
+        ],
+        [
+            p("5. Bezpečně aktualizujte aplikaci", "SectionTitle"),
+            callout(
+                "Portable 0.9.5 a starší",
+                "Nepoužívejte vestavěný aktualizátor: může smazat soubory "
+                "včetně záloh. Zálohujte data mimo složku aplikace, stáhněte "
+                'nový portable ZIP z <link href="https://github.com/Gunbustercz/PlanCheck/releases">'
+                "vydání PlanCheck</link> a rozbalte jej do nové složky.",
+                alert=True,
+            ),
+            Spacer(1, 4 * mm),
+            p("Portable 0.9.6 a novější", "SubTitle"),
+            p(
+                "Před aktualizací dokončete měření a samostatně zálohujte "
+                "nastavení i výstupní soubory. V <b>O aplikaci</b> zvolte "
+                "<b>Zkontrolovat aktualizace</b> a případnou bezpečnou portable "
+                "aktualizaci potvrďte. Při restartu se neuložené údaje ztratí.",
+            ),
+            p(
+                "Ponechte dostatek volného místa pro kopii celé složky "
+                "aplikace. Aktualizátor ověří balíček a při chybě se pokusí "
+                "obnovit původní verzi. Po potvrzeném spuštění nové verze "
+                "původní kopii odstraní. Řiďte se chybovým hlášením a vždy "
+                "uchovávejte samostatné zálohy.",
+            ),
+            p("Instalovaná Windows verze a Flatpak", "SubTitle"),
+            p(
+                "Ve Windows kontrolujte aktualizace v <b>O aplikaci</b> "
+                "a potvrďte stažení i instalaci. Flatpak aktualizujte podle "
+                "postupu svého zdroje balíčku.",
             ),
         ],
     ]
