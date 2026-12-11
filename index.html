@@ -207,6 +207,7 @@
       border-radius: 8px;
     }
     .tolerance-block[hidden] { display: none; }
+    #dfq-type-selector-field[hidden] { display: none; }
     .settings-note { padding: 12px 14px; border-left: 4px solid #1267a5; background: #eff6fb; }
     .current-part-context {
       display: grid;
@@ -1462,6 +1463,7 @@
         <section class="placeholder-reference" aria-labelledby="placeholder-reference-title">
           <h3 id="placeholder-reference-title">Odkud se bere hodnota a do kterého pole K se zapisuje</h3>
           <p class="hint">Pole K se odvozují z aktuálně uloženého nastavení DFQ. Zápis <code>{i}</code> znamená samostatné číslo pro každou charakteristiku. Hodnota pole K0100 se vždy automaticky nastaví podle počtu exportovaných charakteristik.</p>
+          <p class="hint">Typová pole v přehledu odpovídají typu vybranému v mapování DFQ.</p>
           <div class="placeholder-table-wrap">
             <table class="placeholder-table">
               <thead>
@@ -1515,17 +1517,31 @@
             <button id="add-characteristic-type" class="secondary" type="button">Přidat vlastní typ charakteristiky</button>
           </div>
         </section>
+        <section class="header-section">
+          <h2>Mapování polí DFQ</h2>
+          <div class="settings-toolbar" role="group" aria-label="Část nastavení DFQ">
+            <button id="dfq-header-tab" type="button" aria-pressed="true">Společná hlavička</button>
+            <button id="dfq-type-tab" class="secondary" type="button" aria-pressed="false">Podle typu charakteristiky</button>
+          </div>
+          <div id="dfq-type-selector-field" class="field" hidden>
+            <label for="dfq-type-selector">Typ charakteristiky</label>
+            <select id="dfq-type-selector"></select>
+          </div>
+          <p id="dfq-fields-hint" class="hint"></p>
+          <div class="settings-toolbar">
+            <button id="add-setting" class="secondary" type="button">Přidat pole K</button>
+          </div>
+          <div id="settings-list" class="settings-list"></div>
+        </section>
         <div class="settings-toolbar">
           <button id="save-settings" type="button">Uložit nastavení DFQ a názvu souboru</button>
-          <button id="add-setting" class="secondary" type="button">Přidat pole K</button>
           <button id="reset-settings" class="danger" type="button">Obnovit výchozí</button>
         </div>
-        <div id="settings-list" class="settings-list"></div>
         <p id="settings-status" role="status" aria-live="polite"></p>
       </section>
       <section id="backup-panel" class="settings-panel" hidden>
         <h2>Záloha nastavení všech dílů</h2>
-        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, nastavení DFQ včetně hodnot K2009 a vlastní podsložky DFQ, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.</p>
+        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, společnou hlavičku DFQ a mapování pro každý typ včetně hodnot K2009, vlastní podsložku DFQ, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte. Nové zálohy nelze importovat do starších verzí aplikace.</p>
         <section class="header-section">
           <h3>Složka pro stažení záloh</h3>
           <div class="field">
@@ -1709,6 +1725,8 @@
     const pdfPreviewUrls = new WeakMap();
     let pdfPreviewRefreshTimer = null;
     const STORAGE_KEY = "schlote-dfq-settings-v5";
+    const DFQ_SHARED_SETTINGS_STORAGE_KEY = "plancheck-dfq-settings-v6";
+    const DFQ_TYPE_SETTINGS_STORAGE_KEY = "plancheck-dfq-type-settings-v1";
     const FILENAME_TEMPLATE_STORAGE_KEY = "schlote-dfq-filename-template-v1";
     const PDF_FILENAME_TEMPLATE_STORAGE_KEY = "schlote-pdf-filename-template-v1";
     const PDF_HEADER_TITLE_STORAGE_KEY = "schlote-pdf-header-title-v1";
@@ -1952,8 +1970,15 @@
       }
     ];
 
+    let dfqSettingsLoadError = "";
+    let dfqTypeK2009LoadError = "";
     let dfqSettings = loadSettings();
     let characteristicTypeK2009 = loadCharacteristicTypeK2009();
+    let dfqTypeSettings = loadDfqTypeSettings();
+    let dfqHeaderDraft = structuredClone(dfqSettings.filter((setting) => setting.group === "header"));
+    let dfqTypeSettingsDraft = structuredClone(dfqTypeSettings);
+    let dfqEditorTab = "header";
+    let selectedDfqType = "Drsnost";
     let filenameTemplate = loadFilenameTemplate();
     const storedDfqSubfolderName = localStorage.getItem(DFQ_SUBFOLDER_NAME_STORAGE_KEY);
     let dfqSubfolderName = storedDfqSubfolderName === null
@@ -2369,7 +2394,7 @@
         valueInput.id = `value-${index}`;
         valueInput.name = `value-${index}`;
         if (binary) {
-          for (const [value, label] of [["", t("Vyberte výsledek")], ["1", "OK"], ["0", "NOK"]]) {
+          for (const [value, label] of [["", t("Vyberte výsledek")], ["0", "OK"], ["1", "NOK"]]) {
             const option = document.createElement("option");
             option.value = value;
             option.textContent = label;
@@ -2408,6 +2433,18 @@
 
     function loadSettings() {
       try {
+        const sharedStored = localStorage.getItem(DFQ_SHARED_SETTINGS_STORAGE_KEY);
+        if (sharedStored !== null) {
+          const shared = JSON.parse(sharedStored);
+          if (!Array.isArray(shared) || !shared.every((item) =>
+            item && typeof item.code === "string" && typeof item.value === "string" &&
+            ["header", "characteristic", "result"].includes(item.group)
+          )) {
+            throw new Error(t("Uložené nastavení nemá očekávaný formát."));
+          }
+          validateSettings(shared);
+          return shared;
+        }
         const stored = localStorage.getItem(STORAGE_KEY);
         const legacyKey = LEGACY_STORAGE_KEYS.find((key) => localStorage.getItem(key) !== null);
         const settingsToLoad = stored ?? (legacyKey ? localStorage.getItem(legacyKey) : null);
@@ -2420,6 +2457,10 @@
           ["header", "characteristic", "result"].includes(item.group)
         )) {
           throw new Error(t("Uložené nastavení nemá očekávaný formát."));
+        }
+        if (stored !== null) {
+          validateSettings(parsed);
+          return parsed;
         }
         if (stored === null) {
           const previousDefaults = new Map([
@@ -2458,56 +2499,8 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
           return migrated;
         }
-        let migrated = false;
-        for (const setting of parsed) {
-          if (setting.code === "K0100" && setting.group === "header" &&
-              setting.value !== "{{characteristicCount}}") {
-            setting.value = "{{characteristicCount}}";
-            migrated = true;
-          }
-          if (setting.code === "K2009/{i}" && setting.group === "characteristic" &&
-              setting.value === "150") {
-            setting.value = "{{characteristicTypeK2009}}";
-            migrated = true;
-          }
-          if (setting.code === "K1002" && setting.group === "header" &&
-              (!setting.value || setting.value.trim() === "")) {
-            setting.value = "{{partName}}";
-            migrated = true;
-          }
-          if (setting.code === "K1203" && setting.group === "header" &&
-              (setting.value === "Vsechny charakteristiky" || setting.value === "Všechny charakteristiky" || !setting.value)) {
-            setting.value = "Ruční měření";
-            migrated = true;
-          }
-          if (setting.code === "K2013/0" && setting.group === "header" &&
-              (!setting.value || setting.value === "0.0001")) {
-            setting.value = "0.001";
-            migrated = true;
-          }
-          if (setting.code === "K2022/0" && setting.group === "header" &&
-              (!setting.value || setting.value === "4")) {
-            setting.value = "3";
-            migrated = true;
-          }
-          if (setting.code === "K2003/{i}" && setting.group === "characteristic" &&
-              (setting.value === "{{characteristicType}}" || setting.value === "Drsnost" || !setting.value)) {
-            setting.value = "{{measuredQuantity}}";
-            migrated = true;
-          }
-          if (setting.code === "K2009/{i}" && setting.group === "characteristic" &&
-              setting.value === "202") {
-            setting.value = "{{characteristicTypeK2009}}";
-            migrated = true;
-          }
-        }
-        migrated = migrateCharacteristicToleranceSettings(parsed) || migrated;
-        migrated = migrateCharacteristicUnitSettings(parsed) || migrated;
-        if (migrated) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-        }
-        return parsed;
       } catch (error) {
+        dfqSettingsLoadError = error.message;
         settingsStatus.className = "error";
         settingsStatus.textContent = t("Nastavení se nepodařilo načíst: {0}", error.message);
         return structuredClone(defaultSettings);
@@ -2541,13 +2534,57 @@
     function loadCharacteristicTypeK2009() {
       try {
         const stored = localStorage.getItem(CHARACTERISTIC_TYPE_K2009_STORAGE_KEY);
+        if (stored === null && localStorage.getItem(DFQ_SHARED_SETTINGS_STORAGE_KEY) !== null) {
+          throw new Error(t("Chybí část uloženého nastavení DFQ."));
+        }
         return stored === null
           ? { ...defaultCharacteristicTypeK2009 }
           : validateCharacteristicTypeK2009(JSON.parse(stored));
       } catch (error) {
+        dfqTypeK2009LoadError = error.message;
+        dfqSettingsLoadError = error.message;
         settingsStatus.className = "error";
         settingsStatus.textContent = t("Hodnoty K2009 se nepodařilo načíst: {0}", error.message);
         return { ...defaultCharacteristicTypeK2009 };
+      }
+    }
+
+    function createDfqTypeSettings(settings, typeValues) {
+      const common = settings.filter((setting) => setting.group !== "header");
+      return Object.fromEntries(Object.keys(typeValues).map((type) => [type, structuredClone(common)]));
+    }
+
+    function validateDfqTypeSettings(typeSettings, typeValues, headerSettings) {
+      if (!typeSettings || typeof typeSettings !== "object" || Array.isArray(typeSettings) ||
+          Object.keys(typeSettings).length !== Object.keys(typeValues).length ||
+          Object.keys(typeSettings).some((type) => !Object.hasOwn(typeValues, type))) {
+        throw new Error(t("Nastavení DFQ pro jednotlivé typy charakteristik není platné."));
+      }
+      for (const type of Object.keys(typeValues)) {
+        if (!Object.hasOwn(typeSettings, type) || !Array.isArray(typeSettings[type]) ||
+            !typeSettings[type].every((setting) => setting && typeof setting.code === "string" &&
+              typeof setting.value === "string" && ["characteristic", "result"].includes(setting.group))) {
+          throw new Error(t("Nastavení DFQ pro jednotlivé typy charakteristik není platné."));
+        }
+        validateSettings([...headerSettings, ...typeSettings[type]]);
+      }
+      return typeSettings;
+    }
+
+    function loadDfqTypeSettings() {
+      try {
+        const stored = localStorage.getItem(DFQ_TYPE_SETTINGS_STORAGE_KEY);
+        const sharedExists = localStorage.getItem(DFQ_SHARED_SETTINGS_STORAGE_KEY) !== null;
+        if (sharedExists !== (stored !== null)) {
+          throw new Error(t("Chybí část uloženého nastavení DFQ."));
+        }
+        return stored === null
+          ? createDfqTypeSettings(dfqSettings, characteristicTypeK2009)
+          : validateDfqTypeSettings(JSON.parse(stored), characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
+      } catch (error) {
+        settingsStatus.className = "error";
+        settingsStatus.textContent = t("Nastavení DFQ podle typu se nepodařilo načíst: {0}", error.message);
+        return null;
       }
     }
 
@@ -2834,7 +2871,7 @@
     function measurementPasses(definition, rawValue) {
       const normalized = String(rawValue).trim().replace(",", ".");
       if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
-        return normalized === "1" ? true : normalized === "0" ? false : null;
+        return normalized === "0" ? true : normalized === "1" ? false : null;
       }
       if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) ||
           !Number.isFinite(Number(normalized))) {
@@ -3384,15 +3421,13 @@
     }
 
     function createDfq(rows, createdAt) {
+      if (dfqSettingsLoadError) {
+        throw new Error(t("Nastavení DFQ je poškozené. Obnovte zálohu nebo výchozí nastavení: {0}", dfqSettingsLoadError));
+      }
+      validateDfqTypeSettings(dfqTypeSettings, characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
       const headerValues = readHeaderValues();
       const timestamp = formatTimestamp(createdAt);
       const headerSettings = dfqSettings.filter((setting) => setting.group === "header");
-      const characteristicSettings = dfqSettings.filter((setting) =>
-        setting.group === "characteristic" && setting.code !== "K0100"
-      );
-      const resultSettings = dfqSettings.filter((setting) =>
-        setting.group === "result" && setting.code !== "K0100"
-      );
       const renderSetting = (setting, values) =>
         `${setting.code.replaceAll("{i}", String(values.index ?? ""))} ${renderTemplate(setting.value, values)}`;
       const header = [
@@ -3405,8 +3440,11 @@
             characteristicCount: rows.length
           }))
       ];
-      const characteristicRecords = rows.flatMap((row) =>
-        characteristicSettings.map((setting) => renderSetting(setting, {
+      const renderRowSettings = (row, group) => {
+        if (!Object.hasOwn(dfqTypeSettings, row.characteristicType)) {
+          throw new Error(t("Chybí nastavení DFQ pro typ „{0}“.", row.characteristicType));
+        }
+        const values = {
           ...headerValues,
           timestamp,
           characteristicCount: rows.length,
@@ -3426,31 +3464,13 @@
           characteristicTypeK2009: characteristicTypeK2009[row.characteristicType],
           measuredQuantity: row.measuredQuantity,
           measurementValue: row.value
-        }))
-      );
-      const resultRecords = rows.flatMap((row) =>
-        resultSettings.map((setting) => renderSetting(setting, {
-          ...headerValues,
-          timestamp,
-          characteristicCount: rows.length,
-          index: row.index,
-          characteristicNumber: row.number,
-          characteristicName: row.name,
-          characteristicDescription: row.description,
-          characteristicType: row.characteristicType,
-          characteristicClass: row.class,
-          unit: row.unit,
-          characteristicTolerance: row.tolerance,
-          characteristicLowerLimit: row.lowerLimit,
-          characteristicUpperLimit: row.upperLimit,
-          characteristicLowerDeviation: formatDfqDecimal(Number(row.lowerLimit) - Number(row.nominalValue)),
-          characteristicUpperDeviation: formatDfqDecimal(Number(row.upperLimit) - Number(row.nominalValue)),
-          characteristicNominal: row.nominalValue,
-          characteristicTypeK2009: characteristicTypeK2009[row.characteristicType],
-          measuredQuantity: row.measuredQuantity,
-          measurementValue: row.value
-        }))
-      );
+        };
+        return dfqTypeSettings[row.characteristicType]
+          .filter((setting) => setting.group === group && setting.code !== "K0100")
+          .map((setting) => renderSetting(setting, values));
+      };
+      const characteristicRecords = rows.flatMap((row) => renderRowSettings(row, "characteristic"));
+      const resultRecords = rows.flatMap((row) => renderRowSettings(row, "result"));
       return [...header, ...characteristicRecords, "", ...resultRecords, ""].join("\r\n");
     }
 
@@ -3523,7 +3543,11 @@
 
           const kCell = document.createElement("td");
           const token = `{{${key}}}`;
-          const fields = dfqSettings
+          const fields = [
+            ...dfqSettings.filter((setting) => setting.group === "header"),
+            ...(dfqTypeSettings && Object.hasOwn(dfqTypeSettings, selectedDfqType)
+              ? dfqTypeSettings[selectedDfqType] : [])
+          ]
             .filter((setting) => setting.value.includes(token))
             .map((setting) => {
               const count = currentPart()?.characteristics.length || 0;
@@ -3550,6 +3574,7 @@
       document.querySelector("#show-measurement").setAttribute("aria-pressed", String(!showSettings));
       document.querySelector("#show-settings").setAttribute("aria-pressed", String(showSettings));
       if (showSettings) {
+        resetDfqEditorDraft();
         renderPartOptions();
         renderPartHeaderFields();
         renderCharacteristics();
@@ -3558,8 +3583,57 @@
     }
 
     function renderSettings(typeValues = characteristicTypeK2009) {
+      renderCharacteristicTypeK2009Settings(typeValues);
+      renderDfqTypeSelector(typeValues);
+      renderDfqFields();
+      renderPlaceholderReference();
+    }
+
+    function resetDfqEditorDraft() {
+      dfqHeaderDraft = structuredClone(dfqSettings.filter((setting) => setting.group === "header"));
+      dfqTypeSettingsDraft = structuredClone(dfqTypeSettings);
+      if (!Object.hasOwn(characteristicTypeK2009, selectedDfqType)) selectedDfqType = "Drsnost";
+    }
+
+    function renderDfqTypeSelector(typeValues) {
+      const select = document.querySelector("#dfq-type-selector");
+      select.replaceChildren();
+      if (!Object.hasOwn(typeValues, selectedDfqType)) selectedDfqType = "Drsnost";
+      for (const type of Object.keys(typeValues)) {
+        const option = document.createElement("option");
+        option.value = type;
+        option.textContent = displayCharacteristicType(type);
+        select.append(option);
+      }
+      select.value = selectedDfqType;
+    }
+
+    function syncDfqEditorDraft() {
+      if (!dfqTypeSettingsDraft) return;
+      if (dfqEditorTab === "header") {
+        dfqHeaderDraft = collectSettings();
+      } else {
+        dfqTypeSettingsDraft[selectedDfqType] = collectSettings();
+      }
+    }
+
+    function renderDfqFields() {
       settingsList.replaceChildren();
-      for (const [index, setting] of dfqSettings.entries()) {
+      const editable = Boolean(dfqTypeSettingsDraft) && !dfqSettingsLoadError;
+      document.querySelector("#save-settings").disabled = !editable;
+      document.querySelector("#add-setting").disabled = !editable;
+      document.querySelector("#add-characteristic-type").disabled = !editable;
+      document.querySelector("#dfq-type-selector-field").hidden = dfqEditorTab !== "type";
+      document.querySelector("#dfq-header-tab").setAttribute("aria-pressed", String(dfqEditorTab === "header"));
+      document.querySelector("#dfq-type-tab").setAttribute("aria-pressed", String(dfqEditorTab === "type"));
+      document.querySelector("#dfq-header-tab").classList.toggle("secondary", dfqEditorTab !== "header");
+      document.querySelector("#dfq-type-tab").classList.toggle("secondary", dfqEditorTab !== "type");
+      document.querySelector("#dfq-fields-hint").textContent = dfqEditorTab === "header"
+        ? t("Hlavička je společná pro všechny typy charakteristik.")
+        : t("Pole charakteristiky a výsledku platí pouze pro vybraný typ. Změny všech typů uložte tlačítkem Uložit nastavení DFQ a názvu souboru.");
+      if (!editable) return;
+      const currentSettings = dfqEditorTab === "header" ? dfqHeaderDraft : dfqTypeSettingsDraft[selectedDfqType];
+      for (const [index, setting] of currentSettings.entries()) {
         const row = document.createElement("div");
         row.className = "setting-row";
 
@@ -3575,11 +3649,10 @@
         groupLabel.textContent = t("Část výstupu");
         const groupSelect = document.createElement("select");
         groupSelect.setAttribute("aria-label", t("Část výstupu, řádek {0}", index + 1));
-        for (const [value, label] of [
-          ["header", t("Hlavička")],
-          ["characteristic", t("Charakteristika")],
-          ["result", t("Naměřený výsledek")]
-        ]) {
+        const groups = dfqEditorTab === "header"
+          ? [["header", t("Hlavička")]]
+          : [["characteristic", t("Charakteristika")], ["result", t("Naměřený výsledek")]];
+        for (const [value, label] of groups) {
           const option = document.createElement("option");
           option.value = value;
           option.textContent = label;
@@ -3601,14 +3674,22 @@
           if (!window.confirm(t("Opravdu odebrat pole „{0}“ z nastavení DFQ?", removed.code))) {
             return;
           }
+          const removedTab = dfqEditorTab;
+          const removedType = selectedDfqType;
           next.splice(index, 1);
-          dfqSettings = next;
-          renderSettings(readCharacteristicTypeK2009Inputs());
+          if (removedTab === "header") dfqHeaderDraft = next;
+          else dfqTypeSettingsDraft[removedType] = next;
+          renderDfqFields();
           showSettingsSaveToast(t("Pole „{0}“ bylo odebráno.", removed.code), false, () => {
-            const restored = collectSettings();
+            syncDfqEditorDraft();
+            const restored = removedTab === "header" ? dfqHeaderDraft : dfqTypeSettingsDraft?.[removedType];
+            if (!restored) {
+              settingsStatus.className = "error";
+              settingsStatus.textContent = t("Smazání pole nelze vrátit, protože jeho typ již neexistuje.");
+              return;
+            }
             restored.splice(index, 0, removed);
-            dfqSettings = restored;
-            renderSettings(readCharacteristicTypeK2009Inputs());
+            renderDfqFields();
             settingsStatus.className = "success";
             settingsStatus.textContent = t("Smazání pole DFQ bylo vráceno zpět.");
           });
@@ -3617,8 +3698,6 @@
         row.append(codeField.wrapper, valueField.wrapper, groupWrapper, removeButton);
         settingsList.append(row);
       }
-      renderCharacteristicTypeK2009Settings(typeValues);
-      renderPlaceholderReference();
     }
 
     function displayCharacteristicType(type) {
@@ -3651,6 +3730,7 @@
         valueInput.inputMode = "numeric";
         valueInput.dataset.characteristicType = type;
         valueInput.value = value;
+        valueInput.disabled = !dfqTypeSettingsDraft || Boolean(dfqSettingsLoadError);
         valueInput.autocomplete = "off";
         valueLabel.htmlFor = `characteristic-type-k2009-${index}`;
         valueInput.id = valueLabel.htmlFor;
@@ -3662,6 +3742,7 @@
           remove.type = "button";
           remove.className = "danger";
           remove.textContent = t("Odebrat");
+          remove.disabled = !dfqTypeSettingsDraft || Boolean(dfqSettingsLoadError);
           remove.setAttribute("aria-label", t("Odebrat typ charakteristiky {0}", type));
           remove.addEventListener("click", () => {
             const used = parts.some((part) => part.characteristics.some((item) => item.characteristicType === type)) ||
@@ -3672,8 +3753,14 @@
               return;
             }
             if (!window.confirm(t("Opravdu odebrat typ charakteristiky „{0}“?", type))) return;
+            syncDfqEditorDraft();
+            delete dfqTypeSettingsDraft[type];
             const remaining = Object.entries(readCharacteristicTypeK2009Inputs()).filter(([name]) => name !== type);
-            renderCharacteristicTypeK2009Settings(Object.fromEntries(remaining));
+            const values = Object.fromEntries(remaining);
+            renderCharacteristicTypeK2009Settings(values);
+            renderDfqTypeSelector(values);
+            renderDfqFields();
+            renderPlaceholderReference();
             settingsStatus.className = "";
             settingsStatus.textContent = t("Změnu potvrďte uložením nastavení DFQ.");
           });
@@ -3718,7 +3805,7 @@
     }
 
     function validateBackup(data) {
-      if (!data || data.format !== "schlote-dfq-settings" || data.version !== 1 ||
+      if (!data || data.format !== "schlote-dfq-settings" || ![1, 2].includes(data.version) ||
           !Array.isArray(data.parts) ||
           !Array.isArray(data.dfqSettings) || typeof data.selectedPartId !== "string") {
         throw new Error(t("Soubor není platná záloha nastavení programu."));
@@ -3757,8 +3844,12 @@
       if (!data.dfqParentPath) {
         throw new Error(t("Záloha neobsahuje výchozí složku pro ukládání DFQ."));
       }
+      if (data.version === 2 && (!data.characteristicTypeK2009 ||
+          !Object.hasOwn(data.characteristicTypeK2009, BINARY_CHARACTERISTIC_TYPE))) {
+        throw new Error(t("Nastavení typů charakteristik a hodnot K2009 není platné."));
+      }
       data.characteristicTypeK2009 = validateCharacteristicTypeK2009(
-        data.characteristicTypeK2009 ?? defaultCharacteristicTypeK2009
+        data.version === 1 ? (data.characteristicTypeK2009 ?? defaultCharacteristicTypeK2009) : data.characteristicTypeK2009
       );
       for (const part of data.parts) {
         if (part && Array.isArray(part.characteristics)) {
@@ -3766,17 +3857,6 @@
           migrateCharacteristicNominal(part.characteristics);
         }
       }
-      for (const setting of data.dfqSettings) {
-        if (setting.code === "K0100" && setting.group === "header") {
-          setting.value = "{{characteristicCount}}";
-        }
-        if (setting.code === "K2009/{i}" && setting.group === "characteristic" &&
-            ["150", "202"].includes(setting.value)) {
-          setting.value = "{{characteristicTypeK2009}}";
-        }
-      }
-      migrateCharacteristicToleranceSettings(data.dfqSettings);
-      migrateCharacteristicUnitSettings(data.dfqSettings);
       const backupOperators = data.operators ?? [...defaultOperators];
       if (!Array.isArray(backupOperators) ||
           !backupOperators.every((name) => typeof name === "string")) {
@@ -3815,12 +3895,16 @@
         throw new Error(t("Záloha obsahuje neplatné nastavení polí DFQ."));
       }
       validateSettings(data.dfqSettings);
+      data.dfqTypeSettings = data.version === 1
+        ? createDfqTypeSettings(data.dfqSettings, data.characteristicTypeK2009)
+        : validateDfqTypeSettings(data.dfqTypeSettings, data.characteristicTypeK2009, data.dfqSettings.filter((setting) => setting.group === "header"));
       return data;
     }
 
-    function persistDfqConfiguration(settings, nextFilenameTemplate, typeK2009Values, nextDfqSubfolderName) {
+    function persistDfqConfiguration(settings, nextFilenameTemplate, typeK2009Values, nextDfqSubfolderName, nextTypeSettings) {
       const entries = [
-        [STORAGE_KEY, JSON.stringify(settings)],
+        [DFQ_SHARED_SETTINGS_STORAGE_KEY, JSON.stringify(settings)],
+        [DFQ_TYPE_SETTINGS_STORAGE_KEY, JSON.stringify(nextTypeSettings)],
         [FILENAME_TEMPLATE_STORAGE_KEY, nextFilenameTemplate],
         [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(typeK2009Values)],
         [DFQ_SUBFOLDER_NAME_STORAGE_KEY, nextDfqSubfolderName]
@@ -3882,7 +3966,8 @@
       const entries = [
         [PARTS_STORAGE_KEY, JSON.stringify(data.parts)],
         [`${PARTS_STORAGE_KEY}-selected`, data.selectedPartId],
-        [STORAGE_KEY, JSON.stringify(data.dfqSettings)],
+        [DFQ_SHARED_SETTINGS_STORAGE_KEY, JSON.stringify(data.dfqSettings)],
+        [DFQ_TYPE_SETTINGS_STORAGE_KEY, JSON.stringify(data.dfqTypeSettings)],
         [FILENAME_TEMPLATE_STORAGE_KEY, data.filenameTemplate],
         [PDF_FILENAME_TEMPLATE_STORAGE_KEY, data.pdfFilenameTemplate],
         [PDF_HEADER_TITLE_STORAGE_KEY, data.pdfHeaderTitle],
@@ -4091,9 +4176,9 @@
         characteristic.description = characteristic.name;
         if (characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
           characteristic.unit = "";
-          characteristic.lowerLimit = "1.000";
-          characteristic.upperLimit = "1.000";
-          characteristic.nominalValue = "1.000";
+          characteristic.lowerLimit = "0.000";
+          characteristic.upperLimit = "0.000";
+          characteristic.nominalValue = "0.000";
         } else {
           if (!characteristic.unit?.trim()) {
             throw new Error(t("Vyplňte jednotku pro {0}.", label));
@@ -4818,10 +4903,26 @@
       }
     });
 
+    for (const [id, tab] of [["#dfq-header-tab", "header"], ["#dfq-type-tab", "type"]]) {
+      document.querySelector(id).addEventListener("click", () => {
+        syncDfqEditorDraft();
+        dfqEditorTab = tab;
+        renderDfqFields();
+      });
+    }
+
+    document.querySelector("#dfq-type-selector").addEventListener("change", (event) => {
+      syncDfqEditorDraft();
+      selectedDfqType = event.target.value;
+      renderDfqFields();
+      renderPlaceholderReference();
+    });
+
     document.querySelector("#add-setting").addEventListener("click", () => {
-      dfqSettings = collectSettings();
-      dfqSettings.push({ code: "K0000", value: "", group: "header" });
-      renderSettings(readCharacteristicTypeK2009Inputs());
+      syncDfqEditorDraft();
+      const current = dfqEditorTab === "header" ? dfqHeaderDraft : dfqTypeSettingsDraft[selectedDfqType];
+      current.push({ code: "K0000", value: "", group: dfqEditorTab === "header" ? "header" : "characteristic" });
+      renderDfqFields();
       settingsList.lastElementChild.querySelector('input[name="code"]').focus();
     });
 
@@ -4834,7 +4935,14 @@
         if (!name || name.length > 100 || Object.keys(current).some((type) => type.toLocaleLowerCase() === name.toLocaleLowerCase())) {
           throw new Error(t("Zadejte jedinečný název typu o nejvýše 100 znacích."));
         }
-        renderCharacteristicTypeK2009Settings(Object.fromEntries([...Object.entries(current), [name, ""]]));
+        syncDfqEditorDraft();
+        dfqTypeSettingsDraft = Object.fromEntries([
+          ...Object.entries(dfqTypeSettingsDraft),
+          [name, structuredClone(dfqTypeSettingsDraft.Drsnost)]
+        ]);
+        const values = Object.fromEntries([...Object.entries(current), [name, ""]]);
+        renderCharacteristicTypeK2009Settings(values);
+        renderDfqTypeSelector(values);
         document.querySelector("#characteristic-type-k2009-settings").lastElementChild?.querySelector("input")?.focus();
         settingsStatus.className = "";
         settingsStatus.textContent = t("Změnu potvrďte uložením nastavení DFQ.");
@@ -4847,8 +4955,13 @@
     document.querySelector("#save-settings").addEventListener("click", () => {
       settingsStatus.className = "";
       try {
-        const nextSettings = collectSettings();
+        if (dfqSettingsLoadError || !dfqTypeSettingsDraft) {
+          throw new Error(t("Nejprve obnovte poškozené nastavení DFQ ze zálohy nebo výchozího nastavení."));
+        }
+        syncDfqEditorDraft();
         const nextTypeK2009Values = collectCharacteristicTypeK2009();
+        const nextTypeSettings = validateDfqTypeSettings(dfqTypeSettingsDraft, nextTypeK2009Values, dfqHeaderDraft);
+        const nextSettings = [...dfqHeaderDraft, ...nextTypeSettings.Drsnost];
         const nextDfqSubfolderName = validateDfqSubfolderName(
           document.querySelector("#dfq-subfolder-name").value
         );
@@ -4856,9 +4969,11 @@
           document.querySelector("#dfq-filename-template").value
         );
         validateSettings(nextSettings);
-        persistDfqConfiguration(nextSettings, nextFilenameTemplate, nextTypeK2009Values, nextDfqSubfolderName);
+        persistDfqConfiguration(nextSettings, nextFilenameTemplate, nextTypeK2009Values, nextDfqSubfolderName, nextTypeSettings);
         dfqSettings = nextSettings;
+        dfqTypeSettings = structuredClone(nextTypeSettings);
         characteristicTypeK2009 = nextTypeK2009Values;
+        resetDfqEditorDraft();
         document.querySelectorAll('#characteristic-list select[data-field="characteristicType"]').forEach((select) => {
           renderCharacteristicTypeOptions(select, select.value);
         });
@@ -4878,11 +4993,18 @@
     });
 
     document.querySelector("#reset-settings").addEventListener("click", () => {
-      if (!window.confirm(t("Opravdu obnovit výchozí nastavení DFQ, hodnoty K2009 vestavěných typů, název souboru a podsložku? Vlastní typy a jejich hodnoty zůstanou zachovány."))) {
+      if (dfqTypeK2009LoadError) {
+        settingsStatus.className = "error";
+        settingsStatus.textContent = t("Seznam typů a hodnot K2009 je poškozený. Obnovte zálohu; obnovení výchozích hodnot by mohlo odstranit vlastní typy.");
+        return;
+      }
+      if (!window.confirm(t("Opravdu obnovit výchozí mapování DFQ pro všechny typy, hodnoty K2009 vestavěných typů, název souboru a podsložku? Vlastní typy a jejich hodnoty K2009 zůstanou zachovány."))) {
         return;
       }
       try {
         const previousDfqSettings = structuredClone(dfqSettings);
+        const previousDfqTypeSettings = structuredClone(dfqTypeSettings);
+        const previousDfqSettingsLoadError = dfqSettingsLoadError;
         const previousTypeK2009Values = structuredClone(characteristicTypeK2009);
         const previousFilenameTemplate = filenameTemplate;
         const previousDfqSubfolderName = dfqSubfolderName;
@@ -4891,9 +5013,13 @@
           ...Object.entries(defaultCharacteristicTypeK2009),
           ...Object.entries(characteristicTypeK2009).filter(([type]) => !builtinCharacteristicTypes.includes(type))
         ]);
-        persistDfqConfiguration(defaultDfqSettings, DEFAULT_FILENAME_TEMPLATE, defaultTypeK2009Values, "");
+        const defaultTypeSettings = createDfqTypeSettings(defaultDfqSettings, defaultTypeK2009Values);
+        persistDfqConfiguration(defaultDfqSettings, DEFAULT_FILENAME_TEMPLATE, defaultTypeK2009Values, "", defaultTypeSettings);
         dfqSettings = defaultDfqSettings;
+        dfqTypeSettings = defaultTypeSettings;
+        dfqSettingsLoadError = "";
         characteristicTypeK2009 = defaultTypeK2009Values;
+        resetDfqEditorDraft();
         filenameTemplate = DEFAULT_FILENAME_TEMPLATE;
         dfqSubfolderName = "";
         document.querySelector("#dfq-subfolder-name").value = "";
@@ -4904,10 +5030,12 @@
         renderSettings();
         settingsStatus.className = "success";
         settingsStatus.textContent = t("Bylo obnoveno výchozí nastavení DFQ.");
-        showSettingsSaveToast(t("Výchozí nastavení DFQ bylo obnoveno."), false, () => {
-          persistDfqConfiguration(previousDfqSettings, previousFilenameTemplate, previousTypeK2009Values, previousDfqSubfolderName);
+        showSettingsSaveToast(t("Výchozí nastavení DFQ bylo obnoveno."), false, previousDfqTypeSettings && !previousDfqSettingsLoadError ? () => {
+          persistDfqConfiguration(previousDfqSettings, previousFilenameTemplate, previousTypeK2009Values, previousDfqSubfolderName, previousDfqTypeSettings);
           dfqSettings = previousDfqSettings;
+          dfqTypeSettings = previousDfqTypeSettings;
           characteristicTypeK2009 = previousTypeK2009Values;
+          resetDfqEditorDraft();
           filenameTemplate = previousFilenameTemplate;
           dfqSubfolderName = previousDfqSubfolderName;
           document.querySelector("#dfq-subfolder-name").value = previousDfqSubfolderName;
@@ -4918,7 +5046,7 @@
           renderSettings();
           settingsStatus.className = "success";
           settingsStatus.textContent = t("Obnovení výchozího nastavení DFQ bylo vráceno zpět.");
-        });
+        } : null);
       } catch (error) {
         settingsStatus.className = "error";
         settingsStatus.textContent = t("Nastavení se nepodařilo obnovit: {0}", error.message);
@@ -4929,13 +5057,16 @@
       backupStatus.className = "hint";
       (async () => {
         try {
+        if (dfqSettingsLoadError) throw new Error(t("Nejprve obnovte poškozené nastavení DFQ ze zálohy nebo výchozího nastavení."));
+        validateDfqTypeSettings(dfqTypeSettings, characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
         const backup = {
           format: "schlote-dfq-settings",
-          version: 1,
+          version: 2,
           exportedAt: new Date().toISOString(),
           selectedPartId,
           parts,
           dfqSettings,
+          dfqTypeSettings,
           characteristicTypeK2009,
           filenameTemplate,
           pdfFilenameTemplate,
@@ -5088,7 +5219,11 @@
         persistImportedBackup(backup);
         parts = backup.parts;
         dfqSettings = backup.dfqSettings;
+        dfqTypeSettings = backup.dfqTypeSettings;
+        dfqSettingsLoadError = "";
+        dfqTypeK2009LoadError = "";
         characteristicTypeK2009 = backup.characteristicTypeK2009;
+        resetDfqEditorDraft();
         filenameTemplate = backup.filenameTemplate;
         pdfFilenameTemplate = backup.pdfFilenameTemplate;
         pdfHeaderTitle = backup.pdfHeaderTitle;
@@ -5196,7 +5331,11 @@
     });
 
     async function applyBundledDefaultSettings() {
-      if (localStorage.getItem(PARTS_STORAGE_KEY) !== null) {
+      const existingKeys = [
+        PARTS_STORAGE_KEY, OPERATORS_STORAGE_KEY, STORAGE_KEY, DFQ_SHARED_SETTINGS_STORAGE_KEY,
+        DFQ_TYPE_SETTINGS_STORAGE_KEY, CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, ...LEGACY_STORAGE_KEYS
+      ];
+      if (dfqSettingsLoadError || !dfqTypeSettings || existingKeys.some((key) => localStorage.getItem(key) !== null)) {
         return;
       }
       try {
@@ -5210,11 +5349,19 @@
           }
           imported = await response.json();
         }
+        if (imported.version === 1 && Array.isArray(imported.dfqSettings)) {
+          migrateCharacteristicToleranceSettings(imported.dfqSettings);
+          migrateCharacteristicUnitSettings(imported.dfqSettings);
+        }
         const backup = validateBackup(imported);
         persistImportedBackup(backup);
         parts = backup.parts;
         dfqSettings = backup.dfqSettings;
+        dfqTypeSettings = backup.dfqTypeSettings;
+        dfqSettingsLoadError = "";
+        dfqTypeK2009LoadError = "";
         characteristicTypeK2009 = backup.characteristicTypeK2009;
+        resetDfqEditorDraft();
         filenameTemplate = backup.filenameTemplate;
         pdfFilenameTemplate = backup.pdfFilenameTemplate;
         pdfHeaderTitle = backup.pdfHeaderTitle;
@@ -5234,6 +5381,7 @@
     }
 
     applyBundledDefaultSettings().finally(() => {
+      resetDfqEditorDraft();
       document.querySelector("#dfq-filename-template").value = filenameTemplate;
       document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
       document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);

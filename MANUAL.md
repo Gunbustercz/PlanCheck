@@ -42,9 +42,13 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 - **Hlavička:** vyplňte údaje výrobku, které se mají uvádět ve výstupních souborech a protokolu.
 - **Charakteristiky:** nastavte číslo, název a typ každé položky. U číselných typů nastavte i jednotku a toleranční meze; dolní mez nesmí být vyšší než horní mez. Typ **Rozměr OK / NOK** místo toho vyžaduje při kontrole výběr výsledku.
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
-- **Nastavení DFQ:** upravte mapování do polí K, hodnoty K2009, název souboru a cílovou složku DFQ. Tlačítkem **Přidat vlastní typ charakteristiky** založíte další typ číselného měření a zadáte jeho K2009; změny potvrďte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Nepoužívaný vlastní typ lze odebrat. Vlastní typy a jejich hodnoty zůstávají zachovány při obnovení výchozího nastavení DFQ a jsou součástí zálohy.
+- **Nastavení DFQ:** v části **Mapování polí DFQ** upravte na záložce **Společná hlavička** pole sdílená všemi typy. Na záložce **Podle typu charakteristiky** vyberte typ a nastavte jeho pole charakteristiky a výsledku. Zde také nastavíte K2009, šablonu názvu a cílovou složku DFQ. Změny všech záložek a typů uložte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Mapování jednotlivých typů jsou při převodu staršího nastavení stejná, ale následně se upravují nezávisle.
 
-  Hodnota K2009 pro **Rozměr OK / NOK** je výchozím stavem prázdná a lze ji upravit; prázdné pole se zapíše do DFQ jako prázdná hodnota. Výsledek OK se exportuje jako **1**, NOK jako **0**. Pro výchozí mapování DFQ mají tento typ nominální hodnotu a obě meze **1** a prázdnou jednotku. Před nasazením ověřte kód K2009, prázdné pole, hodnoty i mapování podle požadavků navazujícího systému.
+  Tlačítkem **Přidat vlastní typ charakteristiky** založíte další číselný typ. Jeho mapování se zkopíruje z aktuálního nastavení typu Drsnost; poté je můžete samostatně upravit a uložit. Nepoužívaný vlastní typ lze odebrat. Obnovení výchozího nastavení vrátí mapování všech typů na výchozí hodnoty, ale ponechá vlastní typy a jejich K2009.
+
+  Hodnota K2009 pro **Rozměr OK / NOK** je výchozím stavem prázdná a lze ji upravit; prázdné pole se zapíše do DFQ jako prázdná hodnota. Výsledek OK se exportuje jako **0**, NOK jako **1**. Výchozí nominální hodnota a obě meze jsou **0**, jednotka je prázdná. Jde o výchozí hodnoty, nikoli ověřený předpis pro atributivní znak: jeho pole nastavte podle navazujícího systému a výsledek před nasazením otestujte.
+
+  Záloha zahrnuje společnou hlavičku, jednotlivá mapování a hodnoty K2009. Starší zálohy lze importovat; nové zálohy s oddělenými mapováními nelze importovat do starší verze aplikace.
 - **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 

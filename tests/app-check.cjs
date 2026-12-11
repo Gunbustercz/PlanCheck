@@ -91,6 +91,8 @@ function checkCharacteristicTypes() {
     builtinCharacteristicTypes: Object.keys(defaults),
     t: (message, ...args) => message.replace(/\{(\d+)\}/g, (_match, index) => String(args[index])),
     safeLine: (value) => value.trim(),
+    structuredClone,
+    dfqSettingsLoadError: "",
     characteristicFields: [],
     characteristicTypeK2009: defaults
   };
@@ -118,13 +120,13 @@ function checkCharacteristicTypes() {
   const types = validateTypes({ ...migrated, "Vlastní typ": "999" });
   validateCharacteristics([binary, custom], types);
   assert.equal(binary.unit, "");
-  assert.equal(binary.lowerLimit, "1.000");
-  assert.equal(binary.upperLimit, "1.000");
-  assert.equal(binary.nominalValue, "1.000");
+  assert.equal(binary.lowerLimit, "0.000");
+  assert.equal(binary.upperLimit, "0.000");
+  assert.equal(binary.nominalValue, "0.000");
   assert.throws(() => validateCharacteristics([{ ...custom, characteristicType: "Neznámý" }], types));
   const passes = vm.runInNewContext(`(${extract("measurementPasses", "updateToleranceStatus")})`, context);
-  assert.equal(passes(binary, "1"), true);
-  assert.equal(passes(binary, "0"), false);
+  assert.equal(passes(binary, "0"), true);
+  assert.equal(passes(binary, "1"), false);
   assert.equal(passes(binary, ""), null);
   assert.equal(passes(binary, "2"), null);
   assert.equal(passes(custom, "2"), true);
@@ -143,6 +145,13 @@ function checkCharacteristicTypes() {
 
   context.characteristicTypeK2009 = types;
   context.dfqSettings = defaultSettings.dfqSettings;
+  context.validateSettings = vm.runInNewContext(`(${extract("validateSettings", "createDfq")})`, context);
+  context.createDfqTypeSettings = vm.runInNewContext(`(${extract("createDfqTypeSettings", "validateDfqTypeSettings")})`, context);
+  context.validateDfqTypeSettings = vm.runInNewContext(`(${extract("validateDfqTypeSettings", "loadDfqTypeSettings")})`, context);
+  context.dfqTypeSettings = context.createDfqTypeSettings(context.dfqSettings, types);
+  context.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value = "atributivni";
+  context.dfqTypeSettings["Vlastní typ"].find((item) => item.code === "K2008/{i}").value = "ciselny";
+  context.dfqTypeSettings[binaryType].push({ code: "K0002/{i}", value: "attr", group: "result" });
   const placeholders = [...JSON.stringify(defaultSettings.dfqSettings).matchAll(/\{\{([a-zA-Z][a-zA-Z0-9]*)\}\}/g)];
   context.readHeaderValues = () => Object.fromEntries(placeholders.map((match) => [match[1], ""]));
   context.formatTimestamp = () => "2026-01-01/12:00:00";
@@ -152,6 +161,10 @@ function checkCharacteristicTypes() {
   assert.match(dfq, /K2009\/1 \r\n/);
   assert.match(dfq, /K2009\/2 999\r\n/);
   assert.match(dfq, /K0001\/1 1\r\n/);
+  assert.match(dfq, /K2008\/1 atributivni\r\n/);
+  assert.match(dfq, /K2008\/2 ciselny\r\n/);
+  assert.match(dfq, /K0002\/1 attr\r\n/);
+  assert.doesNotMatch(dfq, /K0002\/2 /);
   context.form.elements["value-1"].value = "0";
   assert.match(createDfq(readMeasurements(), new Date()), /K0001\/1 0\r\n/);
 
@@ -170,12 +183,14 @@ function checkCharacteristicTypes() {
     validateDfqSubfolderName: (value) => value,
     validateCharacteristicTypeK2009: validateTypes,
     validateCharacteristics,
-    validateSettings: () => {},
     migrateCharacteristicUnits: () => {},
-    migrateCharacteristicNominal: () => {},
-    migrateCharacteristicToleranceSettings: () => {},
-    migrateCharacteristicUnitSettings: () => {}
+    migrateCharacteristicNominal: () => {}
   });
+  context.migrateCharacteristicToleranceSettings = vm.runInNewContext(`(${extract("migrateCharacteristicToleranceSettings", "migrateCharacteristicUnitSettings")})`, context);
+  const unitStart = html.indexOf("function migrateCharacteristicUnitSettings(");
+  const unitEnd = html.indexOf("\n    const characteristicFields", unitStart);
+  assert.ok(unitStart >= 0 && unitEnd > unitStart);
+  context.migrateCharacteristicUnitSettings = vm.runInNewContext(`(${html.slice(unitStart, unitEnd)})`, context);
   context.characteristicTypeK2009 = defaults;
   const validateBackup = vm.runInNewContext(`(${extract("validateBackup", "persistDfqConfiguration")})`, context);
   const backup = {
@@ -190,7 +205,62 @@ function checkCharacteristicTypes() {
   delete invalidBackup.characteristicTypeK2009["Vlastní typ"];
   assert.throws(() => validateBackup(invalidBackup), /podporovaný typ/);
   const oldBackup = { ...structuredClone(backup), parts: [], selectedPartId: "", characteristicTypeK2009: legacy };
-  assert.equal(validateBackup(oldBackup).characteristicTypeK2009[binaryType], "");
+  oldBackup.dfqSettings.find((item) => item.code === "K2110/{i}").value = "42";
+  oldBackup.dfqSettings.find((item) => item.code === "K2009/{i}").value = "150";
+  oldBackup.dfqSettings.find((item) => item.code === "K2141/{i}").value = "custom-unit";
+  const restoredLegacy = validateBackup(oldBackup);
+  assert.equal(restoredLegacy.characteristicTypeK2009[binaryType], "");
+  assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value, "");
+  assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2110/{i}").value, "42");
+  assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2009/{i}").value, "150");
+  assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2141/{i}").value, "custom-unit");
+
+  const newBackup = { ...structuredClone(backup), version: 2, dfqTypeSettings: structuredClone(context.dfqTypeSettings) };
+  const restoredNew = validateBackup(structuredClone(newBackup));
+  assert.equal(restoredNew.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value, "atributivni");
+  assert.equal(restoredNew.dfqTypeSettings["Vlastní typ"].find((item) => item.code === "K2008/{i}").value, "ciselny");
+  const missingType = structuredClone(newBackup);
+  delete missingType.dfqTypeSettings[binaryType];
+  assert.throws(() => validateBackup(missingType), /typy charakteristik není platné/);
+  const badGroup = structuredClone(newBackup);
+  badGroup.dfqTypeSettings[binaryType][0].group = "header";
+  assert.throws(() => validateBackup(badGroup), /typy charakteristik není platné/);
+  const missingK2009 = structuredClone(newBackup);
+  delete missingK2009.characteristicTypeK2009;
+  assert.throws(() => validateBackup(missingK2009), /K2009 není platné/);
+  const exactBackup = structuredClone(newBackup);
+  exactBackup.dfqSettings.find((item) => item.code === "K1002").value = "";
+  exactBackup.dfqTypeSettings[binaryType].find((item) => item.code === "K2009/{i}").value = "150";
+  const exactRestored = validateBackup(exactBackup);
+  assert.equal(exactRestored.dfqSettings.find((item) => item.code === "K1002").value, "");
+  assert.equal(exactRestored.dfqTypeSettings[binaryType].find((item) => item.code === "K2009/{i}").value, "150");
+
+  const store = new Map([
+    ["shared", "old-shared"], ["types", "old-types"], ["filename", "old-name"],
+    ["k2009", "old-k2009"], ["subfolder", "old-subfolder"]
+  ]);
+  let failOnce = true;
+  Object.assign(context, {
+    DFQ_SHARED_SETTINGS_STORAGE_KEY: "shared",
+    DFQ_TYPE_SETTINGS_STORAGE_KEY: "types",
+    FILENAME_TEMPLATE_STORAGE_KEY: "filename",
+    CHARACTERISTIC_TYPE_K2009_STORAGE_KEY: "k2009",
+    DFQ_SUBFOLDER_NAME_STORAGE_KEY: "subfolder",
+    localStorage: {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => {
+        if (key === "k2009" && failOnce) {
+          failOnce = false;
+          throw new Error("storage failure");
+        }
+        store.set(key, value);
+      },
+      removeItem: (key) => store.delete(key)
+    }
+  });
+  const persist = vm.runInNewContext(`(${extract("persistDfqConfiguration", "persistPdfHeader")})`, context);
+  assert.throws(() => persist([], "new-name", types, "", context.dfqTypeSettings), /storage failure/);
+  assert.deepEqual([...store.values()], ["old-shared", "old-types", "old-name", "old-k2009", "old-subfolder"]);
 }
 
 checkCharacteristicTypes();

@@ -42,9 +42,13 @@ Open the settings with the **Settings** button. They are intended for managing l
 - **Header:** fill in the product details that should appear in the output files and the report.
 - **Characteristics:** set the number, name and type of each item. For numeric types, also set the unit and tolerance limits; the lower limit must not be higher than the upper limit. **Dimension OK / NOK** instead requires selecting the inspection result.
 - **Operator:** manage the shared list of names available when measuring.
-- **DFQ settings:** edit the K-field mapping, K2009 values, file name and DFQ target folder. Use **Add custom characteristic type** to add another numeric type and enter its K2009; confirm changes with **Save DFQ settings and file name**. An unused custom type can be removed. Custom types and their values are included in backups and retained when restoring default DFQ settings.
+- **DFQ settings:** under **DFQ field mappings**, edit fields shared by all types on the **Shared header** tab. On **By characteristic type**, select a type and edit its characteristic and result fields. Here you also configure K2009, the name template and DFQ destination. Save changes to all tabs and types with **Save DFQ settings and file name**. Mappings are initially copied from older settings and can then be edited independently.
 
-  K2009 for **Dimension OK / NOK** is initially empty and can be edited; an empty field is exported to DFQ as an empty value. OK is exported as **1**, NOK as **0**. With the default DFQ mapping, this type has a nominal value and both limits of **1**, and an empty unit. Before production use, verify the K2009 code, empty field, values and mapping against the receiving system's requirements.
+  Use **Add custom characteristic type** to add a numeric type. Its mapping is copied from the current Roughness mapping and can then be edited and saved separately. An unused custom type can be removed. Restoring defaults resets mappings for all types but retains custom types and their K2009 values.
+
+  K2009 for **Dimension OK / NOK** is initially empty and can be edited; an empty field is exported to DFQ as an empty value. OK is exported as **0**, NOK as **1**. The default nominal value and both limits are **0**, and the unit is empty. These defaults are not a validated specification for an attribute characteristic: configure its fields for the receiving system and test the output before use.
+
+  A backup includes the shared header, per-type mappings and K2009 values. Older backups can be imported; new backups with separate mappings cannot be imported into an older application version.
 - **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; you can check a change in the PDF preview.
 - **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
 

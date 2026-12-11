@@ -782,18 +782,17 @@ def administrator_pages(language):
                 p("DFQ fields and file naming", "SubTitle"),
                 p(
                     "In <b>Settings → DFQ settings</b>, review the mapping of "
-                    "application data to K fields, characteristic-type K2009 "
-                    "values and the filename template. The <code>{i}</code> "
-                    "placeholder represents each characteristic. Verify every "
-                    "mapping against the receiving system specification; do "
-                    "not guess field meanings. Add custom numeric types and "
-                    "their K2009 values here and save the DFQ settings. "
-                    "Dimension OK / NOK exports OK as 1, NOK as 0, with "
-                    "nominal value and both limits set to 1 and an empty unit. "
-                    "Its K2009 is initially empty; confirm whether the receiving "
-                    "system accepts an empty value or enter its approved code. "
-                    "Custom types and Dimension OK / NOK are not in the "
-                    "originally released 0.9.6 packages.",
+                    "application data to K fields, K2009 values and the filename "
+                    "template. Under <b>DFQ field mappings</b>, edit the shared "
+                    "header separately from characteristic and result fields "
+                    "for each selected type. Save all changes. The <code>{i}</code> "
+                    "placeholder represents each characteristic. A new custom "
+                    "numeric type copies the current Roughness mapping. "
+                    "Dimension OK / NOK exports OK as 0, NOK as 1, with default "
+                    "nominal value and limits of 0, an empty unit and empty K2009. "
+                    "These are not a validated attribute specification: configure "
+                    "and test the mapping against the receiving system. These "
+                    "features are not in the originally released 0.9.6 packages.",
                 ),
                 table(
                     ["Setting", "Check before release"],
@@ -850,7 +849,9 @@ def administrator_pages(language):
                 p(
                     "Use <b>Settings → Backup → Download backup</b> and store "
                     "the JSON file in an approved safe location. The backup "
-                    "contains part data, operators, DFQ/PDF settings and theme. "
+                    "contains part data, operators, the shared DFQ header, "
+                    "per-type mappings, DFQ/PDF settings and theme. New backups "
+                    "cannot be imported by older versions of the application. "
                     "It does not contain generated measurement files or the "
                     "selected target folders.",
                 ),
@@ -999,17 +1000,16 @@ def administrator_pages(language):
             p("Pole DFQ a název souboru", "SubTitle"),
             p(
                 "V <b>Nastavení → Nastavení DFQ</b> zkontrolujte mapování údajů "
-                "aplikace na pole K, hodnoty K2009 podle typu charakteristiky "
-                "a šablonu názvu souboru. Zástupný zápis <code>{i}</code> "
-                "označuje jednotlivé charakteristiky. Každé mapování ověřte "
-                "podle specifikace navazujícího systému; význam polí neodhadujte. "
-                "Zde můžete přidat vlastní číselné typy a jejich K2009 a nastavení "
-                "DFQ uložit. Rozměr OK / NOK exportuje OK jako 1 a NOK jako 0, "
-                "nominální hodnotu a obě meze jako 1 a prázdnou jednotku. "
-                "Jeho K2009 je výchozím stavem prázdné; ověřte, zda navazující "
-                "systém prázdnou hodnotu přijímá, nebo zadejte schválený kód. "
-                "Vlastní typy a Rozměr OK / NOK nejsou v původně vydaných "
-                "balíčcích 0.9.6.",
+                "aplikace na pole K, hodnoty K2009 a šablonu názvu souboru. "
+                "V části <b>Mapování polí DFQ</b> upravte společnou hlavičku "
+                "a zvlášť pole charakteristiky a výsledku pro každý vybraný typ. "
+                "Všechny změny uložte. Zápis <code>{i}</code> označuje jednotlivé "
+                "charakteristiky. Nový vlastní číselný typ převezme aktuální "
+                "mapování Drsnosti. Rozměr OK / NOK exportuje OK jako 0 a NOK "
+                "jako 1, výchozí nominální hodnotu a meze 0, prázdnou jednotku "
+                "a K2009. Nejde o ověřený předpis pro atributivní znak: "
+                "mapování nastavte a otestujte v navazujícím systému. Tyto funkce "
+                "nejsou v původně vydaných balíčcích 0.9.6.",
             ),
             table(
                 ["Nastavení", "Kontrola před uvolněním konfigurace"],
@@ -1065,7 +1065,9 @@ def administrator_pages(language):
             p(
                 "Použijte <b>Nastavení → Záloha → Stáhnout zálohu</b> a JSON "
                 "soubor uložte na schválené bezpečné místo. Záloha obsahuje "
-                "údaje dílů, obsluhy, nastavení DFQ/PDF a vzhled. Neobsahuje "
+                "údaje dílů, obsluhy, společnou hlavičku DFQ, mapování pro "
+                "jednotlivé typy, nastavení DFQ/PDF a vzhled. Nové zálohy nelze "
+                "importovat do starších verzí aplikace. Neobsahuje "
                 "vytvořené výsledné soubory ani vybrané cílové složky.",
             ),
             callout(
