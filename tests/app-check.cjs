@@ -144,7 +144,7 @@ function checkCharacteristicTypes() {
   assert.equal(readMeasurements()[0].value, "1");
 
   context.characteristicTypeK2009 = types;
-  context.dfqSettings = defaultSettings.dfqSettings;
+  context.dfqSettings = structuredClone(defaultSettings.dfqSettings);
   context.validateSettings = vm.runInNewContext(`(${extract("validateSettings", "createDfq")})`, context);
   context.createDfqTypeSettings = vm.runInNewContext(`(${extract("createDfqTypeSettings", "validateDfqTypeSettings")})`, context);
   context.validateDfqTypeSettings = vm.runInNewContext(`(${extract("validateDfqTypeSettings", "loadDfqTypeSettings")})`, context);
@@ -167,6 +167,17 @@ function checkCharacteristicTypes() {
   assert.doesNotMatch(dfq, /K0002\/2 /);
   context.form.elements["value-1"].value = "0";
   assert.match(createDfq(readMeasurements(), new Date()), /K0001\/1 0\r\n/);
+
+  const headerFirst = context.dfqSettings.findIndex((item) => item.code === "K1001");
+  const headerSecond = context.dfqSettings.findIndex((item) => item.code === "K1002");
+  [context.dfqSettings[headerFirst], context.dfqSettings[headerSecond]] = [context.dfqSettings[headerSecond], context.dfqSettings[headerFirst]];
+  const binaryFields = context.dfqTypeSettings[binaryType];
+  const typeFirst = binaryFields.findIndex((item) => item.code === "K2008/{i}");
+  const typeSecond = binaryFields.findIndex((item) => item.code === "K2009/{i}");
+  [binaryFields[typeFirst], binaryFields[typeSecond]] = [binaryFields[typeSecond], binaryFields[typeFirst]];
+  const orderedDfq = createDfq(readMeasurements(), new Date());
+  assert.ok(orderedDfq.indexOf("K1002 ") < orderedDfq.indexOf("K1001 "));
+  assert.ok(orderedDfq.indexOf("K2009/1 ") < orderedDfq.indexOf("K2008/1 "));
 
   Object.assign(context, {
     defaultCharacteristicTypeK2009: defaults,
@@ -215,8 +226,10 @@ function checkCharacteristicTypes() {
   assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2009/{i}").value, "150");
   assert.equal(restoredLegacy.dfqTypeSettings[binaryType].find((item) => item.code === "K2141/{i}").value, "custom-unit");
 
-  const newBackup = { ...structuredClone(backup), version: 2, dfqTypeSettings: structuredClone(context.dfqTypeSettings) };
+  const newBackup = { ...structuredClone(backup), version: 2, dfqSettings: structuredClone(context.dfqSettings), dfqTypeSettings: structuredClone(context.dfqTypeSettings) };
   const restoredNew = validateBackup(structuredClone(newBackup));
+  assert.equal(restoredNew.dfqSettings[headerFirst].code, "K1002");
+  assert.equal(restoredNew.dfqTypeSettings[binaryType][typeFirst].code, "K2009/{i}");
   assert.equal(restoredNew.dfqTypeSettings[binaryType].find((item) => item.code === "K2008/{i}").value, "atributivni");
   assert.equal(restoredNew.dfqTypeSettings["Vlastní typ"].find((item) => item.code === "K2008/{i}").value, "ciselny");
   const missingType = structuredClone(newBackup);

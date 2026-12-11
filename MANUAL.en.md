@@ -44,6 +44,8 @@ Open the settings with the **Settings** button. They are intended for managing l
 - **Operator:** manage the shared list of names available when measuring.
 - **DFQ settings:** under **DFQ field mappings**, edit fields shared by all types on the **Shared header** tab. On **By characteristic type**, select a type and edit its characteristic and result fields. Here you also configure K2009, the name template and DFQ destination. Save changes to all tabs and types with **Save DFQ settings and file name**. Mappings are initially copied from older settings and can then be edited independently.
 
+  Use the arrows beside K fields to change their order, then save the settings. In the export, K0100 is always first and result fields follow characteristic fields. The order is included in backups.
+
   Use **Add custom characteristic type** to add a numeric type. Its mapping is copied from the current Roughness mapping and can then be edited and saved separately. An unused custom type can be removed. Restoring defaults resets mappings for all types but retains custom types and their K2009 values.
 
   K2009 for **Dimension OK / NOK** is initially empty and can be edited; an empty field is exported to DFQ as an empty value. OK is exported as **0**, NOK as **1**. The default nominal value and both limits are **0**, and the unit is empty. These defaults are not a validated specification for an attribute characteristic: configure its fields for the receiving system and test the output before use.

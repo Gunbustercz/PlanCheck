@@ -44,6 +44,8 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 - **Obsluha:** spravujte společný seznam jmen dostupných při měření.
 - **Nastavení DFQ:** v části **Mapování polí DFQ** upravte na záložce **Společná hlavička** pole sdílená všemi typy. Na záložce **Podle typu charakteristiky** vyberte typ a nastavte jeho pole charakteristiky a výsledku. Zde také nastavíte K2009, šablonu názvu a cílovou složku DFQ. Změny všech záložek a typů uložte tlačítkem **Uložit nastavení DFQ a názvu souboru**. Mapování jednotlivých typů jsou při převodu staršího nastavení stejná, ale následně se upravují nezávisle.
 
+  Šipkami u polí K lze změnit jejich pořadí; změny je nutné uložit. V exportu zůstává K0100 vždy první a pole výsledků následují až za poli charakteristik. Pořadí je součástí zálohy.
+
   Tlačítkem **Přidat vlastní typ charakteristiky** založíte další číselný typ. Jeho mapování se zkopíruje z aktuálního nastavení typu Drsnost; poté je můžete samostatně upravit a uložit. Nepoužívaný vlastní typ lze odebrat. Obnovení výchozího nastavení vrátí mapování všech typů na výchozí hodnoty, ale ponechá vlastní typy a jejich K2009.
 
   Hodnota K2009 pro **Rozměr OK / NOK** je výchozím stavem prázdná a lze ji upravit; prázdné pole se zapíše do DFQ jako prázdná hodnota. Výsledek OK se exportuje jako **0**, NOK jako **1**. Výchozí nominální hodnota a obě meze jsou **0**, jednotka je prázdná. Jde o výchozí hodnoty, nikoli ověřený předpis pro atributivní znak: jeho pole nastavte podle navazujícího systému a výsledek před nasazením otestujte.

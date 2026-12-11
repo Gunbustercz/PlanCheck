@@ -196,6 +196,7 @@
     .setting-row .field { gap: 5px; }
     .setting-row label { font-size: .8rem; }
     .setting-row button { min-height: 40px; }
+    .setting-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .type-k-setting-row {
       display: grid;
       grid-template-columns: minmax(200px, 1fr) minmax(140px, .7fr) auto;
@@ -1528,6 +1529,7 @@
             <select id="dfq-type-selector"></select>
           </div>
           <p id="dfq-fields-hint" class="hint"></p>
+          <p class="hint">Pořadí polí měňte šipkami a uložte nastavení. Ve výstupu je K0100 vždy první a výsledky následují až za charakteristikami.</p>
           <div class="settings-toolbar">
             <button id="add-setting" class="secondary" type="button">Přidat pole K</button>
           </div>
@@ -3661,6 +3663,33 @@
         }
         groupWrapper.append(groupLabel, groupSelect);
 
+        const actions = document.createElement("div");
+        actions.className = "setting-actions";
+        for (const [direction, offset, symbol] of [["up", -1, "↑"], ["down", 1, "↓"]]) {
+          const moveButton = document.createElement("button");
+          moveButton.type = "button";
+          moveButton.className = "secondary";
+          moveButton.dataset.move = direction;
+          moveButton.textContent = symbol;
+          const label = direction === "up"
+            ? t("Posunout pole na řádku {0} nahoru", index + 1)
+            : t("Posunout pole na řádku {0} dolů", index + 1);
+          moveButton.setAttribute("aria-label", label);
+          moveButton.title = label;
+          moveButton.disabled = index + offset < 0 || index + offset >= currentSettings.length;
+          moveButton.addEventListener("click", () => {
+            syncDfqEditorDraft();
+            const current = dfqEditorTab === "header" ? dfqHeaderDraft : dfqTypeSettingsDraft[selectedDfqType];
+            const target = index + offset;
+            [current[index], current[target]] = [current[target], current[index]];
+            renderDfqFields();
+            const movedRow = settingsList.children[target];
+            const nextButton = movedRow.querySelector(`button[data-move="${direction}"]`);
+            (nextButton.disabled ? movedRow.querySelector(`button[data-move="${direction === "up" ? "down" : "up"}"]`) : nextButton).focus();
+          });
+          actions.append(moveButton);
+        }
+
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "danger";
@@ -3695,7 +3724,8 @@
           });
         });
 
-        row.append(codeField.wrapper, valueField.wrapper, groupWrapper, removeButton);
+        actions.append(removeButton);
+        row.append(codeField.wrapper, valueField.wrapper, groupWrapper, actions);
         settingsList.append(row);
       }
     }
