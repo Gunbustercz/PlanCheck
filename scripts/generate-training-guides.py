@@ -220,6 +220,7 @@ def callout(title, body, alert=False):
         [[p(title, "CalloutTitle")], [p(body, "CalloutBody")]],
         colWidths=[505],
         hAlign="LEFT",
+        splitByRow=0,
     )
     result.setStyle(
         TableStyle(
@@ -248,7 +249,7 @@ def table(headers, rows, widths, font_size=7.3):
     )
     data = [[Paragraph(value, styles["TableHead"]) for value in headers]]
     data.extend([[Paragraph(value, cell_style) for value in row] for row in rows])
-    result = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    result = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT", splitByRow=0)
     result.setStyle(
         TableStyle(
             [
@@ -1141,8 +1142,14 @@ def build_pdf(role, language, pages, output, title, subject):
     )
     story = []
     for index, content in enumerate(pages):
-        if index:
+        if index and (role != "administrator" or index == 1):
             story.append(PageBreak())
+        elif index:
+            story.append(Spacer(1, 6 * mm))
+        if role == "administrator":
+            for item in content:
+                if isinstance(item, Paragraph) and item.style.name in ("SectionTitle", "SubTitle"):
+                    item.keepWithNext = True
         story.extend(content)
     chrome = page_chrome(language, role)
     doc.build(story, onFirstPage=chrome, onLaterPages=chrome)
