@@ -1238,6 +1238,55 @@
       line-height: 1.2;
     }
     #measurement-page[data-touch-mode="on"] #status { bottom: 96px; }
+    .touch-keypad {
+      position: sticky;
+      bottom: 0;
+      margin-top: 16px;
+      padding: 12px;
+      background: #fff;
+      border: 1px solid #deddda;
+      border-radius: 12px;
+      box-shadow: 0 -2px 12px #241f310d;
+      z-index: 10;
+    }
+    .touch-keypad[hidden] { display: none; }
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+    .keypad-key {
+      min-height: 56px;
+      font-size: 1.4rem;
+      font-weight: 600;
+      border: 1px solid #c8c6c3;
+      border-radius: 9px;
+      background: #f0efed;
+      color: #241f31;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .keypad-key:active { background: #3584e4; color: #fff; border-color: #3584e4; }
+    .keypad-backspace { font-size: 1.2rem; }
+    .keypad-clear {
+      grid-column: span 2;
+    }
+    .keypad-enter {
+      grid-column: span 2;
+      background: #3584e4;
+      color: #fff;
+      border-color: #3584e4;
+    }
+    .keypad-enter:active { background: #1c71d8; border-color: #1c71d8; }
+    body[data-theme="dark"] .touch-keypad { background: #203244; border-color: #587087; box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.4); }
+    body[data-theme="dark"] .keypad-key { background: #2a4054; border-color: #6a8194; color: #f3f7fb; }
+    body[data-theme="dark"] .keypad-key:active { background: #3584e4; color: #fff; border-color: #3584e4; }
+    body[data-theme="dark"] .keypad-enter { background: #3584e4; color: #fff; border-color: #3584e4; }
+    body[data-theme="dark"] .keypad-enter:active { background: #1c71d8; border-color: #1c71d8; }
   </style>
 </head>
 <body>
@@ -1411,6 +1460,24 @@
           <button type="submit">Potvrdit výsledky</button>
         </div>
       </form>
+      <div id="touch-keypad" class="touch-keypad" hidden>
+        <div class="keypad-grid">
+          <button type="button" class="keypad-key" data-key="1">1</button>
+          <button type="button" class="keypad-key" data-key="2">2</button>
+          <button type="button" class="keypad-key" data-key="3">3</button>
+          <button type="button" class="keypad-key" data-key="4">4</button>
+          <button type="button" class="keypad-key" data-key="5">5</button>
+          <button type="button" class="keypad-key" data-key="6">6</button>
+          <button type="button" class="keypad-key" data-key="7">7</button>
+          <button type="button" class="keypad-key" data-key="8">8</button>
+          <button type="button" class="keypad-key" data-key="9">9</button>
+          <button type="button" class="keypad-key keypad-comma" data-key="," aria-label="Desetinná čárka">,</button>
+          <button type="button" class="keypad-key" data-key="0">0</button>
+          <button type="button" class="keypad-key keypad-backspace" data-key="backspace" aria-label="Smazat znak">⌫</button>
+          <button type="button" class="keypad-key keypad-clear" data-key="clear" aria-label="Vymazat hodnotu">C</button>
+          <button type="button" class="keypad-key keypad-enter" data-key="enter" aria-label="Další charakteristika">↵ Další</button>
+        </div>
+      </div>
     </section>
 
     <section id="settings-page" hidden>
@@ -1708,7 +1775,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "1.0.1";
+    const APP_VERSION = "1.0.2";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -1759,6 +1826,18 @@
     const touchModeButton = document.querySelector("#toggle-touch-mode");
     const touchModeStatus = document.querySelector("#touch-mode-status");
     const TOUCH_MODE_STORAGE_KEY = "plancheck-touch-mode";
+    const touchKeypad = document.querySelector("#touch-keypad");
+    let keypadTargetInput = null;
+
+    function updateKeypadVisibility() {
+      const touchOn = measurementPage.dataset.touchMode === "on";
+      if (!touchOn || !keypadTargetInput || !keypadTargetInput.isConnected) {
+        touchKeypad.hidden = true;
+        keypadTargetInput = null;
+        return;
+      }
+      touchKeypad.hidden = false;
+    }
 
     function setTouchMode(enabled, persist = true) {
       if (persist) {
@@ -1774,10 +1853,71 @@
       measurementPage.dataset.touchMode = enabled ? "on" : "off";
       touchModeButton.setAttribute("aria-pressed", String(enabled));
       touchModeButton.querySelector("span").textContent = enabled ? t("Zapnuto") : t("Vypnuto");
+      if (typeof updateKeypadVisibility === "function") {
+        updateKeypadVisibility();
+      }
     }
 
     setTouchMode(localStorage.getItem(TOUCH_MODE_STORAGE_KEY) === "on", false);
     touchModeButton.addEventListener("click", () => setTouchMode(measurementPage.dataset.touchMode !== "on"));
+
+    function moveToNextMeasurementField(currentInput) {
+      const valueInputs = Array.from(measurements.querySelectorAll('[name^="value-"]'));
+      const currentPosition = valueInputs.indexOf(currentInput);
+      if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
+        valueInputs[currentPosition + 1].focus();
+      }
+    }
+
+    function handleKeypadInput(key) {
+      if (!keypadTargetInput) return;
+      if (key === "backspace") {
+        keypadTargetInput.value = keypadTargetInput.value.slice(0, -1);
+      } else if (key === "clear") {
+        keypadTargetInput.value = "";
+      } else if (key === "enter") {
+        moveToNextMeasurementField(keypadTargetInput);
+        return;
+      } else {
+        keypadTargetInput.value += key;
+      }
+      keypadTargetInput.dispatchEvent(new Event("input", { bubbles: true }));
+      keypadTargetInput.focus();
+    }
+
+    touchKeypad.addEventListener("click", (event) => {
+      const keyButton = event.target.closest(".keypad-key");
+      if (!keyButton) return;
+      event.preventDefault();
+      handleKeypadInput(keyButton.dataset.key);
+    });
+
+    measurements.addEventListener("focusin", (event) => {
+      if (event.target.matches('[name^="value-"]') && event.target.tagName === "INPUT") {
+        keypadTargetInput = event.target;
+        updateKeypadVisibility();
+      }
+    });
+
+    measurements.addEventListener("focusout", (event) => {
+      if (event.target === keypadTargetInput) {
+        setTimeout(() => {
+          if (document.activeElement !== keypadTargetInput && !touchKeypad.contains(document.activeElement)) {
+            keypadTargetInput = null;
+            updateKeypadVisibility();
+          }
+        }, 0);
+      }
+    });
+
+    document.addEventListener("click", (event) => {
+      if (touchKeypad.hidden) return;
+      if (!touchKeypad.contains(event.target) && !event.target.matches('#measurements [name^="value-"]')) {
+        keypadTargetInput = null;
+        updateKeypadVisibility();
+      }
+    });
+
     const settingsPage = document.querySelector("#settings-page");
     const pdfPreviewUrls = new WeakMap();
     let pdfPreviewRefreshTimer = null;
@@ -1819,7 +1959,7 @@
     // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě.
     const storedHeaderText = (value) => [DEFAULT_PDF_HEADER_TITLE, DEFAULT_PDF_HEADER_SUBTITLE].find((text) => t(text) === value) ?? value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "1.0.1";
+    const APPLICATION_VERSION = "1.0.2";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
