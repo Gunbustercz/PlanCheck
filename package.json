@@ -1,6 +1,6 @@
 {
   "name": "plancheck",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "author": "Gunbustercz",
   "main": "main.cjs",

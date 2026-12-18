@@ -1,6 +1,6 @@
 # User Guide – PlanCheck
 
-Version 1.0.3
+Version 1.0.4
 
 ## 1. What the application is for
 
@@ -88,7 +88,11 @@ In addition to the regular functions, the top bar offers:
 
 The application is bilingual – Czech and English. Switch the language with the globe button (**EN** / **CS**) on the right side of the top bar. The choice is saved and also applies the next time the application starts. The switch affects the whole application, including windows, messages, this manual and the generated PDF report. A measurement in progress is preserved when switching, but unsaved changes in the settings are not. Part names, operators and other data you enter are not translated.
 
-## 4.4 Measurement archive (History)
+## 4.4 Measurement history and analysis
+
+Every confirmed measurement is automatically saved to the measurement archive and shown on the **History** page — measurement list for the selected part, measurement detail and analysis. From the measurement detail you can directly **create a PDF report** (*Create PDF report* button) or delete the measurement. In the analysis chart, measured values are drawn over time with the tolerance band, nominal value and limits; the X axis shows the measurement number (1, 2, 3…) and the Y axis automatically adapts to the tolerance with rounded values.
+
+## 4.5 Measurement archive location
 
 Every confirmed measurement is automatically saved as a JSON file into the measurement archive. By default the archive is stored in the **Documents/PlanCheck/measurements** folder of the user who installed the application (the application folder, e.g. Program Files, is not writable). You can choose a custom archive folder in **Settings → Backup → Measurement archive folder (History)**; restore the default location with the **Use default folder** button. In a browser without Electron, measurements are stored locally in the browser's storage.
 

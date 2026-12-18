@@ -88,6 +88,11 @@ assert.match(main, /DIRECTORY_KINDS = new Set\(\[[^\]]*"measurements"/, "Nastave
 assert.match(html, /id="choose-measurements-directory"/, "Nastavení musí obsahovat výběr složky archivu měření.");
 assert.match(html, /id="reset-measurements-directory"/, "Nastavení musí obsahovat obnovu výchozí složky měření.");
 assert.match(html, /#history-page \.settings-tab-group \{ grid-template-columns: minmax\(0, 1fr\); \}/, "Taby historie musí být na plnou šířku (ne v úzkém sloupci).");
+assert.match(html, /\.toggle-field input\.switch\s*\{[^}]*min-height: 0/, "Přepínač musí mít min-height: 0 (jinak je z něj kolečko).");
+assert.match(html, /#measurement-detail-modal \.preview-dialog \{ width: min\(980px/, "Detail měření musí mít širší okno, aby tabulka nepřetékala.");
+assert.match(html, /id="create-pdf-from-history"/, "Detail měření v historii musí umožnit vytvořit PDF protokol.");
+assert.match(html, /function niceStep\(/, "Graf analýzy musí mít algoritmus na hezké hodnoty osy Y.");
+assert.match(html, /fillText\(String\(index \+ 1\)/, "Osa X grafu musí ukazovat čísla měření (1,2,3…).");
 assert.match(html, /GENERATE_DFQ_STORAGE_KEY, data\.generateDfq/, "Záloha musí obsahovat přepínač generování DFQ.");
 assert.match(html, /GENERATE_PDF_STORAGE_KEY, data\.generatePdf/, "Záloha musí obsahovat přepínač generování PDF.");
 assert.match(html, /drawBrandLogo = \(context/, "PDF musí používat logo aplikace.");

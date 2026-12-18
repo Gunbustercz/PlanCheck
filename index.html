@@ -200,6 +200,8 @@
       flex: none;
       width: 44px;
       height: 24px;
+      min-height: 0;
+      padding: 0;
       margin: 0;
       border: none;
       border-radius: 999px;
@@ -396,6 +398,8 @@
     }
     .preview-dialog-header h2 { margin: 0; }
     .about-dialog { width: min(620px, 94vw); display: grid; grid-template-rows: auto; gap: 14px; }
+    #measurement-detail-modal .preview-dialog { width: min(980px, 96vw); }
+    #measurement-detail-content { overflow-x: auto; min-width: 0; }
     .about-dialog p { margin: 0; }
     .about-details { display: grid; gap: 8px; padding: 14px; border: 1px solid #d8e0e8; border-radius: 8px; }
     .about-details strong { color: #164b78; }
@@ -1952,8 +1956,10 @@
       </div>
       <div id="measurement-detail-content"></div>
       <div class="settings-toolbar">
+        <button id="create-pdf-from-history" type="button" data-i18n="createPdfFromHistory">Vytvořit PDF protokol</button>
         <button id="delete-measurement" class="danger" type="button" data-i18n="deleteMeasurement">Smazat z historie</button>
       </div>
+      <p id="measurement-detail-status" class="hint" role="status" aria-live="polite"></p>
     </div>
   </section>
 
@@ -2019,7 +2025,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "1.0.3";
+    const APP_VERSION = "1.0.4";
     document.querySelector("#about-version").textContent = APP_VERSION;
 
     let settingsToastTimeout;
@@ -2207,7 +2213,7 @@
     // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě.
     const storedHeaderText = (value) => [DEFAULT_PDF_HEADER_TITLE, DEFAULT_PDF_HEADER_SUBTITLE].find((text) => t(text) === value) ?? value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "1.0.3";
+    const APPLICATION_VERSION = "1.0.4";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -5658,6 +5664,51 @@
     document.querySelector("#close-measurement-detail").addEventListener("click", () => {
       document.querySelector("#measurement-detail-modal").hidden = true;
     });
+    document.querySelector("#create-pdf-from-history").addEventListener("click", async () => {
+      const detailStatus = document.querySelector("#measurement-detail-status");
+      if (!detailRecord) {
+        return;
+      }
+      try {
+        detailStatus.className = "hint";
+        detailStatus.textContent = t("Vytvářím PDF protokol…");
+        const snapshot = Array.isArray(detailRecord.characteristics) ? detailRecord.characteristics : [];
+        const rows = snapshot.map((characteristic, offset) => {
+          const index = offset + 1;
+          const result = (detailRecord.results || []).find((entry) => entry.number && entry.number === characteristic.number)
+            || (detailRecord.results || [])[offset]
+            || null;
+          const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+          return {
+            ...characteristic,
+            index,
+            tolerance: binary ? "" : `${characteristic.lowerLimit}–${characteristic.upperLimit}`,
+            value: result ? String(result.value) : ""
+          };
+        });
+        const parsedDate = new Date(detailRecord.savedAt);
+        const createdAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+        const headerOverride = {
+          ...(detailRecord.header || {}),
+          partName: detailRecord.partName || detailRecord.header?.partName || "",
+          operator: detailRecord.operator || "",
+          serialNumber: detailRecord.serialNumber || ""
+        };
+        const pdfBlob = await createPdf(rows, createdAt, headerOverride);
+        const pdfFilename = createPdfFilename(createdAt);
+        const savedToDirectory = await saveToSelectedDirectory(pdfBlob, pdfFilename, pdfTargetDirectory, "pdf");
+        if (!savedToDirectory) {
+          downloadBlob(pdfBlob, pdfFilename);
+        }
+        detailStatus.className = "hint success";
+        detailStatus.textContent = savedToDirectory
+          ? t("Protokol PDF byl uložen do složky „{0}“.", pdfTargetDirectory.name)
+          : t("Protokol PDF byl stažen.");
+      } catch (error) {
+        detailStatus.className = "hint error";
+        detailStatus.textContent = t("PDF protokol se nepodařilo vytvořit: {0}", error.message);
+      }
+    });
     document.querySelector("#delete-measurement").addEventListener("click", async () => {
       if (!detailSource) {
         return;
@@ -5861,17 +5912,53 @@
       const plotHeight = height - margin.top - margin.bottom;
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
       const values = points.map((point) => point.value ?? 0);
-      let yMin = binary ? -0.1 : Math.min(limits.lower ?? Infinity, ...values);
-      let yMax = binary ? 1.1 : Math.max(limits.upper ?? -Infinity, ...values);
-      if (!Number.isFinite(yMin)) yMin = Math.min(...values);
-      if (!Number.isFinite(yMax)) yMax = Math.max(...values);
-      if (yMax - yMin < 1e-9) {
-        yMax += 0.5;
-        yMin -= 0.5;
+      // Pěkné hodnoty na ose Y: rozsah podle tolerance a naměřených hodnot,
+      // zaokrouhlený na "hezký" krok (1/2/2.5/5 × 10^n) tak, aby bylo cca 4–6 dílků.
+      function niceCeil(value, step) {
+        return Math.ceil(value / step - 1e-9) * step;
       }
-      const padding = (yMax - yMin) * 0.08;
-      yMin -= padding;
-      yMax += padding;
+      function niceFloor(value, step) {
+        return Math.floor(value / step + 1e-9) * step;
+      }
+      function niceStep(range, targetTicks = 5) {
+        const raw = range / targetTicks;
+        const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+        for (const factor of [1, 2, 2.5, 5, 10]) {
+          if (factor * magnitude >= raw) {
+            return factor * magnitude;
+          }
+        }
+        return 10 * magnitude;
+      }
+      let yMin;
+      let yMax;
+      if (binary) {
+        yMin = -0.1;
+        yMax = 1.1;
+      } else {
+        let lo = Math.min(limits.lower ?? Infinity, ...values);
+        let hi = Math.max(limits.upper ?? -Infinity, ...values);
+        if (!Number.isFinite(lo)) lo = Math.min(...values);
+        if (!Number.isFinite(hi)) hi = Math.max(...values);
+        if (hi - lo < 1e-9) {
+          hi += 0.5;
+          lo -= 0.5;
+        }
+        const padding = (hi - lo) * 0.12;
+        lo -= padding;
+        hi += padding;
+        const step = niceStep(hi - lo, 5);
+        yMin = niceFloor(lo, step);
+        yMax = niceCeil(hi, step);
+        if (yMax - yMin < 1e-9) {
+          yMax = yMin + step;
+        }
+      }
+      const yStep = niceStep(yMax - yMin, 5);
+      const yTicks = [];
+      for (let value = yMin; value <= yMax + yStep * 1e-6; value += yStep) {
+        yTicks.push(Number(value.toPrecision(12)));
+      }
       const xAt = (index) => margin.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
       const yAt = (value) => margin.top + plotHeight - ((value - yMin) / (yMax - yMin)) * plotHeight;
       if (!binary && Number.isFinite(limits.lower) && Number.isFinite(limits.upper)) {
@@ -5879,8 +5966,7 @@
         ctx.fillRect(margin.left, yAt(limits.upper), plotWidth, Math.max(1, yAt(limits.lower) - yAt(limits.upper)));
       }
       ctx.font = "11px system-ui, sans-serif";
-      for (let tick = 0; tick <= 5; tick++) {
-        const value = yMin + (tick / 5) * (yMax - yMin);
+      for (const value of yTicks) {
         const yy = yAt(value);
         ctx.strokeStyle = gridColor;
         ctx.beginPath();
@@ -5901,8 +5987,10 @@
       const labelIndexes = points.length === 1 ? [0] : [0, Math.floor((points.length - 1) / 2), points.length - 1];
       for (const index of labelIndexes) {
         ctx.fillStyle = textColor;
-        ctx.fillText(formatHistoryDate(points[index].savedAt).slice(0, 16), xAt(index), margin.top + plotHeight + 18);
+        ctx.fillText(String(index + 1), xAt(index), margin.top + plotHeight + 18);
       }
+      ctx.fillStyle = textColor;
+      ctx.fillText(t("č. měření"), margin.left + plotWidth / 2, margin.top + plotHeight + 34);
       if (!binary && Number.isFinite(limits.nominal)) {
         ctx.strokeStyle = dark ? "#8fc4ef" : "#164b78";
         ctx.setLineDash([6, 4]);

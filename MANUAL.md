@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 1.0.3
+Verze 1.0.4
 
 ## 1. K čemu aplikace slouží
 
@@ -88,7 +88,11 @@ V horní liště jsou kromě běžných funkcí dostupné:
 
 Aplikace je dvojjazyčná – česky a anglicky. Jazyk přepnete tlačítkem se zeměkoulí (**EN** / **CS**) v pravé části horní lišty. Volba se uloží a platí i po dalším spuštění. Přepnutí se týká celé aplikace včetně oken, hlášení, tohoto manuálu a vytvářeného PDF protokolu. Rozepsané měření se při přepnutí zachová, neuložené změny v nastavení nikoli. Názvy dílů, obsluhy a další vámi zadané údaje se nepřekládají.
 
-## 4.4 Archiv měření (Historie)
+## 4.4 Historie měření a analýza
+
+Každé potvrzené měření se automaticky ukládá do archivu měření a zobrazí se na stránce **Historie** — seznam měření vybraného dílu, detail měření a analýza. Z detailu měření lze přímo **vytvořit PDF protokol** (tlačítko *Vytvořit PDF protokol*) nebo měření smazat. V grafu analýzy jsou naměřené hodnoty vykresleny v čase s tolerančním pásmem, nominálem a mezemi; osa X ukazuje pořadové číslo měření (1, 2, 3…) a osa Y se automaticky přizpůsobí toleranci na zaokrouhlené hodnoty.
+
+## 4.5 Archiv měření — umístění
 
 Každé potvrzené měření se automaticky ukládá jako JSON soubor do archivu měření. Ve výchozím nastavení se archiv ukládá do složky **Dokumenty/PlanCheck/measurements** uživatele, který aplikaci nainstaloval (do složky aplikace, např. Program Files, nelze zapisovat). Vlastní složku archivu vyberete v **Nastavení → Záloha → Složka archivu měření (Historie)**; výchozí umístění obnovíte tlačítkem **Použít výchozí složku**. V prohlížeči bez Electronu se měření ukládají lokálně do úložiště prohlížeče.
 
