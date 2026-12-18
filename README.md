@@ -110,8 +110,9 @@ npm run portable   # portable ZIP (po dist:win)
 
 | Soubor | Účel |
 |---|---|
-| `index.html` | Celé uživatelské rozhraní a logika aplikace |
+| `index.html` | Uživatelské rozhraní (markup + styly), logika je v modulech níže |
 | `i18n.js` | Slovník a překladové funkce (čeština je zdrojový jazyk, angličtina je ve slovníku `EN`) |
+| `js/` | Logika aplikace rozdělená do modulů: `boot`, `state`, `parts`, `settings-load`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (načítají se v tomto pořadí) |
 | `main.cjs` / `preload.cjs` | Hlavní proces Electronu, souborové operace, aktualizace |
 | `MANUAL.md`, `MANUAL.en.md` | Uživatelský návod (CS / EN) |
 | `tests/app-check.cjs` | Automatická kontrola, včetně úplnosti překladů |
@@ -217,8 +218,9 @@ npm run portable   # portable ZIP (after dist:win)
 
 | File | Purpose |
 |---|---|
-| `index.html` | The whole user interface and application logic |
+| `index.html` | User interface (markup + styles); logic lives in the modules below |
 | `i18n.js` | Dictionary and translation helpers (Czech is the source language, English lives in the `EN` dictionary) |
+| `js/` | Application logic split into modules: `boot`, `state`, `parts`, `settings-load`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (loaded in this order) |
 | `main.cjs` / `preload.cjs` | Electron main process, file operations, updates |
 | `MANUAL.md`, `MANUAL.en.md` | User guide (CS / EN) |
 | `tests/app-check.cjs` | Automated check, including translation completeness |
