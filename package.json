@@ -2,6 +2,7 @@
   "name": "plancheck",
   "version": "1.0.3",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
+  "author": "Gunbustercz",
   "main": "main.cjs",
   "private": true,
   "license": "GPL-3.0-only",
