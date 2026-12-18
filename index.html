@@ -5287,6 +5287,12 @@
         updateStatus.textContent = result.message;
         if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?", result.version))) {
           updateStatus.textContent = t("Stahuji portable aktualizaci…");
+          if (window.electronAPI?.onUpdateProgress) {
+            openUpdateModal(t("Stahování portable aktualizace {0}…", result.version));
+            setUpdateProgress({ percent: 0, transferred: 0, total: 0 });
+            downloadUpdateButton.hidden = true;
+            installUpdateButton.hidden = true;
+          }
           await window.electronAPI.downloadPortableUpdate(result.version);
         }
       } catch (error) {

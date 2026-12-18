@@ -110,7 +110,7 @@ Před aktualizací dokončete měření a vytvořte zálohu mimo složku aplikac
 
 ### Portable verze 0.9.6 a novější
 
-V **O aplikaci** zvolte **Zkontrolovat aktualizace**. Pokud je dostupná novější verze s bezpečným portable balíčkem, potvrďte stažení a restart. Neuložené údaje se při zavření ztratí. Aktualizátor ověří balíček a potřebuje dostatek místa na kopii celé složky aplikace. Při chybě se pokusí obnovit původní verzi; po potvrzeném spuštění nové verze původní kopii odstraní. Chybové hlášení nepřehlížejte a v případě potřeby postupujte podle něj nebo aktualizujte ručně. Samostatnou zálohu uchovávejte i nadále.
+V **O aplikaci** zvolte **Zkontrolovat aktualizace**. Pokud je dostupná novější verze s bezpečným portable balíčkem, potvrďte stažení a restart. Během stahování balíčku se zobrazuje průběh stahování. Neuložené údaje se při zavření ztratí. Aktualizátor ověří balíček a potřebuje dostatek místa na kopii celé složky aplikace. Při chybě se pokusí obnovit původní verzi; po potvrzeném spuštění nové verze původní kopii odstraní. Chybové hlášení nepřehlížejte a v případě potřeby postupujte podle něj nebo aktualizujte ručně. Samostatnou zálohu uchovávejte i nadále.
 
 ### Instalovaná verze a Flatpak
 

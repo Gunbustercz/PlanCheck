@@ -110,7 +110,7 @@ Before updating, complete the measurement and create a backup outside the applic
 
 ### Portable versions 0.9.6 and later
 
-Open **About** and click **Check for updates**. If a newer version with a safe portable package is available, confirm the download and restart. Unsaved data will be lost when the application closes. The updater verifies the package and needs enough space for a copy of the entire application folder. On failure it attempts to restore the previous version; after the new version confirms startup it removes the old copy. Do not ignore error messages; follow their instructions or update manually if needed. Continue keeping separate backups.
+Open **About** and click **Check for updates**. If a newer version with a safe portable package is available, confirm the download and restart. A download progress bar is shown while the package is being downloaded. Unsaved data will be lost when the application closes. The updater verifies the package and needs enough space for a copy of the entire application folder. On failure it attempts to restore the previous version; after the new version confirms startup it removes the old copy. Do not ignore error messages; follow their instructions or update manually if needed. Continue keeping separate backups.
 
 ### Installed version and Flatpak
 

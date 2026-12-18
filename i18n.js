@@ -452,6 +452,7 @@
     "Restartovat a nainstalovat": "Restart and install",
     "Průběh stahování aktualizace": "Update download progress",
     "Stahování aktualizace…": "Downloading the update…",
+    "Stahování portable aktualizace {0}…": "Downloading portable update {0}…",
     "Staženo {0} % ({1} z {2})": "Downloaded {0}% ({1} of {2})",
     "Staženo 100 %.": "Downloaded 100%.",
     "Aktualizaci se nepodařilo stáhnout: {0}": "The update could not be downloaded: {0}",

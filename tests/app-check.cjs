@@ -80,6 +80,8 @@ assert.match(html, /id="generate-pdf"/, "Nastavení PDF musí obsahovat přepín
 assert.match(html, /id="update-progress"/, "Aplikace musí obsahovat ukazatel průběhu stahování aktualizace.");
 assert.match(html, /onUpdateProgress/, "Aplikace musí ošetřovat průběh stahování aktualizace.");
 assert.match(main, /download-progress/, "Electron musí předávat průběh stahování aktualizace.");
+assert.match(main, /updates:progress/, "Electron musí posílat průběh stahování (updates:progress).");
+assert.match(main, /async function downloadPortableUpdate[\s\S]*?updates:progress/, "Portable aktualizace musí hlásit průběh stahování ZIP.");
 assert.match(preload, /onUpdateProgress/, "Preload musí zpřístupnit průběh stahování aktualizace.");
 assert.match(html, /GENERATE_DFQ_STORAGE_KEY, data\.generateDfq/, "Záloha musí obsahovat přepínač generování DFQ.");
 assert.match(html, /GENERATE_PDF_STORAGE_KEY, data\.generatePdf/, "Záloha musí obsahovat přepínač generování PDF.");

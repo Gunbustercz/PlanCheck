@@ -339,7 +339,22 @@ async function downloadPortableUpdate(latestVersion) {
     const checksum = (await fetchText(`${zipUrl}.sha256`)).trim();
     if (!/^[a-f0-9]{64}$/.test(checksum)) throw new Error(L("Kontrolní součet portable aktualizace je neplatný."));
     const zipPath = path.join(tempDirectory, "plancheck-update.zip");
-    await pipeline(await getResponse(zipUrl), require("node:fs").createWriteStream(zipPath));
+    const zipResponse = await getResponse(zipUrl);
+    const zipTotal = Number(zipResponse.headers["content-length"]) || 0;
+    let zipTransferred = 0;
+    mainWindow?.webContents.send("updates:progress", { percent: 0, transferred: 0, total: zipTotal, bytesPerSecond: 0 });
+    await pipeline(zipResponse, require("node:fs").createWriteStream(zipPath), async (source) => {
+      for await (const chunk of source) {
+        zipTransferred += chunk.length;
+        mainWindow?.webContents.send("updates:progress", {
+          percent: zipTotal > 0 ? (zipTransferred / zipTotal) * 100 : 0,
+          transferred: zipTransferred,
+          total: zipTotal,
+          bytesPerSecond: 0
+        });
+      }
+    });
+    mainWindow?.webContents.send("updates:progress", { percent: 100, transferred: zipTransferred, total: zipTransferred, bytesPerSecond: 0 });
     if (await hashFile(zipPath) !== checksum) throw new Error(L("Kontrola stažené portable aktualizace selhala."));
 
     const extractDirectory = path.join(tempDirectory, "extracted");
