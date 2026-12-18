@@ -32,6 +32,38 @@ for (const file of ["i18n.js", ...jsFiles]) {
 }
 assert.ok(!inlineScript, "Hlavní logika nesmí být inline v index.html.");
 assert.match(htmlSource, /<script src="js\/app\.js"><\/script>/, "index.html musí načítat js/app.js jako poslední modul.");
+
+// Regrese: všechny skripty musí jít spustit ve sdíleném kontextu ve stejném pořadí,
+// v jakém je načítá index.html (jinak hrozí TDZ chyby mezi moduly).
+{
+  const stub = new Proxy(function () {}, {
+    get(target, prop) { if (prop === Symbol.toPrimitive) return () => ""; return stub; },
+    apply() { return stub; },
+    set() { return true; },
+  });
+  const sharedContext = vm.createContext({
+    document: stub, localStorage: stub, sessionStorage: stub, navigator: stub, indexedDB: stub,
+    location: stub, history: stub, Image: stub, MutationObserver: stub, ResizeObserver: stub,
+    structuredClone: (value) => JSON.parse(JSON.stringify(value)),
+    fetch: () => Promise.resolve(stub), console, setTimeout, clearTimeout,
+    URL, Blob: stub, FileReader: stub, crypto: stub,
+    addEventListener: () => {}, removeEventListener: () => {},
+    matchMedia: () => stub, getComputedStyle: () => stub,
+    requestAnimationFrame: (cb) => setTimeout(cb, 0),
+    devicePixelRatio: 1, innerWidth: 1280, innerHeight: 900,
+  });
+  sharedContext.window = sharedContext;
+  sharedContext.self = sharedContext;
+  const loadOrder = [...htmlSource.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  assert.ok(loadOrder.length > 0, "index.html musí načítat externí skripty.");
+  for (const file of loadOrder) {
+    const source = fs.readFileSync(path.join(root, file), "utf8");
+    assert.doesNotThrow(
+      () => vm.runInContext(source, sharedContext, { filename: file }),
+      `Skript ${file} musí jít spustit ve sdíleném kontextu po předchozích modulech (pořadí v index.html).`,
+    );
+  }
+}
 assert.doesNotMatch(html, /settings-password|exportUnlocked|pendingProtectedTab/, "Nastavení nesmí být chráněné heslem.");
 assert.doesNotMatch(main, /SETTINGS_PASSWORD_HASH|verifySettingsPassword|settings:verifyPassword/, "Electron nesmí ověřovat heslo nastavení.");
 assert.doesNotMatch(fs.readFileSync(path.join(root, "preload.cjs"), "utf8"), /verifySettingsPassword/, "Preload nesmí zpřístupňovat ověření hesla.");
