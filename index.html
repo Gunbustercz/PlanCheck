@@ -182,6 +182,24 @@
     #status.error { border-color: #a32121; }
     .actions { position: fixed; right: max(18px, calc((100vw - 1120px) / 2)); bottom: 18px; z-index: 1; }
     .settings-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+    .toggle-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid #d8e0e8;
+      border-radius: 10px;
+      background: #f7f9fb;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .toggle-field input { width: 20px; height: 20px; accent-color: #3584e4; cursor: pointer; flex: none; }
+    .toggle-field .toggle-text { display: grid; gap: 2px; }
+    .toggle-field .toggle-title { font-weight: 600; }
+    .toggle-field .toggle-hint { color: #526170; font-size: .9rem; }
+    body[data-theme="dark"] .toggle-field { background: #1d2c3f; border-color: #4a6076; }
+    body[data-theme="dark"] .toggle-field .toggle-hint { color: #a9bccb; }
     .settings-list { display: grid; gap: 10px; }
     .setting-row {
       display: grid;
@@ -327,6 +345,26 @@
     }
     .kofi-donate-link:hover { background: #ad293e; }
     .kofi-donate-link:focus-visible { outline: 3px solid #17212b; outline-offset: 3px; }
+    .update-dialog { width: min(560px, 94vw); display: grid; grid-template-rows: auto; gap: 14px; }
+    .update-body { display: grid; gap: 14px; }
+    .update-modal-message { margin: 0; font-size: 1.05rem; }
+    .update-progress { display: grid; gap: 8px; }
+    .update-progress-track {
+      height: 14px;
+      border-radius: 999px;
+      background: #e3e7ec;
+      border: 1px solid #cfd6dd;
+      overflow: hidden;
+    }
+    .update-progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4a92ec 0%, #1c71d8 100%);
+      transition: width 200ms ease;
+    }
+    body[data-theme="dark"] .update-progress-track { background: #16222f; border-color: #4a6076; }
+    body[data-theme="dark"] .update-progress-bar { background: linear-gradient(90deg, #3584e4 0%, #5b9def 100%); }
     #text-prompt-dialog {
       width: min(440px, 94vw);
       max-width: none;
@@ -1242,51 +1280,70 @@
       position: sticky;
       bottom: 0;
       margin-top: 16px;
-      padding: 12px;
-      background: #fff;
-      border: 1px solid #deddda;
-      border-radius: 12px;
-      box-shadow: 0 -2px 12px #241f310d;
+      padding: 14px;
+      background: linear-gradient(180deg, #ffffff 0%, #f4f5f7 100%);
+      border: 1px solid #d5d3d0;
+      border-radius: 16px;
+      box-shadow: 0 -4px 20px #241f3126, 0 2px 6px #241f3114;
       z-index: 10;
     }
     .touch-keypad[hidden] { display: none; }
     .keypad-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      max-width: 360px;
+      gap: 10px;
+      max-width: 380px;
       margin: 0 auto;
     }
     .keypad-key {
-      min-height: 56px;
-      font-size: 1.4rem;
+      min-height: 60px;
+      font-size: 1.45rem;
       font-weight: 600;
       border: 1px solid #c8c6c3;
-      border-radius: 9px;
-      background: #f0efed;
+      border-bottom-width: 3px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fbfaf9 0%, #eceae8 100%);
       color: #241f31;
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 60ms ease;
     }
-    .keypad-key:active { background: #3584e4; color: #fff; border-color: #3584e4; }
-    .keypad-backspace { font-size: 1.2rem; }
+    .keypad-key:hover { background: linear-gradient(180deg, #ffffff 0%, #f3f2f0 100%); border-color: #9db9dd; }
+    .keypad-key:active { background: #3584e4; color: #fff; border-color: #3584e4; transform: scale(0.97); }
+    .keypad-backspace { font-size: 1.25rem; color: #8a4b2d; }
+    .keypad-backspace:hover { color: #a32121; }
     .keypad-clear {
       grid-column: span 2;
+      background: linear-gradient(180deg, #fdf0ee 0%, #f6dcd8 100%);
+      border-color: #d9a49c;
+      color: #a32121;
     }
+    .keypad-clear:hover { background: linear-gradient(180deg, #fbe4e1 0%, #f2cfc9 100%); border-color: #c06a5c; }
+    .keypad-clear:active { background: #a32121; color: #fff; border-color: #a32121; }
     .keypad-enter {
       grid-column: span 2;
-      background: #3584e4;
+      background: linear-gradient(180deg, #4a92ec 0%, #3584e4 100%);
       color: #fff;
-      border-color: #3584e4;
+      border-color: #1c71d8;
+      border-bottom-width: 3px;
+      text-shadow: 0 1px 2px #1c71d866;
     }
-    .keypad-enter:active { background: #1c71d8; border-color: #1c71d8; }
-    body[data-theme="dark"] .touch-keypad { background: #203244; border-color: #587087; box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.4); }
-    body[data-theme="dark"] .keypad-key { background: #2a4054; border-color: #6a8194; color: #f3f7fb; }
+    .keypad-enter:hover { background: linear-gradient(180deg, #5b9def 0%, #3f8cea 100%); }
+    .keypad-enter:active { background: #1c71d8; border-color: #155aab; transform: scale(0.97); }
+    body[data-theme="dark"] .touch-keypad { background: linear-gradient(180deg, #243850 0%, #1d2c3f 100%); border-color: #4a6076; box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4); }
+    body[data-theme="dark"] .keypad-key { background: linear-gradient(180deg, #33506b 0%, #2a4054 100%); border-color: #5d7488; color: #f3f7fb; }
+    body[data-theme="dark"] .keypad-key:hover { background: linear-gradient(180deg, #3a5a76 0%, #31485f 100%); border-color: #6f9cc9; }
     body[data-theme="dark"] .keypad-key:active { background: #3584e4; color: #fff; border-color: #3584e4; }
-    body[data-theme="dark"] .keypad-enter { background: #3584e4; color: #fff; border-color: #3584e4; }
-    body[data-theme="dark"] .keypad-enter:active { background: #1c71d8; border-color: #1c71d8; }
+    body[data-theme="dark"] .keypad-backspace { color: #eda47f; }
+    body[data-theme="dark"] .keypad-backspace:hover { color: #ff8a70; }
+    body[data-theme="dark"] .keypad-clear { background: linear-gradient(180deg, #4a2f33 0%, #3c282b 100%); border-color: #7a4a4a; color: #ff9d92; }
+    body[data-theme="dark"] .keypad-clear:hover { background: linear-gradient(180deg, #553439 0%, #452e31 100%); border-color: #96605c; }
+    body[data-theme="dark"] .keypad-clear:active { background: #a32121; color: #fff; border-color: #a32121; }
+    body[data-theme="dark"] .keypad-enter { background: linear-gradient(180deg, #4a92ec 0%, #3584e4 100%); color: #fff; border-color: #1c71d8; }
+    body[data-theme="dark"] .keypad-enter:hover { background: linear-gradient(180deg, #5b9def 0%, #3f8cea 100%); }
+    body[data-theme="dark"] .keypad-enter:active { background: #1c71d8; border-color: #155aab; }
   </style>
 </head>
 <body>
@@ -1394,6 +1451,28 @@
         <p id="update-status" class="hint" role="status" aria-live="polite"></p>
         <p><strong>Licence:</strong> GNU General Public License, verze 3 (GNU GPL v3).</p>
         <p>Úplné znění licence můžete otevřít přímo tlačítkem <strong>Licence</strong> v horní liště.</p>
+      </div>
+    </section>
+
+    <section id="update-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="update-modal-title" hidden>
+      <div class="preview-dialog update-dialog">
+        <div class="preview-dialog-header">
+          <h2 id="update-modal-title">Aktualizace aplikace</h2>
+          <button id="close-update-modal" class="secondary" type="button">Zavřít</button>
+        </div>
+        <div class="update-body">
+          <p id="update-modal-message" class="update-modal-message"></p>
+          <div id="update-progress" class="update-progress" hidden>
+            <div id="update-progressbar" class="update-progress-track" role="progressbar" aria-label="Průběh stahování aktualizace" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="update-progress-bar" class="update-progress-bar"></div>
+            </div>
+            <p id="update-progress-label" class="hint" role="status" aria-live="polite"></p>
+          </div>
+          <div class="settings-toolbar">
+            <button id="download-update" type="button">Stáhnout aktualizaci</button>
+            <button id="install-update" type="button" hidden>Restartovat a nainstalovat</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1561,6 +1640,16 @@
       </section>
       <section id="dfq-panel" class="settings-panel" hidden>
         <h2>Nastavení polí DFQ – společné pro všechny díly</h2>
+        <section class="header-section">
+          <h3>Generování výstupu</h3>
+          <label class="toggle-field" for="generate-dfq">
+            <input id="generate-dfq" type="checkbox">
+            <span class="toggle-text">
+              <span class="toggle-title">Generovat soubor DFQ při potvrzení měření</span>
+              <span class="toggle-hint">Vypnutím se soubor DFQ nevytvoří ani neuloží; měření se jen vyhodnotí.</span>
+            </span>
+          </label>
+        </section>
         <details class="header-section dfq-fold" aria-labelledby="placeholder-reference-title">
           <summary id="placeholder-reference-title">Odkud se bere hodnota a do kterého pole K se zapisuje</summary>
           <p class="hint">Pole K se odvozují z aktuálně uloženého nastavení DFQ. Zápis <code>{i}</code> znamená samostatné číslo pro každou charakteristiku. Hodnota pole K0100 se vždy automaticky nastaví podle počtu exportovaných charakteristik.</p>
@@ -1643,7 +1732,7 @@
       </section>
       <section id="backup-panel" class="settings-panel" hidden>
         <h2>Záloha nastavení všech dílů</h2>
-        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, společnou hlavičku DFQ a mapování pro každý typ včetně hodnot K2009, vlastní podsložku DFQ, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte. Nové zálohy nelze importovat do starších verzí aplikace.</p>
+        <p class="hint">Záloha obsahuje seznam dílů, jejich hlavičky, charakteristiky, tolerance, obsluhy, společnou hlavičku DFQ a mapování pro každý typ včetně hodnot K2009, vlastní podsložku DFQ, hlavičku a šablony názvů PDF/DFQ, vzhled aplikace, výchozí složku DFQ a přepínače generování souborů DFQ/PDF. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte. Nové zálohy nelze importovat do starších verzí aplikace.</p>
         <section class="header-section">
           <h3>Složka pro stažení záloh</h3>
           <div class="field">
@@ -1664,6 +1753,16 @@
       </section>
       <section id="pdf-panel" class="settings-panel" hidden>
         <h2>Nastavení souboru PDF</h2>
+        <section class="header-section">
+          <h3>Generování výstupu</h3>
+          <label class="toggle-field" for="generate-pdf">
+            <input id="generate-pdf" type="checkbox">
+            <span class="toggle-text">
+              <span class="toggle-title">Generovat protokol PDF při potvrzení měření</span>
+              <span class="toggle-hint">Vypnutím se protokol PDF nevytvoří ani neuloží; měření se jen vyhodnotí.</span>
+            </span>
+          </label>
+        </section>
         <section class="header-section">
           <h3>Hlavička protokolu</h3>
           <p class="hint">Text se zobrazí v horní části PDF nad údaji o dílu. Změnu ověřte v náhledu PDF.</p>
@@ -1935,6 +2034,8 @@
     const PARTS_STORAGE_KEY = "schlote-dfq-parts-v1";
     const OPERATORS_STORAGE_KEY = "schlote-dfq-operators-v1";
     const CHARACTERISTIC_TYPE_K2009_STORAGE_KEY = "schlote-dfq-characteristic-type-k2009-v1";
+    const GENERATE_DFQ_STORAGE_KEY = "plancheck-generate-dfq-v1";
+    const GENERATE_PDF_STORAGE_KEY = "plancheck-generate-pdf-v1";
     const LEGACY_STORAGE_KEYS = ["schlote-dfq-settings-v4", "schlote-dfq-settings-v3", "schlote-dfq-settings-v2", "schlote-dfq-settings-v1"];
     const DIRECTORY_DB_NAME = "schlote-dfq-storage";
     const DIRECTORY_STORE_NAME = "settings";
@@ -2195,6 +2296,8 @@
     let pdfFilenameTemplate = loadPdfFilenameTemplate();
     let pdfHeaderTitle = loadPdfHeaderText(PDF_HEADER_TITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_TITLE, t("Hlavní nadpis"));
     let pdfHeaderSubtitle = loadPdfHeaderText(PDF_HEADER_SUBTITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_SUBTITLE, t("Podnadpis"));
+    let generateDfq = localStorage.getItem(GENERATE_DFQ_STORAGE_KEY) !== "false";
+    let generatePdf = localStorage.getItem(GENERATE_PDF_STORAGE_KEY) !== "false";
     let dfqParentPath = localStorage.getItem(DFQ_PARENT_PATH_STORAGE_KEY) || DEFAULT_DFQ_PARENT_PATH;
     const textPromptDialog = document.querySelector("#text-prompt-dialog");
     const textPromptForm = document.querySelector("#text-prompt-form");
@@ -2215,6 +2318,8 @@
     document.querySelector("#pdf-header-subtitle").value = t(pdfHeaderSubtitle);
     document.querySelector("#dfq-parent-path").value = dfqParentPath;
     document.querySelector("#dfq-subfolder-name").value = dfqSubfolderName;
+    document.querySelector("#generate-dfq").checked = generateDfq;
+    document.querySelector("#generate-pdf").checked = generatePdf;
     document.querySelector("#about-version").textContent = APPLICATION_VERSION;
 
     function currentPart() {
@@ -4351,7 +4456,9 @@
         [DFQ_PARENT_PATH_STORAGE_KEY, data.dfqParentPath],
         [DFQ_SUBFOLDER_NAME_STORAGE_KEY, data.dfqSubfolderName],
         [OPERATORS_STORAGE_KEY, JSON.stringify(data.operators)],
-        [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(data.characteristicTypeK2009)]
+        [CHARACTERISTIC_TYPE_K2009_STORAGE_KEY, JSON.stringify(data.characteristicTypeK2009)],
+        [GENERATE_DFQ_STORAGE_KEY, data.generateDfq === false ? "false" : "true"],
+        [GENERATE_PDF_STORAGE_KEY, data.generatePdf === false ? "false" : "true"]
       ];
       if (data.theme !== undefined) {
         entries.push(["schlote-theme", data.theme]);
@@ -4995,6 +5102,36 @@
         }
       }
     });
+    function persistOutputToggle(key, currentValue, nextValue, successMessage) {
+      const previousValue = currentValue;
+      try {
+        localStorage.setItem(key, nextValue ? "true" : "false");
+        showSettingsSaveToast(successMessage);
+        return nextValue;
+      } catch (error) {
+        showSettingsSaveToast(t("Nastavení se nepodařilo uložit: {0}", error.message), true);
+        return previousValue;
+      }
+    }
+    document.querySelector("#generate-dfq").addEventListener("change", (event) => {
+      generateDfq = persistOutputToggle(
+        GENERATE_DFQ_STORAGE_KEY,
+        generateDfq,
+        event.target.checked,
+        event.target.checked ? t("Generování souboru DFQ bylo zapnuto.") : t("Generování souboru DFQ bylo vypnuto.")
+      );
+      event.target.checked = generateDfq;
+    });
+    document.querySelector("#generate-pdf").addEventListener("change", (event) => {
+      generatePdf = persistOutputToggle(
+        GENERATE_PDF_STORAGE_KEY,
+        generatePdf,
+        event.target.checked,
+        event.target.checked ? t("Generování protokolu PDF bylo zapnuto.") : t("Generování protokolu PDF bylo vypnuto.")
+      );
+      event.target.checked = generatePdf;
+    });
+
     document.querySelector("#check-for-updates").addEventListener("click", async () => {
       const updateStatus = document.querySelector("#update-status");
       updateStatus.className = "hint";
@@ -5017,22 +5154,81 @@
       }
     });
 
+    const updateModal = document.querySelector("#update-modal");
+    const updateModalMessage = document.querySelector("#update-modal-message");
+    const updateProgress = document.querySelector("#update-progress");
+    const updateProgressbar = document.querySelector("#update-progressbar");
+    const updateProgressBar = document.querySelector("#update-progress-bar");
+    const updateProgressLabel = document.querySelector("#update-progress-label");
+    const downloadUpdateButton = document.querySelector("#download-update");
+    const installUpdateButton = document.querySelector("#install-update");
+
+    function formatMegabytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) {
+        return "0 MB";
+      }
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function openUpdateModal(message) {
+      updateModalMessage.textContent = message;
+      updateProgress.hidden = true;
+      updateProgressBar.style.width = "0%";
+      updateProgressbar.setAttribute("aria-valuenow", "0");
+      updateProgressLabel.textContent = "";
+      downloadUpdateButton.hidden = false;
+      installUpdateButton.hidden = true;
+      updateModal.hidden = false;
+    }
+
+    function setUpdateProgress(progress) {
+      const percent = Math.max(0, Math.min(100, Number(progress?.percent) || 0));
+      updateProgress.hidden = false;
+      updateProgressBar.style.width = `${percent}%`;
+      updateProgressbar.setAttribute("aria-valuenow", String(Math.round(percent)));
+      updateProgressLabel.textContent = t(
+        "Staženo {0} % ({1} z {2})",
+        Math.round(percent),
+        formatMegabytes(progress?.transferred),
+        formatMegabytes(progress?.total)
+      );
+    }
+
+    document.querySelector("#close-update-modal").addEventListener("click", () => {
+      updateModal.hidden = true;
+    });
+    downloadUpdateButton.addEventListener("click", () => {
+      downloadUpdateButton.hidden = true;
+      updateModalMessage.textContent = t("Stahování aktualizace…");
+      setUpdateProgress({ percent: 0, transferred: 0, total: 0 });
+      window.electronAPI.downloadUpdate();
+    });
+    installUpdateButton.addEventListener("click", () => {
+      window.electronAPI.installUpdate();
+    });
+
     if (window.electronAPI?.onUpdateAvailable) {
       window.electronAPI.onUpdateAvailable((version) => {
         const updateStatus = document.querySelector("#update-status");
         updateStatus.className = "hint success";
         updateStatus.textContent = t("Je dostupná aktualizace {0}.", version);
-        if (window.confirm(t("Je dostupná aktualizace na verzi {0}. Chcete ji stáhnout a nainstalovat?", version))) {
-          window.electronAPI.downloadUpdate();
-        }
+        openUpdateModal(t("Je dostupná aktualizace na verzi {0}. Chcete ji stáhnout a nainstalovat?", version));
+      });
+      window.electronAPI.onUpdateProgress((progress) => {
+        setUpdateProgress(progress);
       });
       window.electronAPI.onUpdateDownloaded(() => {
         const updateStatus = document.querySelector("#update-status");
         updateStatus.className = "hint success";
         updateStatus.textContent = t("Aktualizace byla stažena. Aplikace se restartuje.");
-        if (window.confirm(t("Aktualizace je stažená. Restartovat aplikaci a nainstalovat ji nyní?"))) {
-          window.electronAPI.installUpdate();
-        }
+        updateModalMessage.textContent = t("Aktualizace je stažená. Restartovat aplikaci a nainstalovat ji nyní?");
+        updateProgress.hidden = false;
+        updateProgressBar.style.width = "100%";
+        updateProgressbar.setAttribute("aria-valuenow", "100");
+        updateProgressLabel.textContent = t("Staženo 100 %.");
+        downloadUpdateButton.hidden = true;
+        installUpdateButton.hidden = false;
+        updateModal.hidden = false;
       });
       window.electronAPI.onUpdateNone((version) => {
         const updateStatus = document.querySelector("#update-status");
@@ -5043,6 +5239,10 @@
         const updateStatus = document.querySelector("#update-status");
         updateStatus.className = "hint error";
         updateStatus.textContent = t("Aktualizaci se nepodařilo zkontrolovat: {0}", message);
+        if (!updateModal.hidden) {
+          updateModalMessage.textContent = t("Aktualizaci se nepodařilo stáhnout: {0}", message);
+          downloadUpdateButton.hidden = false;
+        }
       });
     }
     document.querySelector("#close-about").addEventListener("click", () => {
@@ -5454,6 +5654,8 @@
           dfqParentPath,
           dfqSubfolderName,
           operators,
+          generateDfq,
+          generatePdf,
           theme: document.body.dataset.theme === "dark" ? "dark" : "light"
         };
         const content = JSON.stringify(backup, null, 2);
@@ -5618,6 +5820,10 @@
         document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);
         document.querySelector("#pdf-header-subtitle").value = t(pdfHeaderSubtitle);
         document.querySelector("#dfq-parent-path").value = dfqParentPath;
+        generateDfq = backup.generateDfq !== false;
+        generatePdf = backup.generatePdf !== false;
+        document.querySelector("#generate-dfq").checked = generateDfq;
+        document.querySelector("#generate-pdf").checked = generatePdf;
         operators = backup.operators;
         selectedPartId = backup.selectedPartId;
         if (backup.theme) {
@@ -5655,6 +5861,7 @@
       status.textContent = "";
       const dfqSubfolderNameForOutput = dfqSubfolderName;
       let dfqSaved = false;
+      let pdfSaved = false;
       try {
         const part = currentPart();
         if (!part) {
@@ -5665,46 +5872,58 @@
         }
         validateCharacteristics(part.characteristics);
         const rows = readMeasurements();
-        validateSettings(dfqSettings);
-        validateCharacteristicTypeK2009(characteristicTypeK2009);
-        validateFilenameTemplate(pdfFilenameTemplate, "PDF");
         const createdAt = new Date();
-        const content = createDfq(rows, createdAt);
-        const dfqBlob = new Blob([encodeWindows1250(content)], { type: "application/octet-stream" });
-        const dfqFilename = createDfqFilename(createdAt);
-        const pdfBlob = await createPdf(rows, createdAt);
-        const pdfFilename = createPdfFilename(createdAt);
-        const dfqSavedToDirectory = await saveToSelectedDirectory(
-          dfqBlob,
-          dfqFilename,
-          targetDirectory,
-          "dfq",
-          dfqSubfolderNameForOutput
-        );
-        if (!dfqSavedToDirectory) {
-          downloadBlob(dfqBlob, dfqFilename);
+        const resultMessages = [];
+        if (generateDfq) {
+          validateSettings(dfqSettings);
+          validateCharacteristicTypeK2009(characteristicTypeK2009);
+          const content = createDfq(rows, createdAt);
+          const dfqBlob = new Blob([encodeWindows1250(content)], { type: "application/octet-stream" });
+          const dfqFilename = createDfqFilename(createdAt);
+          const dfqSavedToDirectory = await saveToSelectedDirectory(
+            dfqBlob,
+            dfqFilename,
+            targetDirectory,
+            "dfq",
+            dfqSubfolderNameForOutput
+          );
+          if (!dfqSavedToDirectory) {
+            downloadBlob(dfqBlob, dfqFilename);
+          }
+          dfqSaved = true;
+          const dfqDestination = dfqSavedToDirectory
+            ? dfqSubfolderNameForOutput
+              ? t("ve složce „{0}/{1}“", targetDirectory.name, dfqSubfolderNameForOutput)
+              : t("ve složce „{0}“", targetDirectory.name)
+            : t("stažen");
+          resultMessages.push(t("Soubor DFQ byl {0}.", dfqDestination));
+        } else {
+          resultMessages.push(t("Generování souboru DFQ je vypnuté."));
         }
-        dfqSaved = true;
-        const pdfSavedToDirectory = await saveToSelectedDirectory(pdfBlob, pdfFilename, pdfTargetDirectory, "pdf");
-        if (!pdfSavedToDirectory) {
-          downloadBlob(pdfBlob, pdfFilename);
+        if (generatePdf) {
+          validateFilenameTemplate(pdfFilenameTemplate, "PDF");
+          const pdfBlob = await createPdf(rows, createdAt);
+          const pdfFilename = createPdfFilename(createdAt);
+          const pdfSavedToDirectory = await saveToSelectedDirectory(pdfBlob, pdfFilename, pdfTargetDirectory, "pdf");
+          if (!pdfSavedToDirectory) {
+            downloadBlob(pdfBlob, pdfFilename);
+          }
+          pdfSaved = true;
+          const pdfDestination = pdfSavedToDirectory ? t("ve složce „{0}“", pdfTargetDirectory.name) : t("stažen");
+          resultMessages.push(t("Protokol PDF byl {0}.", pdfDestination));
+        } else {
+          resultMessages.push(t("Generování protokolu PDF je vypnuté."));
         }
         status.className = "success";
-        const dfqDestination = dfqSavedToDirectory
-          ? dfqSubfolderNameForOutput
-            ? t("ve složce „{0}/{1}“", targetDirectory.name, dfqSubfolderNameForOutput)
-            : t("ve složce „{0}“", targetDirectory.name)
-          : t("stažen");
-        const pdfDestination = pdfSavedToDirectory ? t("ve složce „{0}“", pdfTargetDirectory.name) : t("stažen");
-        status.textContent = t("Výsledky byly uloženy. Soubor DFQ byl {0}; protokol PDF byl {1}.", dfqDestination, pdfDestination);
+        status.textContent = t("Výsledky byly uloženy. {0}", resultMessages.join(" "));
         statusTimeout = window.setTimeout(() => {
           status.textContent = "";
           status.className = "";
         }, 6000);
       } catch (error) {
         status.className = "error";
-        status.textContent = dfqSaved
-          ? t("Soubor DFQ byl uložen, ale protokol PDF se nepodařilo uložit: {0}", error.message)
+        status.textContent = dfqSaved || pdfSaved
+          ? t("Část výstupních souborů byla uložena, ale další krok se nezdařil: {0}", error.message)
           : t("Soubory DFQ/PDF se nepodařilo vytvořit nebo uložit: {0}", error.message);
       }
     });
@@ -5748,6 +5967,10 @@
         dfqParentPath = backup.dfqParentPath;
         dfqSubfolderName = backup.dfqSubfolderName;
         document.querySelector("#dfq-subfolder-name").value = dfqSubfolderName;
+        generateDfq = backup.generateDfq !== false;
+        generatePdf = backup.generatePdf !== false;
+        document.querySelector("#generate-dfq").checked = generateDfq;
+        document.querySelector("#generate-pdf").checked = generatePdf;
         operators = backup.operators;
         selectedPartId = backup.selectedPartId;
         if (backup.theme) {

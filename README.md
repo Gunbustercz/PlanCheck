@@ -29,10 +29,12 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 - **Správa dílů** – hlavička dílu, libovolný počet charakteristik, u každé volba typu (drsnost, vzdálenost, průměr, rádius, úhel), tolerance a nominální hodnoty, seznam obsluh.
 - **Export DFQ** – konfigurovatelné mapování polí K, hodnoty K2009 podle typu charakteristiky, šablona názvu souboru a cílová složka; lze nastavit vlastní podsložku, případně ukládat přímo do cílové složky.
 - **PDF protokol** – záhlaví s logem, úprava nadpisu a podnadpisu, živý náhled před uložením, šablona názvu souboru.
+- **Volitelné výstupy** – generování souboru DFQ i protokolu PDF lze v nastavení jednotlivě vypnout; měření se pak jen vyhodnotí bez ukládání souborů.
+- **Dotykový režim** – na dotykové obrazovce se zobrazí přehledná numerická klávesnice pro rychlé zadávání hodnot.
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
-- **Zálohy** – export a import nastavení dílů, obsluh, DFQ, PDF a vzhledu do JSON. Výstupní soubory zálohujte a cílové složky zaznamenejte samostatně.
+- **Zálohy** – export a import nastavení dílů, obsluh, DFQ, PDF, vzhledu a přepínačů generování výstupů do JSON. Výstupní soubory zálohujte a cílové složky zaznamenejte samostatně.
 - **Světlý a tmavý režim**, vestavěný manuál a licence.
-- **Aktualizace** přes GitHub Releases pro instalovanou verzi i nové portable verze.
+- **Aktualizace** přes GitHub Releases pro instalovanou verzi i nové portable verze – při stahování nové verze instalátoru se zobrazuje okno s průběhem stahování.
 
 ## Ukázky
 
@@ -56,6 +58,8 @@ Hotové verze pro Windows a Linux jsou ke stažení v [Releases](https://github.
 | `plancheck-linux-X.Y.Z.flatpak` | Flatpak – `flatpak install --user plancheck-linux-X.Y.Z.flatpak` |
 
 > Instalátor zatím není digitálně podepsán, proto Windows SmartScreen může zobrazit upozornění.
+
+Instalátor zobrazuje název a popis aplikace (PlanCheck – kontrola měřených hodnot a tvorba výstupních protokolů DFQ/PDF), ikonu aplikace a při instalaci nabídne zobrazení licence GNU GPL v3.
 
 Portable verze 0.9.5 a starší aktualizujte **ručně**: zálohujte data mimo složku aplikace a nový ZIP rozbalte do nové složky. Jejich vestavěný aktualizátor může smazat soubory.
 
@@ -133,10 +137,12 @@ PlanCheck is a desktop application (Electron) for entering measurement results (
 - **Part management** – part header, any number of characteristics, each with a selectable type (roughness, distance, diameter, radius, angle), tolerances and nominal values, operator list.
 - **DFQ export** – configurable K-field mapping, K2009 values per characteristic type, file name template and target folder; choose a custom subfolder or leave it empty to save directly in the target folder.
 - **PDF report** – header with logo, editable title and subtitle, live preview before saving, file name template.
+- **Optional outputs** – DFQ file and PDF report generation can be disabled individually in the settings; the measurement is then only evaluated without saving any files.
+- **Touch mode** – a clear on-screen numeric keypad appears on touch screens for fast value entry.
 - **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
-- **Backups** – export and import part, operator, DFQ, PDF and appearance settings as JSON. Back up output files and record selected target folders separately.
+- **Backups** – export and import part, operator, DFQ, PDF, appearance and output-generation settings as JSON. Back up output files and record selected target folders separately.
 - **Light and dark mode**, built-in manual and license.
-- **Updates** via GitHub Releases for the installed version and newer portable versions.
+- **Updates** via GitHub Releases for the installed version and newer portable versions – downloading a new installer version shows a window with a download progress bar.
 
 ## Screenshots
 
@@ -160,6 +166,8 @@ Ready-made Windows and Linux builds are available in [Releases](https://github.c
 | `plancheck-linux-X.Y.Z.flatpak` | Flatpak – `flatpak install --user plancheck-linux-X.Y.Z.flatpak` |
 
 > The installer is not code-signed yet, so Windows SmartScreen may show a warning.
+
+The installer shows the application name and description (PlanCheck – measurement and quality control with DFQ/PDF output), the app icon, and offers to display the GNU GPL v3 license during installation.
 
 Update portable versions 0.9.5 and older **manually**: back up your data outside the application folder and unpack the new ZIP into a new folder. Their built-in updater can delete files.
 

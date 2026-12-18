@@ -71,7 +71,12 @@
       "icon": "app-icon.png",
       "category": "Utility",
       "maintainer": "Gunbustercz",
-      "artifactName": "plancheck-linux-${version}.${ext}"
+      "artifactName": "plancheck-linux-${version}.${ext}",
+      "desktop": {
+        "Name": "PlanCheck",
+        "Comment": "Kontrola měření a kvality – zadávání výsledků měření, export DFQ a PDF protokoly",
+        "Categories": "Utility;Office;"
+      }
     },
     "flatpak": {
       "runtime": "org.freedesktop.Platform",
@@ -93,7 +98,12 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "PlanCheck",
+      "menuCategory": true,
+      "license": "LICENSE.txt",
+      "installerIcon": "app-icon.ico",
+      "uninstallerIcon": "app-icon.ico"
     }
   }
 }

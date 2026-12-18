@@ -463,6 +463,14 @@ async function checkForUpdates() {
       autoUpdater.on("update-not-available", (info) => {
         mainWindow?.webContents.send("updates:none", info.version);
       });
+      autoUpdater.on("download-progress", (progress) => {
+        mainWindow?.webContents.send("updates:progress", {
+          percent: progress.percent,
+          transferred: progress.transferred,
+          total: progress.total,
+          bytesPerSecond: progress.bytesPerSecond
+        });
+      });
       autoUpdater.on("update-downloaded", () => {
         mainWindow?.webContents.send("updates:downloaded");
       });
