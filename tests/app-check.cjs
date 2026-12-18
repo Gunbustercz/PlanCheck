@@ -7,7 +7,11 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const jsDir = path.join(root, "js");
+const jsFiles = fs.readdirSync(jsDir).filter((name) => name.endsWith(".js")).sort();
+const jsSources = jsFiles.map((name) => ({ name, source: fs.readFileSync(path.join(jsDir, name), "utf8") }));
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
+  + "\n" + jsSources.map(({ source }) => source).join("\n");
 const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
 const preload = fs.readFileSync(path.join(root, "preload.cjs"), "utf8");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -17,8 +21,17 @@ const inlineScript = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .filter((script) => script.trim())
   .at(-1);
 
-assert.ok(inlineScript, "Aplikace musí obsahovat hlavní skript.");
-assert.doesNotThrow(() => new vm.Script(inlineScript, { filename: "index.html" }), "Hlavní skript musí mít platnou syntaxi.");
+assert.ok(jsSources.length > 0, "Aplikace musí mít JS moduly v adresáři js/.");
+assert.ok(packageJson.build.files.includes("js"), "Adresář js/ musí být součástí balíku.");
+for (const { name, source } of jsSources) {
+  assert.doesNotThrow(() => new vm.Script(source, { filename: name }), `JS modul ${name} musí mít platnou syntaxi.`);
+}
+const htmlSource = fs.readFileSync(path.join(root, "index.html"), "utf8");
+for (const file of ["i18n.js", ...jsFiles]) {
+  assert.ok(htmlSource.includes(`src="${file.startsWith("js/") ? file : file}"`) || htmlSource.includes(`src="js/${file}"`) || htmlSource.includes(`src="${file}"`), `index.html musí načítat ${file}.`);
+}
+assert.ok(!inlineScript, "Hlavní logika nesmí být inline v index.html.");
+assert.match(htmlSource, /<script src="js\/app\.js"><\/script>/, "index.html musí načítat js/app.js jako poslední modul.");
 assert.doesNotMatch(html, /settings-password|exportUnlocked|pendingProtectedTab/, "Nastavení nesmí být chráněné heslem.");
 assert.doesNotMatch(main, /SETTINGS_PASSWORD_HASH|verifySettingsPassword|settings:verifyPassword/, "Electron nesmí ověřovat heslo nastavení.");
 assert.doesNotMatch(fs.readFileSync(path.join(root, "preload.cjs"), "utf8"), /verifySettingsPassword/, "Preload nesmí zpřístupňovat ověření hesla.");

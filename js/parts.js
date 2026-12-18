@@ -1,0 +1,424 @@
+"use strict";
+
+    function currentPart() {
+      return parts.find((part) => part.id === selectedPartId) || null;
+    }
+
+    function editedPart() {
+      return parts.find((part) => part.id === editedPartId) || null;
+    }
+
+    function persistParts(nextParts = parts, nextSelectedPartId = selectedPartId) {
+      localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(nextParts));
+      localStorage.setItem(`${PARTS_STORAGE_KEY}-selected`, nextSelectedPartId || "");
+    }
+
+    function migrateCharacteristicNominal(characteristics) {
+      for (const characteristic of characteristics) {
+        if (!characteristic || typeof characteristic !== "object") {
+          continue;
+        }
+        if (typeof characteristic.nominalValue !== "string" &&
+            typeof characteristic.upperLimit === "string") {
+          characteristic.nominalValue = characteristic.upperLimit;
+        }
+      }
+    }
+
+    function migrateCharacteristicUnits(part) {
+      if (!part || !part.header || !Array.isArray(part.characteristics)) {
+        return;
+      }
+      const previousUnit = typeof part.header.unit === "string" && part.header.unit.trim()
+        ? part.header.unit
+        : "µm";
+      for (const characteristic of part.characteristics) {
+        if (characteristic && typeof characteristic === "object" &&
+            characteristic.characteristicType !== BINARY_CHARACTERISTIC_TYPE &&
+            (typeof characteristic.unit !== "string" || !characteristic.unit.trim())) {
+          characteristic.unit = previousUnit;
+        }
+      }
+      delete part.header.unit;
+    }
+
+    function loadParts() {
+      try {
+        const stored = localStorage.getItem(PARTS_STORAGE_KEY);
+        if (stored === null) {
+          return [];
+        }
+        const parsed = JSON.parse(stored);
+        for (const part of parsed) {
+          if (!part || !part.header || !Array.isArray(part.characteristics)) {
+            continue;
+          }
+          delete part.header.preparedBy;
+          delete part.header.checkedBy;
+          delete part.header.characteristicType;
+          migrateCharacteristicUnits(part);
+          migrateCharacteristicNominal(part.characteristics);
+          for (const characteristic of part.characteristics) {
+            if (typeof characteristic.characteristicType !== "string" || !characteristic.characteristicType.trim()) {
+              characteristic.characteristicType = "Drsnost";
+            }
+            delete characteristic.location;
+            delete characteristic.descriptionLocation;
+            if (typeof characteristic.name === "string") {
+              characteristic.description = characteristic.name;
+            }
+          }
+        }
+        const ids = new Set();
+        if (!Array.isArray(parsed) || !parsed.every((part) => {
+          if (!part || typeof part.id !== "string" || !part.id || ids.has(part.id) ||
+              typeof part.name !== "string" || !part.name ||
+              !part.header || typeof part.header !== "object" || Array.isArray(part.header) ||
+              !Array.isArray(part.characteristics) || !part.characteristics.every((characteristic) =>
+                characteristic && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
+              )) {
+            return false;
+          }
+          ids.add(part.id);
+          return true;
+        })) {
+          throw new Error(t("Uložené díly nemají očekávaný formát."));
+        }
+        if (!parsed.every((part) => headerFields.every(([key]) => typeof part.header[key] === "string"))) {
+          throw new Error(t("Uložená hlavička dílu nemá očekávaný formát."));
+        }
+        return parsed;
+      } catch (error) {
+        settingsStatus.className = "error";
+        settingsStatus.textContent = t("Díly se nepodařilo načíst: {0}", error.message);
+        return [];
+      }
+    }
+
+    function loadOperators() {
+      try {
+        const stored = localStorage.getItem(OPERATORS_STORAGE_KEY);
+        if (stored === null) {
+          return [...defaultOperators];
+        }
+        const parsed = JSON.parse(stored);
+        if (!Array.isArray(parsed) || !parsed.every((name) => typeof name === "string")) {
+          throw new Error(t("Uložený seznam obsluh nemá očekávaný formát."));
+        }
+        const names = parsed.map((name, index) => safeLine(name, `Obsluha ${index + 1}`));
+        if (names.some((name) => !name) || new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
+          throw new Error(t("Seznam obsluh obsahuje prázdné nebo duplicitní jméno."));
+        }
+        return names;
+      } catch (error) {
+        operatorsStatus.className = "hint error";
+        operatorsStatus.textContent = t("Seznam obsluh se nepodařilo načíst: {0}", error.message);
+        return [];
+      }
+    }
+
+    function persistOperators(nextOperators = operators) {
+      localStorage.setItem(OPERATORS_STORAGE_KEY, JSON.stringify(nextOperators));
+    }
+
+    function resolveOperator(value) {
+      if (operators.includes(value)) {
+        return value;
+      }
+      return operators[0] || "";
+    }
+
+    function renderOperatorOptions(preferredValue) {
+      const select = form.elements.operator;
+      const selectedValue = preferredValue ?? select.value;
+      select.replaceChildren();
+      if (operators.length === 0) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = t("Přidejte obsluhu v nastavení");
+        select.append(option);
+      }
+      for (const name of operators) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.append(option);
+      }
+      select.value = resolveOperator(selectedValue);
+      select.disabled = operators.length === 0;
+    }
+
+    function updateMeasurementAvailability(part = currentPart()) {
+      const missing = [];
+      if (!part) {
+        missing.push(t("Nejprve založte díl v Nastavení → Díly."));
+      } else if (part.characteristics.length === 0) {
+        missing.push(t("Přidejte dílu alespoň jednu měřenou charakteristiku v Nastavení."));
+      }
+      if (operators.length === 0) {
+        missing.push(t("Přidejte alespoň jednu obsluhu v Nastavení → Obsluha."));
+      }
+      measurementHint.textContent = missing.length
+        ? missing.join(" ")
+        : t(
+          part.characteristics.length === 1
+            ? "Zadejte {0} naměřenou hodnotu. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci."
+            : part.characteristics.length >= 2 && part.characteristics.length <= 4
+              ? "Zadejte {0} naměřené hodnoty. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci."
+              : "Zadejte {0} naměřených hodnot. OK znamená hodnotu v toleranci, NOK hodnotu mimo toleranci.",
+          part.characteristics.length
+        );
+      if (!missing.length && part.characteristics.some((item) => item.characteristicType === BINARY_CHARACTERISTIC_TYPE)) {
+        measurementHint.textContent += ` ${t("U rozměru OK / NOK vyberte výsledek přímo.")}`;
+      }
+      form.querySelector('button[type="submit"]').disabled = missing.length > 0;
+    }
+
+    function renderOperatorList() {
+      const list = document.querySelector("#operator-list");
+      list.replaceChildren();
+      if (operators.length === 0) {
+        const emptyState = document.createElement("p");
+        emptyState.className = "hint";
+        emptyState.textContent = t("Zatím není přidaná žádná obsluha. Přidejte jméno výše.");
+        list.append(emptyState);
+      }
+      for (const [index, name] of operators.entries()) {
+        const row = document.createElement("div");
+        row.className = "operator-row";
+        const info = document.createElement("div");
+        info.className = "part-row-info";
+        const nameText = document.createElement("span");
+        nameText.className = "part-row-name";
+        nameText.textContent = name;
+        const actions = document.createElement("div");
+        actions.className = "part-row-actions";
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "secondary";
+        editButton.textContent = t("Upravit");
+        editButton.setAttribute("aria-label", t("Upravit obsluhu {0}", name));
+        editButton.addEventListener("click", () => editOperator(index));
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "danger";
+        removeButton.textContent = t("Odebrat");
+        removeButton.disabled = false;
+        removeButton.setAttribute("aria-label", t("Odebrat obsluhu {0}", name));
+        removeButton.addEventListener("click", () => removeOperator(index));
+        actions.append(editButton, removeButton);
+        info.append(nameText);
+        row.append(info, actions);
+        list.append(row);
+      }
+    }
+
+    function renderPartOptions() {
+      const measurementSelect = document.querySelector("#part-select");
+      const settingsSelect = document.querySelector("#settings-part-select");
+      for (const select of [measurementSelect, settingsSelect]) {
+        select.replaceChildren();
+        for (const part of parts) {
+          const option = document.createElement("option");
+          option.value = part.id;
+          option.textContent = part.name;
+          option.selected = part.id === (select === measurementSelect ? selectedPartId : editedPartId);
+          select.append(option);
+        }
+        select.disabled = parts.length === 0;
+      }
+      const currentName = editedPart()?.name || t("Zatím není vytvořený žádný díl");
+      document.querySelector("#settings-current-part-name").textContent = currentName;
+      document.querySelector("#header-part-name").textContent = currentName;
+      document.querySelector("#characteristics-part-name").textContent = currentName;
+      for (const name of ["header", "characteristics"]) {
+        document.querySelector(`[data-settings-tab="${name}"]`).disabled = parts.length === 0;
+      }
+      renderPartList();
+      renderPlaceholderReference();
+    }
+
+    function renderPartList() {
+      const list = document.querySelector("#part-list");
+      list.replaceChildren();
+      if (parts.length === 0) {
+        const emptyState = document.createElement("p");
+        emptyState.className = "hint";
+        emptyState.textContent = t("Zatím není založený žádný díl. Začněte tlačítkem „Založit nový díl“.");
+        list.append(emptyState);
+      }
+      for (const part of parts) {
+        const row = document.createElement("div");
+        row.className = `part-row${part.id === editedPartId ? " selected" : ""}`;
+
+        const info = document.createElement("div");
+        info.className = "part-row-info";
+        const name = document.createElement("span");
+        name.className = "part-row-name";
+        name.textContent = part.name;
+        const count = part.characteristics.length;
+        const countLabel = document.createElement("span");
+        countLabel.className = "part-row-count";
+        countLabel.textContent = t(count === 1 ? "{0} charakteristika" : count >= 2 && count <= 4 ? "{0} charakteristiky" : "{0} charakteristik", count);
+        info.append(name, countLabel);
+
+        const actions = document.createElement("div");
+        actions.className = "part-row-actions";
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "secondary";
+        editButton.textContent = t("Upravit");
+        editButton.setAttribute("aria-label", t("Upravit díl {0}", part.name));
+        editButton.addEventListener("click", () => editPart(part.id));
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "danger";
+        deleteButton.textContent = t("Smazat");
+        deleteButton.disabled = false;
+        deleteButton.setAttribute("aria-label", t("Smazat díl {0}", part.name));
+        deleteButton.addEventListener("click", () => deletePart(part.id));
+        actions.append(editButton, deleteButton);
+        row.append(info, actions);
+        list.append(row);
+      }
+    }
+
+    function editPart(partId) {
+      if (!parts.some((part) => part.id === partId)) {
+        return;
+      }
+      editedPartId = partId;
+      selectedPartId = partId;
+      renderPartOptions();
+      renderPartHeaderFields();
+      renderCharacteristics();
+      renderMeasurements();
+      showSettingsTab("header");
+    }
+
+    function deletePart(partId) {
+      const part = parts.find((item) => item.id === partId);
+      if (!part) {
+        return;
+      }
+      if (!window.confirm(t("Opravdu smazat díl „{0}“?", part.name))) {
+        return;
+      }
+      const previousParts = parts;
+      const previousSelectedPartId = selectedPartId;
+      const previousEditedPartId = editedPartId;
+      parts = parts.filter((item) => item.id !== partId);
+      if (selectedPartId === partId) {
+        selectedPartId = parts[0]?.id || "";
+      }
+      if (editedPartId === partId) {
+        editedPartId = selectedPartId;
+      }
+      try {
+        persistParts();
+        renderPartOptions();
+        renderPartHeaderFields();
+        renderCharacteristics();
+        renderMeasurements();
+        if (parts.length === 0) {
+          showSettingsTab("parts");
+        }
+        partsStatus.textContent = t("Díl „{0}“ byl smazán.", part.name);
+        partsStatus.className = "hint success";
+        showSettingsSaveToast(t("Díl „{0}“ byl smazán.", part.name), false, () => {
+          parts = previousParts;
+          selectedPartId = previousSelectedPartId;
+          editedPartId = previousEditedPartId;
+          persistParts();
+          renderPartOptions();
+          renderPartHeaderFields();
+          renderCharacteristics();
+          renderMeasurements();
+          if (parts.length === 0) {
+            showSettingsTab("parts");
+          }
+          partsStatus.textContent = t("Smazání dílu „{0}“ bylo vráceno zpět.", part.name);
+          partsStatus.className = "hint success";
+        });
+      } catch (error) {
+        parts = previousParts;
+        selectedPartId = previousSelectedPartId;
+        editedPartId = previousEditedPartId;
+        renderPartOptions();
+        renderPartHeaderFields();
+        renderCharacteristics();
+        renderMeasurements();
+        partsStatus.textContent = t("Díl se nepodařilo smazat: {0}", error.message);
+        partsStatus.className = "hint error";
+      }
+    }
+
+    function renderMeasurements() {
+      const part = currentPart();
+      measurements.replaceChildren();
+      if (!part) {
+        renderOperatorOptions("");
+        updateMeasurementAvailability(null);
+        return;
+      }
+      for (const [offset, characteristic] of part.characteristics.entries()) {
+        const index = offset + 1;
+        const row = document.createElement("section");
+        row.className = "measurement";
+        const title = document.createElement("h3");
+        title.className = "measurement-title";
+        title.textContent = `${characteristic.number} – ${characteristic.name}`;
+
+        const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const spec = document.createElement("p");
+        spec.className = "measurement-spec";
+        spec.textContent = binary
+          ? t("Typ {0} · {1} · Třída {2}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class)
+          : t("Typ {0} · {1} · Třída {2} · Toleranční meze {3}–{4}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class, characteristic.lowerLimit, characteristic.upperLimit);
+
+        const valueField = document.createElement("div");
+        valueField.className = "field";
+        const valueLabel = document.createElement("label");
+        valueLabel.htmlFor = `value-${index}`;
+        valueLabel.textContent = binary ? t("Výsledek kontroly") : t("Naměřená hodnota ({0})", characteristic.unit || t("jednotka"));
+        const valueInput = document.createElement(binary ? "select" : "input");
+        valueInput.id = `value-${index}`;
+        valueInput.name = `value-${index}`;
+        if (binary) {
+          for (const [value, label] of [["", t("Vyberte výsledek")], ["0", "OK"], ["1", "NOK"]]) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            valueInput.append(option);
+          }
+        } else {
+          valueInput.inputMode = "decimal";
+          valueInput.autocomplete = "off";
+        }
+        valueInput.required = true;
+        valueField.append(valueLabel, valueInput);
+
+        const toleranceStatus = document.createElement("p");
+        toleranceStatus.className = "tolerance-status";
+        toleranceStatus.id = `tolerance-status-${index}`;
+        toleranceStatus.setAttribute("aria-live", "polite");
+        valueInput.addEventListener("input", () => updateToleranceStatus(index, valueInput.value, toleranceStatus));
+        if (!binary) valueInput.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter") {
+            return;
+          }
+          event.preventDefault();
+          const valueInputs = Array.from(measurements.querySelectorAll('[name^="value-"]'));
+          const currentPosition = valueInputs.indexOf(valueInput);
+          if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
+            valueInputs[currentPosition + 1].focus();
+          }
+        });
+
+        row.append(title, spec, valueField, toleranceStatus);
+        measurements.append(row);
+      }
+      renderOperatorOptions(part.header.operator || "");
+      updateMeasurementAvailability(part);
+    }
+

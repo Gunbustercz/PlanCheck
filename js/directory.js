@@ -1,0 +1,307 @@
+"use strict";
+
+    function openDirectoryDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DIRECTORY_DB_NAME, 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore(DIRECTORY_STORE_NAME);
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error(t("Databázi nastavení složky se nepodařilo otevřít.")));
+      });
+    }
+
+    async function updateStoredDirectory(action, handle, key = DIRECTORY_HANDLE_KEY) {
+      const database = await openDirectoryDatabase();
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction(DIRECTORY_STORE_NAME, "readwrite");
+        const store = transaction.objectStore(DIRECTORY_STORE_NAME);
+        let request;
+        if (action === "get") {
+          request = store.get(key);
+        } else if (action === "put") {
+          request = store.put(handle, key);
+        } else {
+          request = store.delete(key);
+        }
+        let result;
+        request.onsuccess = () => {
+          result = request.result;
+        };
+        transaction.oncomplete = () => {
+          database.close();
+          resolve(result);
+        };
+        transaction.onerror = () => {
+          database.close();
+          reject(transaction.error || new Error(t("Nastavení složky se nepodařilo uložit.")));
+        };
+        transaction.onabort = () => {
+          database.close();
+          reject(transaction.error || new Error(t("Ukládání nastavení složky bylo přerušeno.")));
+        };
+      });
+    }
+
+    function showDirectoryStatus(message, isError = false) {
+      directoryStatus.textContent = message;
+      directoryStatus.className = isError ? "hint error" : "hint";
+    }
+
+    function showSelectedDfqDirectoryStatus(directory, browserMode = !window.electronAPI) {
+      const message = dfqSubfolderName
+        ? browserMode
+          ? t("Vybraná složka: {0}. DFQ se uloží do podsložky „{1}“; prohlížeč si případně vyžádá oprávnění.", directory.name, dfqSubfolderName)
+          : t("Vybraná složka: {0}. Soubory DFQ se uloží do podsložky „{1}“.", directory.name, dfqSubfolderName)
+        : browserMode
+          ? t("Vybraná složka: {0}. DFQ se uloží přímo do této složky; prohlížeč si případně vyžádá oprávnění.", directory.name)
+          : t("Vybraná složka: {0}. Soubory DFQ se uloží přímo do této složky.", directory.name);
+      showDirectoryStatus(message);
+    }
+
+    function showPdfDirectoryStatus(message, isError = false) {
+      pdfDirectoryStatus.textContent = message;
+      pdfDirectoryStatus.className = isError ? "hint error" : "hint";
+    }
+
+    async function restoreDirectorySelection() {
+      if (window.electronAPI) {
+        try {
+          targetDirectory = await window.electronAPI.getDirectory("dfq");
+          if (targetDirectory) {
+            showSelectedDfqDirectoryStatus(targetDirectory, false);
+          }
+        } catch (error) {
+          showDirectoryStatus(t("Uloženou složku DFQ se nepodařilo načíst: {0}", error.message), true);
+        }
+        try {
+          pdfTargetDirectory = await window.electronAPI.getDirectory("pdf");
+          if (pdfTargetDirectory) {
+            showPdfDirectoryStatus(t("Vybraná složka PDF: {0}.", pdfTargetDirectory.name));
+          }
+        } catch (error) {
+          showPdfDirectoryStatus(t("Uloženou složku PDF se nepodařilo načíst: {0}", error.message), true);
+        }
+        return;
+      }
+      if (!("showDirectoryPicker" in window) || !("indexedDB" in window)) {
+        document.querySelector("#choose-directory").disabled = true;
+        document.querySelector("#choose-pdf-directory").disabled = true;
+        showDirectoryStatus(t("Tento prohlížeč neumí vybrat cílovou složku. Soubory DFQ se budou stahovat obvyklým způsobem."));
+        showPdfDirectoryStatus(t("Tento prohlížeč neumí vybrat cílovou složku. Soubory PDF se budou stahovat obvyklým způsobem."));
+        return;
+      }
+      try {
+        targetDirectory = await updateStoredDirectory("get");
+        if (targetDirectory) {
+          showSelectedDfqDirectoryStatus(targetDirectory, true);
+        }
+      } catch (error) {
+        showDirectoryStatus(t("Uloženou složku se nepodařilo načíst: {0}", error.message), true);
+      }
+      try {
+        pdfTargetDirectory = await updateStoredDirectory("get", undefined, PDF_DIRECTORY_HANDLE_KEY);
+        if (pdfTargetDirectory) {
+          showPdfDirectoryStatus(t("Vybraná složka: {0}. Pokud bude potřeba, prohlížeč si při uložení znovu vyžádá oprávnění.", pdfTargetDirectory.name));
+        }
+      } catch (error) {
+        showPdfDirectoryStatus(t("Uloženou složku se nepodařilo načíst: {0}", error.message), true);
+      }
+    }
+
+    async function saveToSelectedDirectory(
+      blob,
+      filename,
+      directory = targetDirectory,
+      kind = "dfq",
+      subfolderName = dfqSubfolderName
+    ) {
+      if (!directory) {
+        return false;
+      }
+      if (window.electronAPI) {
+        await window.electronAPI.writeFile(
+          kind,
+          filename,
+          await blob.arrayBuffer(),
+          kind === "dfq" ? subfolderName : ""
+        );
+        return true;
+      }
+      let permission = await directory.queryPermission({ mode: "readwrite" });
+      if (permission !== "granted") {
+        permission = await directory.requestPermission({ mode: "readwrite" });
+      }
+      if (permission !== "granted") {
+        throw new Error(t("Prohlížeč nepovolil zápis do vybrané složky. Zvolte jinou složku nebo zrušte její výběr."));
+      }
+      const outputDirectory = kind === "dfq" && subfolderName
+        ? await directory.getDirectoryHandle(subfolderName, { create: true })
+        : directory;
+      const fileHandle = await outputDirectory.getFileHandle(filename, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function safeLine(value, label) {
+      const text = value.trim();
+      if (/[\u0000-\u001f\u007f]/.test(text)) {
+        throw new Error(t("Pole „{0}“ nesmí obsahovat řídicí znaky.", label));
+      }
+      return text;
+    }
+
+    function validateDfqSubfolderName(value) {
+      if (typeof value !== "string") {
+        throw new Error(t("Název podsložky DFQ není platný."));
+      }
+      const name = value.trim();
+      if (name && (
+        name.length > 255 ||
+        name === "." ||
+        name === ".." ||
+        /[<>:"/\\|?*\u0000-\u001f]/.test(name) ||
+        /[. ]$/.test(name) ||
+        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+      )) {
+        throw new Error(t("Název podsložky DFQ není platný."));
+      }
+      return name;
+    }
+
+    function readMeasurements() {
+      const part = currentPart();
+      if (!part) {
+        throw new Error(t("Nejprve založte díl v Nastavení."));
+      }
+      return part.characteristics.map((definition, offset) => {
+        const index = offset + 1;
+        const rawValue = safeLine(form.elements[`value-${index}`].value, t("Hodnota {0}", index));
+        if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+          if (rawValue !== "0" && rawValue !== "1") {
+            throw new Error(t("Vyberte OK nebo NOK u charakteristiky {0}.", index));
+          }
+          return { ...definition, index, tolerance: "", value: rawValue };
+        }
+        const normalized = rawValue.replace(",", ".");
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+          throw new Error(t("Hodnota u charakteristiky {0} musí být platné číslo.", index));
+        }
+        return {
+          ...definition,
+          index,
+          tolerance: `${definition.lowerLimit}–${definition.upperLimit}`,
+          value: formatDfqDecimal(normalized)
+        };
+      });
+    }
+
+    function formatDfqDecimal(value) {
+      const number = Number(String(value).replace(",", "."));
+      if (!Number.isFinite(number)) {
+        throw new Error(t("Neplatná číselná hodnota: {0}", value));
+      }
+      return number.toFixed(3).replace(".", ".");
+    }
+
+    function measurementPasses(definition, rawValue) {
+      const normalized = String(rawValue).trim().replace(",", ".");
+      if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+        return normalized === "0" ? true : normalized === "1" ? false : null;
+      }
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) ||
+          !Number.isFinite(Number(normalized))) {
+        return null;
+      }
+      const value = Number(normalized);
+      return value >= Number(definition.lowerLimit) && value <= Number(definition.upperLimit);
+    }
+
+    function updateToleranceStatus(index, rawValue, statusElement) {
+      const definition = currentPart()?.characteristics[index - 1];
+      if (!definition) {
+        return;
+      }
+      const passes = measurementPasses(definition, rawValue);
+      if (passes === null) {
+        statusElement.className = "tolerance-status";
+        statusElement.textContent = "";
+        statusElement.removeAttribute("aria-label");
+        return;
+      }
+      statusElement.className = `tolerance-status ${passes ? "pass" : "fail"}`;
+      statusElement.textContent = "";
+      statusElement.setAttribute("aria-label", passes ? "OK" : "NOK");
+    }
+
+    function formatTimestamp(date) {
+      const pad = (number) => String(number).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}/${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function formatFilenameTimestamp(date) {
+      const pad = (number, width = 2) => String(number).padStart(width, "0");
+      return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}-${pad(date.getMilliseconds(), 3)}`;
+    }
+
+    function getFilenameProductName() {
+      const part = currentPart();
+      if (!part) {
+        throw new Error(t("Nejprve založte díl v Nastavení."));
+      }
+      return part.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "DFQ";
+    }
+
+    function createDfqFilename(createdAt) {
+      const values = {
+        ...readHeaderValues(),
+        partName: getFilenameProductName(),
+        timestamp: formatFilenameTimestamp(createdAt)
+      };
+      const rendered = renderTemplate(filenameTemplate, values)
+        .replace(/\.dfq$/i, "")
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+        .replace(/\s+/g, " ")
+        .replace(/[. ]+$/g, "")
+        .trim();
+      if (!rendered) {
+        throw new Error(t("Název souboru DFQ je po dosazení proměnných prázdný."));
+      }
+      const safeName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(rendered)
+        ? `_${rendered}`
+        : rendered;
+      return `${safeName}.dfq`;
+    }
+
+    function createPdfFilename(createdAt) {
+      const values = {
+        ...readHeaderValues(),
+        partName: getFilenameProductName(),
+        timestamp: formatFilenameTimestamp(createdAt)
+      };
+      const rendered = renderTemplate(pdfFilenameTemplate, values)
+        .replace(/\.pdf$/i, "")
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+        .replace(/\s+/g, " ")
+        .replace(/[. ]+$/g, "")
+        .trim();
+      if (!rendered) {
+        throw new Error(t("Název souboru PDF je po dosazení proměnných prázdný."));
+      }
+      const safeName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(rendered)
+        ? `_${rendered}`
+        : rendered;
+      return `${safeName}.pdf`;
+    }
+

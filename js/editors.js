@@ -1,0 +1,676 @@
+"use strict";
+
+    function renderPartHeaderFields() {
+      const container = document.querySelector("#part-header-fields");
+      container.replaceChildren();
+      const part = editedPart();
+      if (!part) {
+        return;
+      }
+      for (const [key, labelText] of headerFields) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "field";
+        const label = document.createElement("label");
+        const input = document.createElement(key === "operator" ? "select" : "input");
+        input.name = key;
+        if (key === "operator") {
+          if (operators.length === 0) {
+            const option = document.createElement("option");
+            option.value = "";
+            option.textContent = t("Přidejte obsluhu v nastavení");
+            input.append(option);
+          }
+          for (const name of operators) {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            input.append(option);
+          }
+          input.value = resolveOperator(part.header[key] ?? "");
+        } else {
+          input.value = part.header[key] ?? "";
+          input.autocomplete = "off";
+        }
+        label.textContent = labelText;
+        label.htmlFor = `part-header-${key}`;
+        input.id = label.htmlFor;
+        wrapper.append(label, input);
+        container.append(wrapper);
+      }
+    }
+
+    function renderCharacteristicTypeOptions(select, selectedType) {
+      select.replaceChildren();
+      const types = Object.keys(characteristicTypeK2009);
+      for (const type of types) {
+        const option = document.createElement("option");
+        option.value = type;
+        option.textContent = displayCharacteristicType(type);
+        select.append(option);
+      }
+      if (!types.includes(selectedType)) {
+        const option = document.createElement("option");
+        option.value = selectedType;
+        option.textContent = t("{0} (nepodporovaný typ)", selectedType);
+        select.append(option);
+      }
+      select.value = selectedType;
+    }
+
+    function renderCharacteristics() {
+      const list = document.querySelector("#characteristic-list");
+      list.replaceChildren();
+      const part = editedPart();
+      if (!part) {
+        return;
+      }
+      for (const [index, characteristic] of part.characteristics.entries()) {
+        const row = document.createElement("div");
+        row.className = "characteristic-row";
+        const fieldLabels = new Map(characteristicFields);
+        const identityFields = ["number", "name", "measuredQuantity", "characteristicType", "class"];
+        for (const field of identityFields) {
+          const wrapper = document.createElement("div");
+          wrapper.className = "field";
+          if (field === "name") wrapper.classList.add("name-field");
+          const label = document.createElement("label");
+          const input = document.createElement(field === "characteristicType" ? "select" : "input");
+          input.dataset.field = field;
+          if (field === "characteristicType") {
+            const existingType = characteristic[field] ?? "Drsnost";
+            renderCharacteristicTypeOptions(input, existingType);
+          } else {
+            input.value = characteristic[field] ?? "";
+            input.autocomplete = "off";
+          }
+          label.textContent = fieldLabels.get(field);
+          label.htmlFor = `characteristic-${index}-${field}`;
+          input.id = label.htmlFor;
+          wrapper.append(label, input);
+          row.append(wrapper);
+        }
+        const toleranceBlock = document.createElement("div");
+        toleranceBlock.className = "tolerance-block";
+        for (const field of ["unit", "lowerLimit", "upperLimit", "nominalValue"]) {
+          const wrapper = document.createElement("div");
+          wrapper.className = "field";
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          input.dataset.field = field;
+          input.value = characteristic[field] ?? "";
+          input.autocomplete = "off";
+          label.textContent = fieldLabels.get(field);
+          label.htmlFor = `characteristic-${index}-${field}`;
+          input.id = label.htmlFor;
+          wrapper.append(label, input);
+          toleranceBlock.append(wrapper);
+        }
+        const typeSelect = row.querySelector('select[data-field="characteristicType"]');
+        const updateToleranceFields = () => {
+          toleranceBlock.hidden = typeSelect.value === BINARY_CHARACTERISTIC_TYPE;
+        };
+        typeSelect.addEventListener("change", updateToleranceFields);
+        updateToleranceFields();
+        row.append(toleranceBlock);
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "danger";
+        removeButton.textContent = t("Odebrat");
+        removeButton.addEventListener("click", () => {
+          const next = collectCharacteristics();
+          const removed = structuredClone(next[index]);
+          if (!removed) {
+            return;
+          }
+          if (!window.confirm(`Opravdu odebrat charakteristiku „${removed.name || removed.number || index + 1}“?`)) {
+            return;
+          }
+          next.splice(index, 1);
+          editedPart().characteristics = next;
+          renderCharacteristics();
+          showSettingsSaveToast(t("Charakteristika byla odebrána."), false, () => {
+            const restored = collectCharacteristics();
+            restored.splice(index, 0, removed);
+            editedPart().characteristics = restored;
+            renderCharacteristics();
+            characteristicsStatus.textContent = t("Smazání charakteristiky bylo vráceno zpět.");
+            characteristicsStatus.className = "hint success";
+          });
+        });
+        row.append(removeButton);
+        list.append(row);
+      }
+      renderPartList();
+    }
+
+    function collectCharacteristics() {
+      return Array.from(document.querySelector("#characteristic-list").children, (row) => {
+        const characteristic = Object.fromEntries(Array.from(row.querySelectorAll("[data-field]"), (input) => [
+          input.dataset.field,
+          input.value.trim()
+        ]));
+        characteristic.description = characteristic.name;
+        return characteristic;
+      });
+    }
+
+    function validateCharacteristics(characteristics, typeValues = characteristicTypeK2009) {
+      if (characteristics.length === 0) {
+        throw new Error(t("Díl musí mít alespoň jednu měřenou charakteristiku."));
+      }
+      for (const [index, characteristic] of characteristics.entries()) {
+        const label = `charakteristika ${index + 1}`;
+        if (!characteristic.number || !characteristic.name) {
+          throw new Error(t("Vyplňte číslo a název pro {0}.", label));
+        }
+        if (!characteristic.characteristicType?.trim()) {
+          throw new Error(t("Vyplňte typ charakteristiky pro {0}.", label));
+        }
+        if (!Object.hasOwn(typeValues, characteristic.characteristicType)) {
+          throw new Error(t("Vyberte podporovaný typ charakteristiky pro {0}.", label));
+        }
+        characteristic.description = characteristic.name;
+        if (characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+          characteristic.unit = "";
+          characteristic.lowerLimit = "0.000";
+          characteristic.upperLimit = "0.000";
+          characteristic.nominalValue = "0.000";
+        } else {
+          if (!characteristic.unit?.trim()) {
+            throw new Error(t("Vyplňte jednotku pro {0}.", label));
+          }
+          for (const key of ["lowerLimit", "upperLimit", "nominalValue"]) {
+            const normalized = characteristic[key].replace(",", ".");
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+              throw new Error(t("Pole „{0}“ u {1} musí být číslo.", characteristicFields.find(([field]) => field === key)[1], label));
+            }
+            characteristic[key] = formatDfqDecimal(normalized);
+          }
+          if (Number(characteristic.lowerLimit) > Number(characteristic.upperLimit)) {
+            throw new Error(t("Dolní toleranční mez u {0} nesmí být vyšší než horní toleranční mez.", label));
+          }
+        }
+        for (const [key, value] of Object.entries(characteristic)) {
+          characteristic[key] = safeLine(value, `${label} – ${key}`);
+        }
+      }
+    }
+
+    function showSettingsTab(tab) {
+      for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "backup"]) {
+        document.querySelector(`#${name}-panel`).hidden = name !== tab;
+        document.querySelector(`[data-settings-tab="${name}"]`).setAttribute("aria-pressed", String(name === tab));
+      }
+      if (tab === "pdf") {
+        schedulePdfPreviewRefresh();
+      }
+    }
+
+    document.querySelector("#refresh-pdf-preview").addEventListener("click", refreshPdfPreview);
+    document.querySelector("#serial-number").addEventListener("input", schedulePdfPreviewRefresh);
+    document.querySelector("#operator").addEventListener("change", schedulePdfPreviewRefresh);
+    document.querySelector("#measurements").addEventListener("input", schedulePdfPreviewRefresh);
+
+    document.querySelector("#part-select").addEventListener("change", (event) => {
+      selectedPartId = event.target.value;
+      editedPartId = selectedPartId;
+      persistParts();
+      renderPartOptions();
+      renderPartHeaderFields();
+      renderCharacteristics();
+      renderMeasurements();
+      form.elements.serialNumber.value = "";
+      status.textContent = "";
+      status.className = "";
+      schedulePdfPreviewRefresh();
+    });
+
+    document.querySelector("#settings-part-select").addEventListener("change", (event) => {
+      editedPartId = event.target.value;
+      selectedPartId = editedPartId;
+      persistParts();
+      renderPartOptions();
+      renderPartHeaderFields();
+      renderCharacteristics();
+      renderMeasurements();
+      form.elements.serialNumber.value = "";
+      status.textContent = "";
+      status.className = "";
+      schedulePdfPreviewRefresh();
+    });
+
+    document.querySelectorAll("[data-settings-tab]").forEach((button) => {
+      button.addEventListener("click", () => showSettingsTab(button.dataset.settingsTab));
+    });
+
+    document.querySelector("#save-parts").addEventListener("click", () => {
+      try {
+        persistParts();
+        partsStatus.textContent = t("Seznam dílů byl uložen.");
+        partsStatus.className = "hint success";
+        showSettingsSaveToast(t("Seznam dílů byl uložen."));
+      } catch (error) {
+        partsStatus.textContent = t("Díly se nepodařilo uložit: {0}", error.message);
+        partsStatus.className = "hint error";
+        showSettingsSaveToast(t("Díly se nepodařilo uložit."), true);
+      }
+    });
+
+    document.querySelector("#save-operators").addEventListener("click", () => {
+      try {
+        persistOperators();
+        operatorsStatus.textContent = t("Seznam obsluh byl uložen.");
+        operatorsStatus.className = "hint success";
+        showSettingsSaveToast(t("Seznam obsluh byl uložen."));
+      } catch (error) {
+        operatorsStatus.textContent = t("Seznam obsluh se nepodařilo uložit: {0}", error.message);
+        operatorsStatus.className = "hint error";
+        showSettingsSaveToast(t("Seznam obsluh se nepodařilo uložit."), true);
+      }
+    });
+
+    document.querySelector("#add-operator").addEventListener("click", () => {
+      operatorsStatus.className = "hint";
+      try {
+        const input = document.querySelector("#new-operator");
+        const name = safeLine(input.value, t("Jméno obsluhy"));
+        if (!name) {
+          throw new Error(t("Zadejte jméno obsluhy."));
+        }
+        if (operators.some((operator) => operator.toLowerCase() === name.toLowerCase())) {
+          throw new Error(t("Tato obsluha už je v seznamu."));
+        }
+        const nextOperators = [...operators, name];
+        persistOperators(nextOperators);
+        operators = nextOperators;
+        renderOperatorList();
+        renderOperatorOptions(form.elements.operator.value);
+        renderPartHeaderFields();
+        updateMeasurementAvailability();
+        input.value = "";
+        operatorsStatus.textContent = t("Obsluha „{0}“ byla přidána.", name);
+        operatorsStatus.className = "hint success";
+      } catch (error) {
+        operatorsStatus.textContent = error.message;
+        operatorsStatus.className = "hint error";
+      }
+    });
+
+    function requestTextInput(title, label, value = "") {
+      if (textPromptResolver) {
+        throw new Error(t("Jiný vstupní dialog už je otevřený."));
+      }
+      document.querySelector("#text-prompt-title").textContent = title;
+      document.querySelector("#text-prompt-label").textContent = label;
+      textPromptInput.value = value;
+      textPromptInput.setCustomValidity("");
+      return new Promise((resolve) => {
+        textPromptResolver = resolve;
+        textPromptDialog.showModal();
+        textPromptInput.focus();
+        textPromptInput.select();
+      });
+    }
+
+    function closeTextInput(value = null) {
+      if (!textPromptResolver) {
+        return;
+      }
+      const resolve = textPromptResolver;
+      textPromptResolver = null;
+      textPromptDialog.close();
+      textPromptInput.value = "";
+      resolve(value);
+    }
+
+    textPromptForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!textPromptInput.value.trim()) {
+        textPromptInput.setCustomValidity("Zadejte hodnotu.");
+        textPromptInput.reportValidity();
+        return;
+      }
+      textPromptInput.setCustomValidity("");
+      closeTextInput(textPromptInput.value);
+    });
+    textPromptInput.addEventListener("input", () => textPromptInput.setCustomValidity(""));
+    document.querySelector("#text-prompt-cancel").addEventListener("click", () => closeTextInput());
+    textPromptDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeTextInput();
+    });
+
+    async function editOperator(index) {
+      const currentName = operators[index];
+      if (currentName === undefined) {
+        return;
+      }
+      const enteredName = await requestTextInput("Upravit obsluhu", t("Jméno obsluhy"), currentName);
+      if (enteredName === null) {
+        return;
+      }
+      operatorsStatus.className = "hint";
+      try {
+        const name = safeLine(enteredName, t("Jméno obsluhy"));
+        if (!name) {
+          throw new Error(t("Zadejte jméno obsluhy."));
+        }
+        if (operators.some((operator, itemIndex) =>
+          itemIndex !== index && operator.toLowerCase() === name.toLowerCase())) {
+          throw new Error(t("Tato obsluha už je v seznamu."));
+        }
+
+        const previousOperators = operators;
+        const previousParts = parts;
+        operators = operators.map((operator, itemIndex) => itemIndex === index ? name : operator);
+        parts = parts.map((part) => part.header.operator === currentName
+          ? { ...part, header: { ...part.header, operator: name } }
+          : part);
+        try {
+          persistParts();
+          persistOperators();
+        } catch (error) {
+          operators = previousOperators;
+          parts = previousParts;
+          try {
+            persistParts();
+            persistOperators();
+          } catch (rollbackError) {
+            throw new Error(t("{0} (obnovení původních údajů selhalo: {1})", error.message, rollbackError.message));
+          }
+          throw error;
+        }
+
+        renderOperatorList();
+        renderOperatorOptions(form.elements.operator.value === currentName ? name : form.elements.operator.value);
+        renderPartOptions();
+        renderPartHeaderFields();
+        operatorsStatus.textContent = t("Obsluha „{0}“ byla přejmenována na „{1}“.", currentName, name);
+        operatorsStatus.className = "hint success";
+      } catch (error) {
+        renderOperatorList();
+        renderOperatorOptions(form.elements.operator.value);
+        operatorsStatus.textContent = t("Obsluhu se nepodařilo upravit: {0}", error.message);
+        operatorsStatus.className = "hint error";
+      }
+    }
+
+    function removeOperator(index) {
+      operatorsStatus.className = "hint";
+      const removedName = operators[index];
+      if (removedName === undefined) {
+        return;
+      }
+      if (!window.confirm(t("Odebrat obsluhu „{0}“ ze seznamu?", removedName))) {
+        return;
+      }
+      const nextOperators = operators.filter((_name, itemIndex) => itemIndex !== index);
+      try {
+        persistOperators(nextOperators);
+        operators = nextOperators;
+        renderOperatorList();
+        renderOperatorOptions(currentPart()?.header.operator || "");
+        renderPartHeaderFields();
+        updateMeasurementAvailability();
+        operatorsStatus.textContent = t("Obsluha „{0}“ byla odebrána.", removedName);
+        operatorsStatus.className = "hint success";
+        showSettingsSaveToast(t("Obsluha „{0}“ byla odebrána.", removedName), false, () => {
+          operators = [...nextOperators.slice(0, index), removedName, ...nextOperators.slice(index)];
+          persistOperators();
+          renderOperatorList();
+          renderOperatorOptions(currentPart()?.header.operator || "");
+          renderPartHeaderFields();
+          updateMeasurementAvailability();
+          operatorsStatus.textContent = t("Smazání obsluhy „{0}“ bylo vráceno zpět.", removedName);
+          operatorsStatus.className = "hint success";
+        });
+      } catch (error) {
+        renderOperatorList();
+        renderOperatorOptions(currentPart()?.header.operator || "");
+        renderPartHeaderFields();
+        updateMeasurementAvailability();
+        operatorsStatus.textContent = t("Seznam obsluh se nepodařilo uložit: {0}", error.message);
+        operatorsStatus.className = "hint error";
+      }
+    }
+
+    document.querySelector("#add-part").addEventListener("click", async () => {
+      const name = await requestTextInput(t("Založit nový díl"), t("Označení nového dílu"));
+      if (name === null) {
+        return;
+      }
+      partsStatus.className = "hint";
+      try {
+        const cleanName = safeLine(name, t("Označení dílu"));
+        if (!cleanName) {
+          throw new Error(t("Zadejte označení nového dílu."));
+        }
+        const source = editedPart();
+        const id = `part-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const part = {
+          id,
+          name: cleanName,
+          header: {
+            ...Object.fromEntries(headerFields.map(([key]) => [key, ""])),
+            ...(source?.header || {}),
+            partName: cleanName,
+            articleNumber: "",
+            drawingNumber: "",
+            drawingRevision: "",
+            drawingStatus: "",
+            reportNumber: "",
+            program: source ? `Rz - ${cleanName}` : ""
+          },
+          characteristics: structuredClone(source?.characteristics || [])
+        };
+        const nextParts = [...parts, part];
+        persistParts(nextParts, id);
+        parts = nextParts;
+        selectedPartId = id;
+        editedPartId = id;
+        renderPartOptions();
+        renderPartHeaderFields();
+        renderCharacteristics();
+        renderMeasurements();
+        partsStatus.textContent = t("Nový díl byl založen. Doplňte jeho hlavičku a zkontrolujte charakteristiky.");
+        partsStatus.className = "hint success";
+        showSettingsTab("header");
+      } catch (error) {
+        partsStatus.textContent = t("Nový díl se nepodařilo založit: {0}", error.message);
+        partsStatus.className = "hint error";
+      }
+    });
+
+    document.querySelector("#save-part-header").addEventListener("click", () => {
+      partsStatus.className = "hint";
+      const feedback = document.querySelector("#header-save-feedback");
+      feedback.className = "save-feedback";
+      feedback.textContent = "";
+      try {
+        const part = editedPart();
+        if (!part) {
+          throw new Error(t("Nejprve založte díl."));
+        }
+        const header = Object.fromEntries(Array.from(
+          document.querySelector("#part-header-fields").querySelectorAll("input, select"),
+          (input) => [input.name, safeLine(input.value, input.labels?.[0]?.textContent || input.name)]
+        ));
+        if (!header.partName) {
+          throw new Error(t("Vyplňte označení dílu."));
+        }
+        part.header = header;
+        part.name = header.partName;
+        persistParts();
+        renderPartOptions();
+        if (selectedPartId === part.id) {
+          renderMeasurements();
+        }
+        partsStatus.textContent = t("Hlavička dílu byla uložena.");
+        partsStatus.className = "hint success";
+        feedback.textContent = t("Uloženo");
+        feedback.className = "save-feedback success";
+        showSettingsSaveToast(t("Hlavička dílu byla uložená."));
+      } catch (error) {
+        partsStatus.textContent = error.message;
+        partsStatus.className = "hint error";
+        feedback.textContent = t("Chyba uložení");
+        feedback.className = "save-feedback error";
+        showSettingsSaveToast(t("Hlavičku dílu se nepodařilo uložit."), true);
+      }
+    });
+
+    document.querySelector("#add-characteristic").addEventListener("click", () => {
+      const part = editedPart();
+      if (!part) {
+        characteristicsStatus.textContent = t("Nejprve založte díl.");
+        characteristicsStatus.className = "hint error";
+        return;
+      }
+      const next = collectCharacteristics();
+      next.push({
+        number: "",
+        name: "",
+        measuredQuantity: "Rz 6,3",
+        characteristicType: "Drsnost",
+        class: "N",
+        unit: "µm",
+        lowerLimit: "0",
+        upperLimit: "0",
+        nominalValue: "0"
+      });
+      part.characteristics = next;
+      renderCharacteristics();
+      updateMeasurementAvailability();
+      document.querySelector("#characteristic-list").lastElementChild.querySelector('[data-field="number"]').focus();
+    });
+
+    document.querySelector("#save-characteristics").addEventListener("click", () => {
+      characteristicsStatus.className = "hint";
+      const feedback = document.querySelector("#characteristics-save-feedback");
+      feedback.className = "save-feedback";
+      feedback.textContent = "";
+      try {
+        const part = editedPart();
+        if (!part) {
+          throw new Error(t("Nejprve založte díl."));
+        }
+        const next = collectCharacteristics();
+        validateCharacteristics(next);
+        part.characteristics = next;
+        persistParts();
+        renderCharacteristics();
+        if (selectedPartId === editedPartId) {
+          renderMeasurements();
+        } else {
+          updateMeasurementAvailability();
+        }
+        characteristicsStatus.textContent = t("Charakteristiky byly uloženy.");
+        characteristicsStatus.className = "hint success";
+        feedback.textContent = t("Uloženo");
+        feedback.className = "save-feedback success";
+        showSettingsSaveToast(t("Charakteristiky byly uložené."));
+      } catch (error) {
+        characteristicsStatus.textContent = error.message;
+        characteristicsStatus.className = "hint error";
+        feedback.textContent = t("Chyba uložení");
+        feedback.className = "save-feedback error";
+        showSettingsSaveToast(t("Charakteristiky se nepodařilo uložit."), true);
+      }
+    });
+
+    document.querySelector("#clear-measurement-form").addEventListener("click", () => {
+      window.clearTimeout(statusTimeout);
+      form.elements.serialNumber.value = "";
+      for (const input of measurements.querySelectorAll('[name^="value-"]')) {
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      status.textContent = "";
+      status.className = "";
+      schedulePdfPreviewRefresh();
+      form.elements.serialNumber.focus();
+    });
+
+    document.querySelector("#show-measurement").addEventListener("click", () => setPage("measurement"));
+    document.querySelector("#show-settings").addEventListener("click", () => setPage("settings"));
+    document.querySelector("#show-history").addEventListener("click", () => setPage("history"));
+    document.querySelector("#show-pdf-preview").addEventListener("click", () => {
+      document.querySelector("#pdf-preview-modal").hidden = false;
+      refreshMainPdfPreview();
+    });
+    document.querySelector("#show-about").addEventListener("click", () => {
+      document.querySelector("#about-modal").hidden = false;
+      document.querySelector("#close-about").focus();
+      const license = document.querySelector("#about-license");
+      if (!license.textContent) {
+        if (window.electronAPI?.readDocumentation) {
+          window.electronAPI.readDocumentation("license").then((text) => {
+            license.textContent = text;
+          }).catch((error) => {
+            license.textContent = error.message;
+          });
+        } else {
+          fetch("./LICENSE.txt").then((response) => response.ok ? response.text() : Promise.reject(new Error(t("Licence se nepodařila načíst."))))
+            .then((text) => { license.textContent = text; })
+            .catch((error) => { license.textContent = error.message; });
+        }
+      }
+    });
+    function persistOutputToggle(key, currentValue, nextValue, successMessage) {
+      const previousValue = currentValue;
+      try {
+        localStorage.setItem(key, nextValue ? "true" : "false");
+        showSettingsSaveToast(successMessage);
+        return nextValue;
+      } catch (error) {
+        showSettingsSaveToast(t("Nastavení se nepodařilo uložit: {0}", error.message), true);
+        return previousValue;
+      }
+    }
+    document.querySelector("#generate-dfq").addEventListener("change", (event) => {
+      generateDfq = persistOutputToggle(
+        GENERATE_DFQ_STORAGE_KEY,
+        generateDfq,
+        event.target.checked,
+        event.target.checked ? t("Generování souboru DFQ bylo zapnuto.") : t("Generování souboru DFQ bylo vypnuto.")
+      );
+      event.target.checked = generateDfq;
+    });
+    document.querySelector("#generate-pdf").addEventListener("change", (event) => {
+      generatePdf = persistOutputToggle(
+        GENERATE_PDF_STORAGE_KEY,
+        generatePdf,
+        event.target.checked,
+        event.target.checked ? t("Generování protokolu PDF bylo zapnuto.") : t("Generování protokolu PDF bylo vypnuto.")
+      );
+      event.target.checked = generatePdf;
+    });
+
+    document.querySelector("#check-for-updates").addEventListener("click", async () => {
+      const updateStatus = document.querySelector("#update-status");
+      updateStatus.className = "hint";
+      updateStatus.textContent = t("Kontroluji aktualizace…");
+      if (!window.electronAPI?.checkForUpdates) {
+        updateStatus.textContent = t("Automatická kontrola je dostupná po spuštění aplikace v Electronu.");
+        return;
+      }
+      try {
+        const result = await window.electronAPI.checkForUpdates();
+        updateStatus.className = result.status === "error" ? "hint error" : "hint";
+        updateStatus.textContent = result.message;
+        if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?", result.version))) {
+          updateStatus.textContent = t("Stahuji portable aktualizaci…");
+          if (window.electronAPI?.onUpdateProgress) {
+            openUpdateModal(t("Stahování portable aktualizace {0}…", result.version));
+            setUpdateProgress({ percent: 0, transferred: 0, total: 0 });
+            downloadUpdateButton.hidden = true;
+            installUpdateButton.hidden = true;
+          }
+          await window.electronAPI.downloadPortableUpdate(result.version);
+        }
+      } catch (error) {
+        updateStatus.className = "hint error";
+        updateStatus.textContent = t("Kontrola aktualizace se nepodařila: {0}", error.message);
+      }
+    });
+
