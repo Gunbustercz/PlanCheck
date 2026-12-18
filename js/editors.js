@@ -598,7 +598,7 @@
       document.querySelector("#pdf-preview-modal").hidden = false;
       refreshMainPdfPreview();
     });
-    document.querySelector("#show-about").addEventListener("click", () => {
+    document.querySelectorAll("#show-about, #footer-about").forEach((button) => button.addEventListener("click", () => {
       document.querySelector("#about-modal").hidden = false;
       document.querySelector("#close-about").focus();
       const license = document.querySelector("#about-license");
@@ -615,7 +615,7 @@
             .catch((error) => { license.textContent = error.message; });
         }
       }
-    });
+    }));
     function persistOutputToggle(key, currentValue, nextValue, successMessage) {
       const previousValue = currentValue;
       try {

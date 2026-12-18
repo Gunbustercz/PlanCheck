@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 1.0.7
+Verze 1.0.8
 
 ## 1. K čemu aplikace slouží
 

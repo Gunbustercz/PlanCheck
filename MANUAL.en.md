@@ -1,6 +1,6 @@
 # User Guide – PlanCheck
 
-Version 1.0.7
+Version 1.0.8
 
 ## 1. What the application is for
 

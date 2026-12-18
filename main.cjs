@@ -345,17 +345,16 @@ async function downloadPortableUpdate(latestVersion) {
     const zipTotal = Number(zipResponse.headers["content-length"]) || 0;
     let zipTransferred = 0;
     mainWindow?.webContents.send("updates:progress", { percent: 0, transferred: 0, total: zipTotal, bytesPerSecond: 0 });
-    await pipeline(zipResponse, require("node:fs").createWriteStream(zipPath), async (source) => {
-      for await (const chunk of source) {
-        zipTransferred += chunk.length;
-        mainWindow?.webContents.send("updates:progress", {
-          percent: zipTotal > 0 ? (zipTransferred / zipTotal) * 100 : 0,
-          transferred: zipTransferred,
-          total: zipTotal,
-          bytesPerSecond: 0
-        });
-      }
+    zipResponse.on("data", (chunk) => {
+      zipTransferred += chunk.length;
+      mainWindow?.webContents.send("updates:progress", {
+        percent: zipTotal > 0 ? (zipTransferred / zipTotal) * 100 : 0,
+        transferred: zipTransferred,
+        total: zipTotal,
+        bytesPerSecond: 0
+      });
     });
+    await pipeline(zipResponse, require("node:fs").createWriteStream(zipPath));
     mainWindow?.webContents.send("updates:progress", { percent: 100, transferred: zipTransferred, total: zipTransferred, bytesPerSecond: 0 });
     if (await hashFile(zipPath) !== checksum) throw new Error(L("Kontrola stažené portable aktualizace selhala."));
 

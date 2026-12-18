@@ -25,6 +25,24 @@
       border-radius: 12px;
       box-shadow: 0 8px 28px #152b3d12;
     }
+    .app-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      font-size: .82rem;
+      color: #526170;
+    }
+    .link-button {
+      border: 0;
+      padding: 0;
+      background: none;
+      color: #2f6fb3;
+      font-size: .82rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
 
     h1 { margin: 0 0 8px; font-size: 1.65rem; }
     h2 { margin: 28px 0 14px; font-size: 1.15rem; }
@@ -1532,8 +1550,6 @@
           <button id="check-for-updates" class="secondary" type="button">Zkontrolovat aktualizace</button>
         </div>
         <p id="update-status" class="hint" role="status" aria-live="polite"></p>
-        <p><strong>Licence:</strong> GNU General Public License, verze 3 (GNU GPL v3).</p>
-        <p>Úplné znění licence můžete otevřít přímo tlačítkem <strong>Licence</strong> v horní liště.</p>
       </div>
     </section>
 
@@ -1943,6 +1959,10 @@
         <p id="analysis-status" class="hint" role="status" aria-live="polite"></p>
       </section>
     </section>
+    <footer id="app-footer" class="app-footer">
+      <span>PlanCheck <span id="footer-version"></span> · GNU GPL v3</span>
+      <button id="footer-about" class="link-button" type="button">O aplikaci</button>
+    </footer>
   </main>
 
   <section id="measurement-detail-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="measurement-detail-title" hidden>
