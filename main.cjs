@@ -692,9 +692,12 @@ const PDF_GUIDES = [
   "PlanCheck-operator-training-EN.pdf",
   "PlanCheck-setup-admin-training-EN.pdf"
 ];
-ipcMain.handle("docs:openPdf", (_event, name) => {
+ipcMain.handle("docs:openPdf", async (_event, name) => {
   if (!PDF_GUIDES.includes(name)) throw new Error("Invalid PDF guide");
-  return shell.openPath(path.join(__dirname, "docs", name));
+  const source = path.join(__dirname, "docs", name);
+  const target = path.join(app.getPath("temp"), `plancheck-${name}`);
+  await fs.copyFile(source, target);
+  return shell.openPath(target);
 });
 ipcMain.handle("settings:getDefault", () => readDefaultSettings());
 ipcMain.handle("updates:check", () => checkForUpdates());
