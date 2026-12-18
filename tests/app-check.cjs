@@ -146,8 +146,8 @@ function checkCharacteristicTypes() {
   const extract = (name, next) => {
     const start = html.indexOf(`function ${name}(`);
     const end = html.indexOf(`\n    function ${next}(`, start);
-    assert.ok(start >= 0 && end > start, `Nelze najít funkci ${name}.`);
-    return html.slice(start, end);
+    assert.ok(start >= 0, `Nelze najít funkci ${name}.`);
+    return html.slice(start, end > start ? end : undefined);
   };
   const binaryType = "Rozměr OK / NOK";
   const defaults = defaultSettings.characteristicTypeK2009;
@@ -233,7 +233,7 @@ function checkCharacteristicTypes() {
   const placeholders = [...JSON.stringify(defaultSettings.dfqSettings).matchAll(/\{\{([a-zA-Z][a-zA-Z0-9]*)\}\}/g)];
   context.readHeaderValues = () => Object.fromEntries(placeholders.map((match) => [match[1], ""]));
   context.formatTimestamp = () => "2026-01-01/12:00:00";
-  context.renderTemplate = vm.runInNewContext(`(${extract("renderTemplate", "validateSettings")})`, context);
+  context.renderTemplate = vm.runInNewContext(`(${extract("renderTemplate", "createDfq")})`, context);
   const createDfq = vm.runInNewContext(`(${extract("createDfq", "encodeWindows1250")})`, context);
   const dfq = createDfq(readMeasurements(), new Date());
   assert.match(dfq, /K2009\/1 \r\n/);

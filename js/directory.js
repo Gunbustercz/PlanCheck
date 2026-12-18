@@ -154,14 +154,6 @@
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    function safeLine(value, label) {
-      const text = value.trim();
-      if (/[\u0000-\u001f\u007f]/.test(text)) {
-        throw new Error(t("Pole „{0}“ nesmí obsahovat řídicí znaky.", label));
-      }
-      return text;
-    }
-
     function validateDfqSubfolderName(value) {
       if (typeof value !== "string") {
         throw new Error(t("Název podsložky DFQ není platný."));

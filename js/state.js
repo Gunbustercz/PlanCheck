@@ -45,7 +45,7 @@
     // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě.
     const storedHeaderText = (value) => [DEFAULT_PDF_HEADER_TITLE, DEFAULT_PDF_HEADER_SUBTITLE].find((text) => t(text) === value) ?? value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "1.0.6";
+    const APPLICATION_VERSION = "1.0.7";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
