@@ -8,7 +8,7 @@ const os = require("node:os");
 const { pipeline } = require("node:stream/promises");
 const { hashFile, validateSource, ensureSafeReplacement } = require("./portable-update.cjs");
 
-const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup"]);
+const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup", "measurements"]);
 const SETTINGS_FILENAME = "directories.json";
 let mainWindow;
 let autoUpdater = null;
@@ -39,6 +39,7 @@ const MESSAGES_EN = {
   "Kontrola aktualizace byla zahájena.": "The update check has started.",
   "Záznam měření má neplatný formát.": "The measurement record has an invalid format.",
   "Neplatný název záznamu měření.": "Invalid measurement record name.",
+  "Vyberte složku pro archiv měření": "Select the measurement archive folder",
 };
 
 function L(text, ...args) {
@@ -67,11 +68,12 @@ async function readDirectories() {
         ? storedDfqPath
         : path.dirname(storedDfqPath),
       pdf: typeof parsed.pdf === "string" ? parsed.pdf : null,
-      backup: typeof parsed.backup === "string" ? parsed.backup : null
+      backup: typeof parsed.backup === "string" ? parsed.backup : null,
+      measurements: typeof parsed.measurements === "string" ? parsed.measurements : null
     };
   } catch (error) {
     if (error.code === "ENOENT") {
-      return { dfq: null, pdf: null };
+      return { dfq: null, pdf: null, measurements: null };
     }
     throw error;
   }
@@ -87,7 +89,7 @@ async function writeDirectories(directories) {
 async function getDirectoryInfo(kind) {
   assertDirectoryKind(kind);
   const directories = await readDirectories();
-  const directoryPath = directories[kind];
+  const directoryPath = directories[kind] || (kind === "measurements" ? defaultMeasurementsDirectory() : null);
   if (!directoryPath) {
     return null;
   }
@@ -113,7 +115,7 @@ async function selectDirectory(kind, requestedDefaultPath) {
   }
 
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: L(kind === "dfq" ? "Vyberte cílovou složku pro DFQ" : "Vyberte složku pro PDF"),
+    title: L(kind === "dfq" ? "Vyberte cílovou složku pro DFQ" : kind === "measurements" ? "Vyberte složku pro archiv měření" : "Vyberte složku pro PDF"),
     defaultPath,
     properties: ["openDirectory", "createDirectory"]
   });
@@ -576,8 +578,13 @@ async function confirmPortableStartup(encoded) {
 const MEASUREMENTS_DIR_NAME = "measurements";
 const MEASUREMENT_FILENAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/;
 
-function measurementsDirectory() {
-  return path.join(executableDirectory(), MEASUREMENTS_DIR_NAME);
+function defaultMeasurementsDirectory() {
+  return path.join(app.getPath("documents"), "PlanCheck", MEASUREMENTS_DIR_NAME);
+}
+
+async function measurementsDirectory() {
+  const directories = await readDirectories();
+  return directories.measurements || defaultMeasurementsDirectory();
 }
 
 function safeMeasurementFilename(name) {
@@ -595,7 +602,7 @@ async function saveMeasurementRecord(record) {
       typeof record.partId !== "string" || !Array.isArray(record.results) || !Array.isArray(record.characteristics)) {
     throw new Error(L("Záznam měření má neplatný formát."));
   }
-  const directory = measurementsDirectory();
+  const directory = await measurementsDirectory();
   await fs.mkdir(directory, { recursive: true });
   const stamp = record.savedAt.replace(/[^0-9]/g, "").slice(0, 14);
   const filename = `${stamp}_${sanitizeArchiveToken(record.serialNumber)}.json`;
@@ -604,7 +611,7 @@ async function saveMeasurementRecord(record) {
 }
 
 async function listMeasurementRecords() {
-  const directory = measurementsDirectory();
+  const directory = await measurementsDirectory();
   let entries;
   try {
     entries = await fs.readdir(directory);
@@ -647,8 +654,8 @@ async function loadMeasurementRecord(filename) {
   if (!safeName) {
     throw new Error(L("Neplatný název záznamu měření."));
   }
-  const filePath = path.join(measurementsDirectory(), safeName);
-  if (path.dirname(filePath) !== measurementsDirectory()) {
+  const filePath = path.join(await measurementsDirectory(), safeName);
+  if (path.dirname(filePath) !== await measurementsDirectory()) {
     throw new Error(L("Neplatný název záznamu měření."));
   }
   const record = JSON.parse(await fs.readFile(filePath, "utf8"));
@@ -663,7 +670,7 @@ async function deleteMeasurementRecord(filename) {
   if (!safeName) {
     throw new Error(L("Neplatný název záznamu měření."));
   }
-  await fs.rm(path.join(measurementsDirectory(), safeName), { force: true });
+  await fs.rm(path.join(await measurementsDirectory(), safeName), { force: true });
   return { ok: true };
 }
 
@@ -685,7 +692,7 @@ ipcMain.handle("updates:check", () => checkForUpdates());
 ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
 ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
 ipcMain.handle("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
-ipcMain.handle("measurements:directory", () => measurementsDirectory());
+ipcMain.handle("measurements:directory", async () => measurementsDirectory());
 ipcMain.handle("measurements:save", (_event, record) => saveMeasurementRecord(record));
 ipcMain.handle("measurements:list", () => listMeasurementRecords());
 ipcMain.handle("measurements:load", (_event, filename) => loadMeasurementRecord(filename));

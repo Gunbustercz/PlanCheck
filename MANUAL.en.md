@@ -88,6 +88,10 @@ In addition to the regular functions, the top bar offers:
 
 The application is bilingual – Czech and English. Switch the language with the globe button (**EN** / **CS**) on the right side of the top bar. The choice is saved and also applies the next time the application starts. The switch affects the whole application, including windows, messages, this manual and the generated PDF report. A measurement in progress is preserved when switching, but unsaved changes in the settings are not. Part names, operators and other data you enter are not translated.
 
+## 4.4 Measurement archive (History)
+
+Every confirmed measurement is automatically saved as a JSON file into the measurement archive. By default the archive is stored in the **Documents/PlanCheck/measurements** folder of the user who installed the application (the application folder, e.g. Program Files, is not writable). You can choose a custom archive folder in **Settings → Backup → Measurement archive folder (History)**; restore the default location with the **Use default folder** button. In a browser without Electron, measurements are stored locally in the browser's storage.
+
 ## 5. Backup and restore
 
 In the **Backup** section, click **Download backup** and store the created JSON file safely. The backup contains the parts, headers, characteristics, tolerances, operators, the DFQ configuration, the PDF header, name templates, the application theme, the default DFQ folder and the DFQ/PDF generation switches. It does not contain created DFQ/PDF files or the selected target folders; set those again after importing.

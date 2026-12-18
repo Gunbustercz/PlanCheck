@@ -83,6 +83,11 @@ assert.match(main, /download-progress/, "Electron musí předávat průběh stah
 assert.match(main, /updates:progress/, "Electron musí posílat průběh stahování (updates:progress).");
 assert.match(main, /async function downloadPortableUpdate[\s\S]*?updates:progress/, "Portable aktualizace musí hlásit průběh stahování ZIP.");
 assert.match(preload, /onUpdateProgress/, "Preload musí zpřístupnit průběh stahování aktualizace.");
+assert.match(main, /app\.getPath\("documents"\)[\s\S]*?PlanCheck[\s\S]*?measurements/, "Výchozí složka měření musí být Dokumenty/PlanCheck/measurements, ne Program Files.");
+assert.match(main, /DIRECTORY_KINDS = new Set\(\[[^\]]*"measurements"/, "Nastavení musí umožnit vlastní složku archivu měření.");
+assert.match(html, /id="choose-measurements-directory"/, "Nastavení musí obsahovat výběr složky archivu měření.");
+assert.match(html, /id="reset-measurements-directory"/, "Nastavení musí obsahovat obnovu výchozí složky měření.");
+assert.match(html, /#history-page \.settings-tab-group \{ grid-template-columns: minmax\(0, 1fr\); \}/, "Taby historie musí být na plnou šířku (ne v úzkém sloupci).");
 assert.match(html, /GENERATE_DFQ_STORAGE_KEY, data\.generateDfq/, "Záloha musí obsahovat přepínač generování DFQ.");
 assert.match(html, /GENERATE_PDF_STORAGE_KEY, data\.generatePdf/, "Záloha musí obsahovat přepínač generování PDF.");
 assert.match(html, /drawBrandLogo = \(context/, "PDF musí používat logo aplikace.");

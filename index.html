@@ -326,6 +326,7 @@
     }
     .settings-tab-group-title { color: #526170; font-size: .78rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
     .settings-tab-group .settings-tabs { margin: 0; }
+    #history-page .settings-tab-group { grid-template-columns: minmax(0, 1fr); }
     .save-feedback { display: inline-flex; align-items: center; min-height: 42px; margin: 0; padding: 0 4px; }
     .save-feedback.success { color: #176b3a; font-weight: 700; }
     .save-feedback.error { color: #a32121; font-weight: 700; }
@@ -1823,6 +1824,18 @@
           <div class="settings-toolbar">
             <button id="choose-backup-directory" type="button">Vybrat složku záloh</button>
             <button id="reset-backup-directory" class="secondary" type="button">Použít složku aplikace</button>
+          </div>
+        </section>
+        <section class="header-section">
+          <h3>Složka archivu měření (Historie)</h3>
+          <p class="hint">Každé potvrzené měření se ukládá jako JSON do této složky. Výchozí umístění je <code>Dokumenty/PlanCheck/measurements</code> uživatele, který aplikaci nainstaloval — do složky aplikace (např. Program Files) nelze zapisovat.</p>
+          <div class="field">
+            <label for="measurements-directory">Cesta ke složce archivu měření</label>
+            <input id="measurements-directory" autocomplete="off" readonly>
+          </div>
+          <div class="settings-toolbar">
+            <button id="choose-measurements-directory" type="button">Vybrat složku archivu měření</button>
+            <button id="reset-measurements-directory" class="secondary" type="button">Použít výchozí složku</button>
           </div>
         </section>
         <div class="settings-toolbar">
@@ -5465,7 +5478,7 @@
         try {
           info.textContent = t("Měření se ukládají do složky: {0}", await window.electronAPI.getMeasurementsDirectory());
         } catch {
-          info.textContent = t("Měření se ukládají do podsložky „measurements“ vedle aplikace.");
+          info.textContent = t("Měření se ukládají do výchozí složky Dokumenty/PlanCheck/measurements.");
         }
       } else {
         info.textContent = t("Měření se ukládají lokálně v tomto prohlížeči (bez Electronu).");
@@ -6425,6 +6438,61 @@
     });
 
     refreshBackupDirectory();
+
+    async function refreshMeasurementsDirectory() {
+      const input = document.querySelector("#measurements-directory");
+      if (window.electronAPI?.getMeasurementsDirectory) {
+        input.value = await window.electronAPI.getMeasurementsDirectory();
+      } else {
+        input.value = t("V prohlížeči se měření ukládají lokálně (localStorage).");
+      }
+      const info = document.querySelector("#history-archive-info");
+      if (info && window.electronAPI?.getMeasurementsDirectory) {
+        info.textContent = t("Měření se ukládají do složky: {0}", await window.electronAPI.getMeasurementsDirectory());
+      }
+    }
+
+    document.querySelector("#choose-measurements-directory").addEventListener("click", async () => {
+      try {
+        if (!window.electronAPI?.selectDirectory) {
+          throw new Error(t("Výběr složky je dostupný po spuštění aplikace v Electronu."));
+        }
+        const current = document.querySelector("#measurements-directory").value;
+        const selected = await window.electronAPI.selectDirectory("measurements", current);
+        if (!selected) {
+          return;
+        }
+        await refreshMeasurementsDirectory();
+        backupStatus.textContent = t("Složka archivu měření byla nastavena.");
+        backupStatus.className = "hint success";
+        showSettingsSaveToast(t("Složka archivu měření byla uložená."));
+      } catch (error) {
+        if (error.name === "AbortError") {
+          return;
+        }
+        backupStatus.textContent = error.message;
+        backupStatus.className = "hint error";
+        showSettingsSaveToast(t("Složku archivu měření se nepodařilo uložit."), true);
+      }
+    });
+
+    document.querySelector("#reset-measurements-directory").addEventListener("click", async () => {
+      try {
+        if (!window.electronAPI?.clearDirectory) {
+          throw new Error(t("Výchozí složku lze obnovit po spuštění aplikace v Electronu."));
+        }
+        await window.electronAPI.clearDirectory("measurements");
+        await refreshMeasurementsDirectory();
+        backupStatus.textContent = t("Archiv měření se bude ukládat do výchozí složky Dokumenty/PlanCheck/measurements.");
+        backupStatus.className = "hint success";
+        showSettingsSaveToast(t("Obnovena výchozí složka archivu měření."));
+      } catch (error) {
+        backupStatus.textContent = error.message;
+        backupStatus.className = "hint error";
+      }
+    });
+
+    refreshMeasurementsDirectory();
 
     const backupFileInput = document.querySelector("#settings-backup-file");
     document.querySelector("#import-settings").addEventListener("click", () => {
