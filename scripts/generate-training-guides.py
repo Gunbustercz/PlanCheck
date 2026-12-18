@@ -483,6 +483,20 @@ def operator_pages(language):
                     "trying again, so you do not create an unintended duplicate.",
                     alert=True,
                 ),
+                p("Measurement history", "SubTitle"),
+                p(
+                    "Every confirmed measurement is automatically archived and "
+                    "shown on the <b>History</b> page: the list of measurements "
+                    "for the selected part, a detail view and an analysis chart. "
+                    "The chart plots measured values over time with the tolerance "
+                    "band; the X axis shows measurement numbers (1, 2, 3…) and "
+                    "the Y axis automatically scales to the tolerance. From the "
+                    "measurement detail you can create the PDF report again with "
+                    "<b>Create PDF report</b>.",
+                ),
+                bullet("By default the archive is stored in <b>Documents/PlanCheck/measurements</b> of the user who installed the application."),
+                bullet("The administrator can select a custom archive folder in <b>Settings → Backup → Measurement archive folder</b>."),
+                bullet("In a browser without the desktop app, measurements are stored locally in the browser."),
             ],
             [
                 p("5. Start the next item", "SectionTitle"),
@@ -673,6 +687,19 @@ def operator_pages(language):
                 "nevytvořili nechtěnou duplicitu.",
                 alert=True,
             ),
+            p("Historie měření", "SubTitle"),
+            p(
+                "Každé potvrzené měření se automaticky ukládá do archivu a "
+                "zobrazí na stránce <b>Historie</b>: seznam měření vybraného "
+                "dílu, detail měření a graf analýzy. Graf vykresluje naměřené "
+                "hodnoty v čase s tolerančním pásmem; osa X ukazuje pořadová "
+                "čísla měření (1, 2, 3…) a osa Y se automaticky přizpůsobí "
+                "toleranci. Z detailu měření vytvoříte protokol PDF znovu "
+                "tlačítkem <b>Vytvořit PDF protokol</b>.",
+            ),
+            bullet("Ve výchozím nastavení se archiv ukládá do složky <b>Dokumenty/PlanCheck/measurements</b> uživatele, který aplikaci nainstaloval."),
+            bullet("Správce může zvolit vlastní složku archivu v <b>Nastavení → Záloha → Složka archivu měření (Historie)</b>."),
+            bullet("V prohlížeči bez desktopové aplikace se měření ukládají lokálně do úložiště prohlížeče."),
         ],
         [
             p("5. Připravte další kus", "SectionTitle"),
@@ -868,6 +895,25 @@ def administrator_pages(language):
                     "Check the confirmation message; deletion prompts offer a "
                     "short Undo period.",
                 ),
+                p("Measurement archive (History)", "SubTitle"),
+                p(
+                    "Confirmed measurements are archived as JSON files. By "
+                    "default the archive is stored in "
+                    "<b>Documents/PlanCheck/measurements</b> of the user who "
+                    "installed the application — the application folder "
+                    "(e.g. Program Files) is not writable. A custom folder can "
+                    "be selected in <b>Settings → Backup → Measurement archive "
+                    "folder (History)</b>; <b>Use default folder</b> restores "
+                    "the default location. In the browser version the archive "
+                    "lives in the browser's local storage.",
+                ),
+                callout(
+                    "Back up the archive separately",
+                    "The settings backup does not include the measurement "
+                    "archive. Copy the archive folder (or the browser data) "
+                    "separately before updates or reinstallations.",
+                    alert=True,
+                ),
             ],
             [
                 p("4. Verify configuration and hand over", "SectionTitle"),
@@ -916,7 +962,9 @@ def administrator_pages(language):
                     "Before updating, finish the measurement and back up the "
                     "settings and output files separately. In <b>About</b>, "
                     "select <b>Check for updates</b> and confirm an available "
-                    "safe portable update. Unsaved data are lost at restart.",
+                    "safe portable update. Unsaved data are lost at restart. "
+                    "While the package is downloading, a window with a download "
+                    "progress bar is shown.",
                 ),
                 p(
                     "Allow enough free space for a copy of the complete "
@@ -928,7 +976,8 @@ def administrator_pages(language):
                 p("Installed Windows version and Flatpak", "SubTitle"),
                 p(
                     "For the Windows installer, check for updates in "
-                    "<b>About</b> and confirm download and installation. "
+                    "<b>About</b> and confirm download and installation; a "
+                    "progress window is shown while the new version downloads. "
                     "Update Flatpak using the instructions for its package source.",
                 ),
             ],
@@ -1083,6 +1132,25 @@ def administrator_pages(language):
                 "Ověřte potvrzovací hlášení; po smazání je krátce dostupné "
                 "tlačítko Vrátit zpět.",
             ),
+            p("Archiv měření (Historie)", "SubTitle"),
+            p(
+                "Potvrzená měření se archivují jako soubory JSON. Ve výchozím "
+                "nastavení se archiv ukládá do složky "
+                "<b>Dokumenty/PlanCheck/measurements</b> uživatele, který "
+                "aplikaci nainstaloval — do složky aplikace (např. Program "
+                "Files) nelze zapisovat. Vlastní složku lze vybrat v "
+                "<b>Nastavení → Záloha → Složka archivu měření (Historie)</b>; "
+                "tlačítko <b>Použít výchozí složku</b> obnoví výchozí umístění. "
+                "V prohlížeči bez desktopové aplikace je archiv uložen lokálně "
+                "v úložišti prohlížeče.",
+            ),
+            callout(
+                "Archiv zálohujte zvlášť",
+                "Záloha nastavení neobsahuje archiv měření. Před aktualizací "
+                "nebo přeinstalací zkopírujte složku archivu (případně data "
+                "prohlížeče) samostatně.",
+                alert=True,
+            ),
         ],
         [
             p("4. Ověřte konfiguraci a předejte ji", "SectionTitle"),
@@ -1129,7 +1197,8 @@ def administrator_pages(language):
                 "Před aktualizací dokončete měření a samostatně zálohujte "
                 "nastavení i výstupní soubory. V <b>O aplikaci</b> zvolte "
                 "<b>Zkontrolovat aktualizace</b> a případnou bezpečnou portable "
-                "aktualizaci potvrďte. Při restartu se neuložené údaje ztratí.",
+                "aktualizaci potvrďte. Při restartu se neuložené údaje ztratí. "
+                "Během stahování balíčku se zobrazuje okno s průběhem stahování.",
             ),
             p(
                 "Ponechte dostatek volného místa pro kopii celé složky "
@@ -1141,8 +1210,9 @@ def administrator_pages(language):
             p("Instalovaná Windows verze a Flatpak", "SubTitle"),
             p(
                 "Ve Windows kontrolujte aktualizace v <b>O aplikaci</b> "
-                "a potvrďte stažení i instalaci. Flatpak aktualizujte podle "
-                "postupu svého zdroje balíčku.",
+                "a potvrďte stažení i instalaci; při stahování nové verze "
+                "instalátoru se zobrazuje okno s průběhem stahování. Flatpak "
+                "aktualizujte podle postupu svého zdroje balíčku.",
             ),
         ],
     ]
