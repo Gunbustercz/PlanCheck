@@ -1,6 +1,6 @@
 # User Guide – PlanCheck
 
-Version 1.0.9
+Version 1.0.10
 
 ## 1. What the application is for
 
@@ -79,7 +79,7 @@ Turn dark mode on and off with the button on the right side of the top bar. The 
 
 In addition to the regular functions, the top bar offers:
 
-- **About:** application name, version, author and purpose.
+- **About:** application name, version, author and purpose, GNU GPL v3 license, links to the bundled training PDF guides (CS/EN) and update check.
 - **Support development on Ko-fi:** opens the support page in the browser.
 - **Manual:** this guide opened directly in the application.
 - **License:** the full GNU GPL v3 text opened directly in the application.

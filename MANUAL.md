@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 1.0.9
+Verze 1.0.10
 
 ## 1. K čemu aplikace slouží
 
@@ -79,7 +79,7 @@ Tmavý režim zapnete a vypnete tlačítkem v pravé části horní lišty. Volb
 
 V horní liště jsou kromě běžných funkcí dostupné:
 
-- **O aplikaci:** název aplikace, verze, autor a účel.
+- **O aplikaci:** název aplikace, verze, autor a účel, licence GNU GPL v3, odkazy na zabalené školicí PDF příručky (CS/EN) a kontrola aktualizací.
 - **Podpořit vývoj na Ko-fi:** otevře stránku podpory v prohlížeči.
 - **Manuál:** tento návod otevřený přímo v aplikaci.
 - **Licence:** úplné znění GNU GPL v3 otevřené přímo v aplikaci.

@@ -22,6 +22,15 @@
     }
 
     document.querySelector("#show-manual").addEventListener("click", () => openDocumentation("manual"));
+    document.querySelectorAll("[data-pdf-guide]").forEach((link) => link.addEventListener("click", (event) => {
+      if (window.electronAPI?.openPdfGuide) {
+        event.preventDefault();
+        window.electronAPI.openPdfGuide(link.dataset.pdfGuide).catch((error) => {
+          const status = document.querySelector("#update-status");
+          if (status) status.textContent = error.message;
+        });
+      }
+    }));
     document.querySelector("#close-documentation").addEventListener("click", () => {
       document.querySelector("#documentation-modal").hidden = true;
     });

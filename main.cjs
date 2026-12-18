@@ -686,6 +686,16 @@ ipcMain.handle("app:setLanguage", (_event, nextLanguage) => {
   language = nextLanguage === "en" ? "en" : "cs";
 });
 ipcMain.handle("documentation:read", (_event, kind) => readDocumentation(kind));
+const PDF_GUIDES = [
+  "PlanCheck-skoleni-obsluhy-CS.pdf",
+  "PlanCheck-skoleni-serizovace-a-spravce-CS.pdf",
+  "PlanCheck-operator-training-EN.pdf",
+  "PlanCheck-setup-admin-training-EN.pdf"
+];
+ipcMain.handle("docs:openPdf", (_event, name) => {
+  if (!PDF_GUIDES.includes(name)) throw new Error("Invalid PDF guide");
+  return shell.openPath(path.join(__dirname, "docs", name));
+});
 ipcMain.handle("settings:getDefault", () => readDefaultSettings());
 ipcMain.handle("updates:check", () => checkForUpdates());
 ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
