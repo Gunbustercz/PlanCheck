@@ -187,9 +187,9 @@
       align-items: center;
       gap: 14px;
       padding: 12px 16px;
-      border: 1px solid rgba(0, 0, 0, 0.08);
+      border: 1px solid #d8e0e8;
       border-radius: 12px;
-      background: #fafafa;
+      background: #fff;
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
@@ -203,7 +203,7 @@
       margin: 0;
       border: none;
       border-radius: 999px;
-      background: #c0bfbc;
+      background: #c5cfd9;
       position: relative;
       cursor: pointer;
       transition: background 150ms ease;
@@ -217,18 +217,19 @@
       height: 18px;
       border-radius: 50%;
       background: #fff;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 1px 3px rgba(23, 33, 43, 0.3);
       transition: transform 150ms ease;
     }
-    .toggle-field input.switch:checked { background: #3584e4; }
+    .toggle-field input.switch:checked { background: #1267a5; }
     .toggle-field input.switch:checked::after { transform: translateX(20px); }
-    .toggle-field input.switch:focus-visible { outline: 3px solid rgba(53, 132, 228, 0.5); outline-offset: 2px; }
+    .toggle-field input.switch:focus-visible { outline: 3px solid rgba(18, 103, 165, 0.5); outline-offset: 2px; }
     .toggle-field .toggle-text { display: grid; gap: 2px; }
-    .toggle-field .toggle-title { font-weight: 600; }
+    .toggle-field .toggle-title { font-weight: 600; color: #17212b; }
     .toggle-field .toggle-hint { color: #526170; font-size: .9rem; }
-    body[data-theme="dark"] .toggle-field { background: #2b2b2b; border-color: rgba(255, 255, 255, 0.1); }
-    body[data-theme="dark"] .toggle-field input.switch { background: #454545; }
-    body[data-theme="dark"] .toggle-field input.switch:checked { background: #3584e4; }
+    body[data-theme="dark"] .toggle-field { background: #203244; border-color: #587087; }
+    body[data-theme="dark"] .toggle-field input.switch { background: #587087; }
+    body[data-theme="dark"] .toggle-field input.switch:checked { background: #3478bd; }
+    body[data-theme="dark"] .toggle-field .toggle-title { color: #f3f7fb; }
     body[data-theme="dark"] .toggle-field .toggle-hint { color: #a9bccb; }
     .settings-list { display: grid; gap: 10px; }
     .setting-row {
@@ -382,19 +383,19 @@
     .update-progress-track {
       height: 14px;
       border-radius: 999px;
-      background: #e3e7ec;
-      border: 1px solid #cfd6dd;
+      background: #e4ebf2;
+      border: 1px solid #d8e0e8;
       overflow: hidden;
     }
     .update-progress-bar {
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #4a92ec 0%, #1c71d8 100%);
+      background: linear-gradient(90deg, #1267a5 0%, #3478bd 100%);
       transition: width 200ms ease;
     }
-    body[data-theme="dark"] .update-progress-track { background: #16222f; border-color: #4a6076; }
-    body[data-theme="dark"] .update-progress-bar { background: linear-gradient(90deg, #3584e4 0%, #5b9def 100%); }
+    body[data-theme="dark"] .update-progress-track { background: #1a2a38; border-color: #587087; }
+    body[data-theme="dark"] .update-progress-bar { background: linear-gradient(90deg, #3478bd 0%, #1267a5 100%); }
     #text-prompt-dialog {
       width: min(440px, 94vw);
       max-width: none;
@@ -1311,10 +1312,10 @@
       bottom: 0;
       margin-top: 16px;
       padding: 12px;
-      background: #ffffff;
-      border: 1px solid rgba(0, 0, 0, 0.08);
+      background: #fff;
+      border: 1px solid #d8e0e8;
       border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 1px 3px rgba(23, 33, 43, 0.12), 0 8px 24px rgba(23, 33, 43, 0.08);
       z-index: 10;
     }
     .touch-keypad[hidden] { display: none; }
@@ -1329,46 +1330,62 @@
       min-height: 56px;
       font-size: 1.35rem;
       font-weight: 500;
-      border: 1px solid rgba(0, 0, 0, 0.08);
-      border-radius: 8px;
-      background: #fafafa;
-      color: rgba(0, 0, 0, 0.8);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
+      border: 1px solid #aebdca;
+      border-radius: 7px;
+      background: #fff;
+      color: #263541;
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
       transition: background 120ms ease, color 120ms ease;
     }
-    .keypad-key:hover { background: #f0f0f0; }
-    .keypad-key:active { background: rgba(0, 0, 0, 0.12); color: rgba(0, 0, 0, 0.8); box-shadow: none; }
+    .keypad-key:hover { background: #edf2f6; }
+    .keypad-key:active { background: #dbe4ec; color: #263541; }
     .keypad-backspace { font-size: 1.2rem; }
     .keypad-clear {
       grid-column: span 2;
-      color: #c01b24;
+      color: #a32121;
       font-weight: 600;
     }
-    .keypad-clear:hover { background: rgba(192, 27, 36, 0.08); }
-    .keypad-clear:active { background: rgba(192, 27, 36, 0.16); color: #c01b24; }
+    .keypad-clear:hover { background: rgba(163, 33, 33, 0.08); }
+    .keypad-clear:active { background: rgba(163, 33, 33, 0.16); color: #a32121; }
     .keypad-enter {
       grid-column: span 2;
-      background: #3584e4;
-      border-color: rgba(0, 0, 0, 0.08);
+      background: #1267a5;
+      border-color: #1267a5;
       color: #fff;
       font-weight: 600;
     }
-    .keypad-enter:hover { background: #4c9aff; }
-    .keypad-enter:active { background: #1c71d8; color: #fff; box-shadow: none; }
-    body[data-theme="dark"] .touch-keypad { background: #242424; border-color: rgba(255, 255, 255, 0.1); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.4); }
-    body[data-theme="dark"] .keypad-key { background: #303030; border-color: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-    body[data-theme="dark"] .keypad-key:hover { background: #3a3a3a; }
-    body[data-theme="dark"] .keypad-key:active { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: none; }
-    body[data-theme="dark"] .keypad-clear { color: #ff938a; }
-    body[data-theme="dark"] .keypad-clear:hover { background: rgba(255, 147, 138, 0.12); }
-    body[data-theme="dark"] .keypad-clear:active { background: rgba(255, 147, 138, 0.2); color: #ff938a; }
-    body[data-theme="dark"] .keypad-enter { background: #3584e4; color: #fff; }
-    body[data-theme="dark"] .keypad-enter:hover { background: #4c9aff; }
-    body[data-theme="dark"] .keypad-enter:active { background: #1c71d8; color: #fff; }
+    .keypad-enter:hover { background: #0e5488; }
+    .keypad-enter:active { background: #0b4a7d; color: #fff; }
+    body[data-theme="dark"] .touch-keypad { background: #203244; border-color: #587087; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.4); }
+    body[data-theme="dark"] .keypad-key { background: #2a4054; border-color: #6a8194; color: #fff; }
+    body[data-theme="dark"] .keypad-key:hover { background: #355268; }
+    body[data-theme="dark"] .keypad-key:active { background: #40617a; color: #fff; }
+    body[data-theme="dark"] .keypad-clear { color: #ff9aa3; }
+    body[data-theme="dark"] .keypad-clear:hover { background: rgba(255, 154, 163, 0.12); }
+    body[data-theme="dark"] .keypad-clear:active { background: rgba(255, 154, 163, 0.2); color: #ff9aa3; }
+    body[data-theme="dark"] .keypad-enter { background: #1267a5; border-color: #1267a5; color: #fff; }
+    body[data-theme="dark"] .keypad-enter:hover { background: #3478bd; }
+    body[data-theme="dark"] .keypad-enter:active { background: #0e5488; color: #fff; }
+    @media (max-width: 760px) {
+      .keypad-key { border-color: #deddda; border-radius: 9px; color: #241f31; }
+      .keypad-key:hover { background: #f0efed; }
+      .keypad-key:active { background: #e4e2e0; color: #241f31; }
+      .keypad-clear { color: #c01c28; }
+      .keypad-clear:hover { background: rgba(192, 28, 40, 0.08); }
+      .keypad-clear:active { background: rgba(192, 28, 40, 0.16); color: #c01c28; }
+      .keypad-enter { background: #3584e4; border-color: transparent; }
+      .keypad-enter:hover { background: #1c71d8; }
+      .keypad-enter:active { background: #1a5fb4; }
+      .toggle-field input.switch:checked { background: #3584e4; }
+      .toggle-field input.switch:focus-visible { outline-color: rgba(53, 132, 228, 0.5); }
+      body[data-theme="dark"] .keypad-enter { background: #3584e4; border-color: transparent; }
+      body[data-theme="dark"] .keypad-enter:hover { background: #4c9aff; }
+      body[data-theme="dark"] .keypad-enter:active { background: #1c71d8; }
+      body[data-theme="dark"] .toggle-field input.switch:checked { background: #3584e4; }
+    }
   </style>
 </head>
 <body>
