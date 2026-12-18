@@ -276,10 +276,10 @@
       return `${safeName}.dfq`;
     }
 
-    function createPdfFilename(createdAt) {
+    function createPdfFilename(createdAt, headerOverride = null) {
       const values = {
-        ...readHeaderValues(),
-        partName: getFilenameProductName(),
+        ...(headerOverride || readHeaderValues()),
+        partName: (headerOverride && headerOverride.partName) || getFilenameProductName(),
         timestamp: formatFilenameTimestamp(createdAt)
       };
       const rendered = renderTemplate(pdfFilenameTemplate, values)

@@ -284,7 +284,7 @@
           serialNumber: detailRecord.serialNumber || ""
         };
         const pdfBlob = await createPdf(rows, createdAt, headerOverride);
-        const pdfFilename = createPdfFilename(createdAt);
+        const pdfFilename = createPdfFilename(createdAt, headerOverride);
         const savedToDirectory = await saveToSelectedDirectory(pdfBlob, pdfFilename, pdfTargetDirectory, "pdf");
         if (!savedToDirectory) {
           downloadBlob(pdfBlob, pdfFilename);

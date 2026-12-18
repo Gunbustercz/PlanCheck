@@ -60,7 +60,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "1.0.10";
+    const APP_VERSION = "1.0.11";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
