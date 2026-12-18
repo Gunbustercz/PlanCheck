@@ -73,9 +73,11 @@
       "maintainer": "Gunbustercz",
       "artifactName": "plancheck-linux-${version}.${ext}",
       "desktop": {
-        "Name": "PlanCheck",
-        "Comment": "Kontrola měření a kvality – zadávání výsledků měření, export DFQ a PDF protokoly",
-        "Categories": "Utility;Office;"
+        "entry": {
+          "Name": "PlanCheck",
+          "Comment": "Kontrola měření a kvality – zadávání výsledků měření, export DFQ a PDF protokoly",
+          "Categories": "Utility;Office;"
+        }
       }
     },
     "flatpak": {

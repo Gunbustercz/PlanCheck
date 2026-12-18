@@ -34,6 +34,8 @@ V desktopové aplikaci pole **Výchozí složka pro ukládání DFQ** a tlačít
 
 Pokud cílová složka není vybraná, aplikace nabídne stažení souboru obvyklým způsobem. Výběr cílových složek se ukládá v uživatelských datech aplikace a není součástí zálohy nastavení.
 
+Generování výstupních souborů lze jednotlivě vypnout přepínači **Generovat soubor DFQ při potvrzení měření** v části **Nastavení DFQ** a **Generovat protokol PDF při potvrzení měření** v části **Nastavení PDF**. Při vypnutí se příslušný soubor nevytvoří ani neuloží a měření se jen vyhodnotí.
+
 ## 4. Nastavení aplikace
 
 Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číselníků a parametrů používaných při exportu.
@@ -88,7 +90,7 @@ Aplikace je dvojjazyčná – česky a anglicky. Jazyk přepnete tlačítkem se 
 
 ## 5. Záloha a obnova
 
-V části **Záloha** klikněte na **Stáhnout zálohu** a bezpečně uložte vytvořený JSON soubor. Záloha obsahuje díly, hlavičky, charakteristiky, tolerance, obsluhu, konfiguraci DFQ, hlavičku PDF, šablony názvů, vzhled aplikace a výchozí složku DFQ. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.
+V části **Záloha** klikněte na **Stáhnout zálohu** a bezpečně uložte vytvořený JSON soubor. Záloha obsahuje díly, hlavičky, charakteristiky, tolerance, obsluhu, konfiguraci DFQ, hlavičku PDF, šablony názvů, vzhled aplikace, výchozí složku DFQ a přepínače generování souborů DFQ/PDF. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.
 
 Výchozí složka záloh je složka, kde je spouštěcí soubor aplikace. Lze ji změnit tlačítkem **Vybrat složku záloh**. Zvolenou cestu lze vrátit tlačítkem **Použít složku aplikace**.
 
@@ -112,7 +114,7 @@ V **O aplikaci** zvolte **Zkontrolovat aktualizace**. Pokud je dostupná nověj�
 
 ### Instalovaná verze a Flatpak
 
-Ve Windows otevřete **O aplikaci → Zkontrolovat aktualizace** a dostupnou aktualizaci případně potvrďte ke stažení a následně k instalaci s restartem. Flatpak aktualizujte podle postupu svého zdroje balíčku; nové samostatné balíčky jsou v [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
+Ve Windows otevřete **O aplikaci → Zkontrolovat aktualizace** a dostupnou aktualizaci případně potvrďte ke stažení a následně k instalaci s restartem. Při stahování nové verze instalátoru se zobrazuje okno s průběhem stahování. Flatpak aktualizujte podle postupu svého zdroje balíčku; nové samostatné balíčky jsou v [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
 
 ## 7. Licence
 

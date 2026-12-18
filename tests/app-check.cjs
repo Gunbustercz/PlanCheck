@@ -75,6 +75,14 @@ assert.deepStrictEqual(untranslated, [], "Každý řetězec t() musí mít angli
 assert.ok(fs.existsSync(path.join(root, "MANUAL.en.md")), "Musí existovat anglický manuál.");
 assert.ok(packageJson.build.files.includes("i18n.js") && packageJson.build.files.includes("MANUAL.en.md"), "Jazykové soubory musí být součástí balíku.");
 assert.match(html, /id="toggle-language"/, "Aplikace musí mít přepínač jazyka.");
+assert.match(html, /id="generate-dfq"/, "Nastavení DFQ musí obsahovat přepínač generování souboru DFQ.");
+assert.match(html, /id="generate-pdf"/, "Nastavení PDF musí obsahovat přepínač generování protokolu PDF.");
+assert.match(html, /id="update-progress"/, "Aplikace musí obsahovat ukazatel průběhu stahování aktualizace.");
+assert.match(html, /onUpdateProgress/, "Aplikace musí ošetřovat průběh stahování aktualizace.");
+assert.match(main, /download-progress/, "Electron musí předávat průběh stahování aktualizace.");
+assert.match(preload, /onUpdateProgress/, "Preload musí zpřístupnit průběh stahování aktualizace.");
+assert.match(html, /GENERATE_DFQ_STORAGE_KEY, data\.generateDfq/, "Záloha musí obsahovat přepínač generování DFQ.");
+assert.match(html, /GENERATE_PDF_STORAGE_KEY, data\.generatePdf/, "Záloha musí obsahovat přepínač generování PDF.");
 assert.match(html, /drawBrandLogo = \(context/, "PDF musí používat logo aplikace.");
 
 function checkCharacteristicTypes() {

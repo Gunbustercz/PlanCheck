@@ -34,6 +34,8 @@ In the desktop application, the **Default DFQ output folder** field and **Save d
 
 If no target folder is selected, the application offers the file for download the usual way. The selection of target folders is stored in the application's user data and is not part of the settings backup.
 
+Generation of the output files can be disabled individually with the **Generate a DFQ file when confirming a measurement** switch in **DFQ settings** and the **Generate a PDF report when confirming a measurement** switch in **PDF settings**. When disabled, the respective file is neither created nor saved and the measurement is only evaluated.
+
 ## 4. Application settings
 
 Open the settings with the **Settings** button. They are intended for managing lists and parameters used during export.
@@ -88,7 +90,7 @@ The application is bilingual – Czech and English. Switch the language with the
 
 ## 5. Backup and restore
 
-In the **Backup** section, click **Download backup** and store the created JSON file safely. The backup contains the parts, headers, characteristics, tolerances, operators, the DFQ configuration, the PDF header, name templates, the application theme and the default DFQ folder. It does not contain created DFQ/PDF files or the selected target folders; set those again after importing.
+In the **Backup** section, click **Download backup** and store the created JSON file safely. The backup contains the parts, headers, characteristics, tolerances, operators, the DFQ configuration, the PDF header, name templates, the application theme, the default DFQ folder and the DFQ/PDF generation switches. It does not contain created DFQ/PDF files or the selected target folders; set those again after importing.
 
 The default backup folder is the folder containing the application's executable file. You can change it with the **Select backup folder** button. Return to the chosen path with the **Use application folder** button.
 
@@ -112,7 +114,7 @@ Open **About** and click **Check for updates**. If a newer version with a safe p
 
 ### Installed version and Flatpak
 
-On Windows, open **About → Check for updates** and, when an update is available, confirm the download and then installation with restart. Update Flatpak using the procedure for your package source; new standalone bundles are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
+On Windows, open **About → Check for updates** and, when an update is available, confirm the download and then installation with restart. While a new installer version is being downloaded, a window with a download progress bar is shown. Update Flatpak using the procedure for your package source; new standalone bundles are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
 
 ## 7. License
 
