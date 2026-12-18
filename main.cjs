@@ -36,7 +36,9 @@ const MESSAGES_EN = {
   "Neplatná verze portable aktualizace.": "Invalid portable update version.",
   "Portable aktualizaci nelze bezpečně provést. Zálohujte data a aktualizujte aplikaci ručně podle návodu.": "The portable update cannot be applied safely. Back up your data and update the application manually as described in the manual.",
   "Používaná verze je aktuální.": "The version in use is up to date.",
-  "Kontrola aktualizace byla zahájena.": "The update check has started."
+  "Kontrola aktualizace byla zahájena.": "The update check has started.",
+  "Záznam měření má neplatný formát.": "The measurement record has an invalid format.",
+  "Neplatný název záznamu měření.": "Invalid measurement record name.",
 };
 
 function L(text, ...args) {
@@ -556,6 +558,100 @@ async function confirmPortableStartup(encoded) {
   await cleanupPortableDownload(data);
 }
 
+const MEASUREMENTS_DIR_NAME = "measurements";
+const MEASUREMENT_FILENAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/;
+
+function measurementsDirectory() {
+  return path.join(executableDirectory(), MEASUREMENTS_DIR_NAME);
+}
+
+function safeMeasurementFilename(name) {
+  return typeof name === "string" && MEASUREMENT_FILENAME_PATTERN.test(name) && !name.includes("..")
+    ? name
+    : null;
+}
+
+function sanitizeArchiveToken(value) {
+  return String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 60) || "bez";
+}
+
+async function saveMeasurementRecord(record) {
+  if (!record || typeof record !== "object" || typeof record.savedAt !== "string" ||
+      typeof record.partId !== "string" || !Array.isArray(record.results) || !Array.isArray(record.characteristics)) {
+    throw new Error(L("Záznam měření má neplatný formát."));
+  }
+  const directory = measurementsDirectory();
+  await fs.mkdir(directory, { recursive: true });
+  const stamp = record.savedAt.replace(/[^0-9]/g, "").slice(0, 14);
+  const filename = `${stamp}_${sanitizeArchiveToken(record.serialNumber)}.json`;
+  await fs.writeFile(path.join(directory, filename), JSON.stringify(record, null, 2), { encoding: "utf8" });
+  return { file: filename, directory };
+}
+
+async function listMeasurementRecords() {
+  const directory = measurementsDirectory();
+  let entries;
+  try {
+    entries = await fs.readdir(directory);
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return { directory, items: [] };
+    }
+    throw error;
+  }
+  const items = [];
+  for (const name of entries) {
+    const safeName = safeMeasurementFilename(name);
+    if (!safeName) {
+      continue;
+    }
+    try {
+      const record = JSON.parse(await fs.readFile(path.join(directory, safeName), "utf8"));
+      items.push({
+        file: safeName,
+        savedAt: typeof record.savedAt === "string" ? record.savedAt : "",
+        partId: typeof record.partId === "string" ? record.partId : "",
+        partName: typeof record.partName === "string" ? record.partName : "",
+        serialNumber: typeof record.serialNumber === "string" ? record.serialNumber : "",
+        operator: typeof record.operator === "string" ? record.operator : "",
+        resultCount: Array.isArray(record.results) ? record.results.length : 0,
+        allOk: Array.isArray(record.results) && record.results.length > 0
+          ? record.results.every((result) => result && result.ok === true)
+          : false
+      });
+    } catch {
+      // Nečitelné záznamy přeskočíme.
+    }
+  }
+  items.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+  return { directory, items };
+}
+
+async function loadMeasurementRecord(filename) {
+  const safeName = safeMeasurementFilename(filename);
+  if (!safeName) {
+    throw new Error(L("Neplatný název záznamu měření."));
+  }
+  const filePath = path.join(measurementsDirectory(), safeName);
+  if (path.dirname(filePath) !== measurementsDirectory()) {
+    throw new Error(L("Neplatný název záznamu měření."));
+  }
+  const record = JSON.parse(await fs.readFile(filePath, "utf8"));
+  if (!record || typeof record !== "object" || !Array.isArray(record.results)) {
+    throw new Error(L("Záznam měření má neplatný formát."));
+  }
+  return record;
+}
+
+async function deleteMeasurementRecord(filename) {
+  const safeName = safeMeasurementFilename(filename);
+  if (!safeName) {
+    throw new Error(L("Neplatný název záznamu měření."));
+  }
+  await fs.rm(path.join(measurementsDirectory(), safeName), { force: true });
+  return { ok: true };
+}
+
 ipcMain.handle("directory:get", (_event, kind) => getDirectoryInfo(kind));
 ipcMain.handle("directory:select", (_event, kind, defaultPath) => selectDirectory(kind, defaultPath));
 ipcMain.handle("directory:clear", (_event, kind) => clearDirectory(kind));
@@ -574,6 +670,11 @@ ipcMain.handle("updates:check", () => checkForUpdates());
 ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
 ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
 ipcMain.handle("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
+ipcMain.handle("measurements:directory", () => measurementsDirectory());
+ipcMain.handle("measurements:save", (_event, record) => saveMeasurementRecord(record));
+ipcMain.handle("measurements:list", () => listMeasurementRecords());
+ipcMain.handle("measurements:load", (_event, filename) => loadMeasurementRecord(filename));
+ipcMain.handle("measurements:delete", (_event, filename) => deleteMeasurementRecord(filename));
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
