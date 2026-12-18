@@ -6,7 +6,7 @@
 
 **Kontrola měření a kvality · Measurement and quality control**
 
-![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-1.0.8-2f6fb3)
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-1.0.9-2f6fb3)
 ![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
@@ -85,7 +85,7 @@ Příručky pro školení:
 - [Operator – English (PDF)](./docs/PlanCheck-operator-training-EN.pdf)
 - [Setup technician and administrator – English (PDF)](./docs/PlanCheck-setup-admin-training-EN.pdf)
 
-PDF příručky lze znovu vygenerovat příkazem `python3 scripts/generate-training-guides.py` (vyžaduje knihovnu ReportLab).
+PDF příručky jsou součástí instalace i portable verze (složka `docs/`) a lze je znovu vygenerovat příkazem `python3 scripts/generate-training-guides.py` (vyžaduje knihovnu ReportLab).
 
 ## Vývoj a sestavení
 
@@ -115,6 +115,7 @@ npm run portable   # portable ZIP (po dist:win)
 | `js/` | Logika aplikace rozdělená do modulů: `boot`, `state`, `parts`, `settings-load`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (načítají se v tomto pořadí) |
 | `main.cjs` / `preload.cjs` | Hlavní proces Electronu, souborové operace, aktualizace |
 | `MANUAL.md`, `MANUAL.en.md` | Uživatelský návod (CS / EN) |
+| `docs/` | Školicí PDF příručky (jsou součástí instalace i portable verze) a screenshoty pro README |
 | `tests/app-check.cjs` | Automatická kontrola, včetně úplnosti překladů |
 
 ### Přidání jazykových textů
@@ -193,7 +194,7 @@ Training guides:
 - [Operator – English (PDF)](./docs/PlanCheck-operator-training-EN.pdf)
 - [Setup technician and administrator – English (PDF)](./docs/PlanCheck-setup-admin-training-EN.pdf)
 
-Regenerate the PDFs with `python3 scripts/generate-training-guides.py` (requires the ReportLab library).
+The PDF guides ship inside the installer and the portable version (folder `docs/`). Regenerate them with `python3 scripts/generate-training-guides.py` (requires the ReportLab library).
 
 ## Development and build
 
@@ -223,6 +224,7 @@ npm run portable   # portable ZIP (after dist:win)
 | `js/` | Application logic split into modules: `boot`, `state`, `parts`, `settings-load`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (loaded in this order) |
 | `main.cjs` / `preload.cjs` | Electron main process, file operations, updates |
 | `MANUAL.md`, `MANUAL.en.md` | User guide (CS / EN) |
+| `docs/` | Training PDF guides (included in the installer and portable version) and screenshots for the README |
 | `tests/app-check.cjs` | Automated check, including translation completeness |
 
 ### Adding UI texts

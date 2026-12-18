@@ -23,6 +23,8 @@ const inlineScript = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
 
 assert.ok(jsSources.length > 0, "Aplikace musí mít JS moduly v adresáři js/.");
 assert.ok(packageJson.build.files.includes("js"), "Adresář js/ musí být součástí balíku.");
+assert.ok(packageJson.build.files.includes("docs/*.pdf"), "Školicí PDF (docs/*.pdf) musí být součástí balíku.");
+assert.ok(fs.readdirSync(path.join(root, "docs")).filter((name) => name.endsWith(".pdf")).length >= 4, "V docs/ musí být čtyři školicí PDF.");
 for (const { name, source } of jsSources) {
   assert.doesNotThrow(() => new vm.Script(source, { filename: name }), `JS modul ${name} musí mít platnou syntaxi.`);
 }
