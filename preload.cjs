@@ -21,5 +21,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   onUpdateNone: (callback) => ipcRenderer.on("updates:none", (_event, version) => callback(version)),
   onUpdateProgress: (callback) => ipcRenderer.on("updates:progress", (_event, progress) => callback(progress)),
   onUpdateDownloaded: (callback) => ipcRenderer.on("updates:downloaded", () => callback()),
-  onUpdateError: (callback) => ipcRenderer.on("updates:error", (_event, message) => callback(message))
+  onUpdateError: (callback) => ipcRenderer.on("updates:error", (_event, message) => callback(message)),
+  getMeasurementsDirectory: () => ipcRenderer.invoke("measurements:directory"),
+  saveMeasurement: (record) => ipcRenderer.invoke("measurements:save", record),
+  listMeasurements: () => ipcRenderer.invoke("measurements:list"),
+  loadMeasurement: (filename) => ipcRenderer.invoke("measurements:load", filename),
+  deleteMeasurement: (filename) => ipcRenderer.invoke("measurements:delete", filename)
 });

@@ -231,6 +231,42 @@
     body[data-theme="dark"] .toggle-field input.switch:checked { background: #3478bd; }
     body[data-theme="dark"] .toggle-field .toggle-title { color: #f3f7fb; }
     body[data-theme="dark"] .toggle-field .toggle-hint { color: #a9bccb; }
+    .history-measurement-list { display: grid; gap: 8px; margin-top: 14px; }
+    .history-item {
+      display: grid;
+      grid-template-columns: 170px 1fr 1fr auto;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 1px solid #aebdca;
+      border-radius: 8px;
+      background: #fff;
+      color: #263541;
+      cursor: pointer;
+      text-align: left;
+      font: inherit;
+    }
+    .history-item:hover { background: #edf2f6; }
+    .history-item-date { font-weight: 600; }
+    .history-item-operator { color: #526170; }
+    .history-badge { justify-self: end; padding: 2px 10px; border-radius: 999px; color: #fff; font-weight: 700; font-size: .8rem; }
+    .history-badge.ok { background: #176b3a; }
+    .history-badge.nok { background: #a32121; }
+    .analysis-stats { margin: 14px 0; font-weight: 600; color: #164b78; }
+    .analysis-chart-wrap { border: 1px solid #d8e0e8; border-radius: 12px; background: #fff; padding: 12px; overflow-x: auto; }
+    #analysis-chart { display: block; width: 100%; min-width: 640px; }
+    .result-ok { color: #176b3a; font-weight: 700; }
+    .result-nok { color: #a32121; font-weight: 700; }
+    body[data-theme="dark"] .history-item { background: #2a4054; border-color: #6a8194; color: #fff; }
+    body[data-theme="dark"] .history-item:hover { background: #355268; }
+    body[data-theme="dark"] .history-item-operator { color: #a9bccb; }
+    body[data-theme="dark"] .history-badge.ok { background: #2e7d54; }
+    body[data-theme="dark"] .analysis-stats { color: #8fc4ef; }
+    body[data-theme="dark"] .analysis-chart-wrap { background: #203244; border-color: #587087; }
+    body[data-theme="dark"] .result-ok { color: #77dda7; }
+    body[data-theme="dark"] .result-nok { color: #ff9aa3; }
     .settings-list { display: grid; gap: 10px; }
     .setting-row {
       display: grid;
@@ -1437,6 +1473,9 @@
       <button id="show-pdf-preview" class="secondary" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8.5 12h7m-7 3h7"/></svg><span data-i18n="previewPdf">Náhled PDF</span>
       </button>
+      <button id="show-history" class="secondary" type="button" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">Historie</span>
+      </button>
       <button id="show-settings" class="secondary" type="button" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span data-i18n="settings">Nastavení</span>
       </button>
@@ -1852,7 +1891,58 @@
         <p id="pdf-settings-status" role="status" aria-live="polite"></p>
       </section>
     </section>
+
+    <section id="history-page" hidden>
+      <h1 data-i18n="history">Historie</h1>
+      <p id="history-archive-info" class="hint"></p>
+      <div class="settings-tab-groups">
+        <div class="settings-tab-group">
+          <nav class="settings-tabs" aria-label="Historie a analýza měření">
+            <button type="button" class="secondary" data-history-tab="list" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="measurementList">Seznam měření</span></button>
+            <button type="button" class="secondary" data-history-tab="analysis" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="analysis">Analýza</span></button>
+          </nav>
+        </div>
+      </div>
+      <section id="history-list-panel" class="settings-panel">
+        <div class="field">
+          <label for="history-part-select" data-i18n="part">Díl</label>
+          <select id="history-part-select"></select>
+        </div>
+        <div id="history-measurement-list" class="history-measurement-list" role="list"></div>
+        <p id="history-status" class="hint" role="status" aria-live="polite"></p>
+      </section>
+      <section id="history-analysis-panel" class="settings-panel" hidden>
+        <div class="header-grid">
+          <div class="field">
+            <label for="analysis-part-select" data-i18n="part">Díl</label>
+            <select id="analysis-part-select"></select>
+          </div>
+          <div class="field">
+            <label for="analysis-characteristic-select" data-i18n="characteristic">Charakteristika</label>
+            <select id="analysis-characteristic-select"></select>
+          </div>
+        </div>
+        <div id="analysis-stats" class="analysis-stats" role="status" aria-live="polite"></div>
+        <div class="analysis-chart-wrap">
+          <canvas id="analysis-chart" role="img" aria-label="Graf měřených hodnot s tolerancemi"></canvas>
+        </div>
+        <p id="analysis-status" class="hint" role="status" aria-live="polite"></p>
+      </section>
+    </section>
   </main>
+
+  <section id="measurement-detail-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="measurement-detail-title" hidden>
+    <div class="preview-dialog about-dialog">
+      <div class="preview-dialog-header">
+        <h2 id="measurement-detail-title" data-i18n="measurementDetail">Detail měření</h2>
+        <button id="close-measurement-detail" class="secondary" type="button">Zavřít</button>
+      </div>
+      <div id="measurement-detail-content"></div>
+      <div class="settings-toolbar">
+        <button id="delete-measurement" class="danger" type="button" data-i18n="deleteMeasurement">Smazat z historie</button>
+      </div>
+    </div>
+  </section>
 
   <script src="i18n.js"></script>
   <script>
@@ -2060,6 +2150,7 @@
     });
 
     const settingsPage = document.querySelector("#settings-page");
+    const historyPage = document.querySelector("#history-page");
     const pdfPreviewUrls = new WeakMap();
     let pdfPreviewRefreshTimer = null;
     const STORAGE_KEY = "schlote-dfq-settings-v5";
@@ -2078,6 +2169,7 @@
     const CHARACTERISTIC_TYPE_K2009_STORAGE_KEY = "schlote-dfq-characteristic-type-k2009-v1";
     const GENERATE_DFQ_STORAGE_KEY = "plancheck-generate-dfq-v1";
     const GENERATE_PDF_STORAGE_KEY = "plancheck-generate-pdf-v1";
+    const MEASUREMENT_ARCHIVE_STORAGE_KEY = "plancheck-measurements-archive-v1";
     const LEGACY_STORAGE_KEYS = ["schlote-dfq-settings-v4", "schlote-dfq-settings-v3", "schlote-dfq-settings-v2", "schlote-dfq-settings-v1"];
     const DIRECTORY_DB_NAME = "schlote-dfq-storage";
     const DIRECTORY_STORE_NAME = "settings";
@@ -4053,16 +4145,22 @@
 
     function setPage(page) {
       const showSettings = page === "settings";
-      measurementPage.hidden = showSettings;
+      const showHistory = page === "history";
+      measurementPage.hidden = showSettings || showHistory;
       settingsPage.hidden = !showSettings;
-      document.querySelector("#show-measurement").setAttribute("aria-pressed", String(!showSettings));
+      historyPage.hidden = !showHistory;
+      document.querySelector("#show-measurement").setAttribute("aria-pressed", String(!showSettings && !showHistory));
       document.querySelector("#show-settings").setAttribute("aria-pressed", String(showSettings));
+      document.querySelector("#show-history").setAttribute("aria-pressed", String(showHistory));
       if (showSettings) {
         resetDfqEditorDraft();
         renderPartOptions();
         renderPartHeaderFields();
         renderCharacteristics();
         renderSettings();
+      }
+      if (showHistory) {
+        refreshHistoryPage();
       }
     }
 
@@ -5122,6 +5220,7 @@
 
     document.querySelector("#show-measurement").addEventListener("click", () => setPage("measurement"));
     document.querySelector("#show-settings").addEventListener("click", () => setPage("settings"));
+    document.querySelector("#show-history").addEventListener("click", () => setPage("history"));
     document.querySelector("#show-pdf-preview").addEventListener("click", () => {
       document.querySelector("#pdf-preview-modal").hidden = false;
       refreshMainPdfPreview();
@@ -5287,6 +5386,555 @@
         }
       });
     }
+    function toNumberOrNull(value) {
+      if (value === null || value === undefined || value === "") {
+        return null;
+      }
+      const parsed = Number(String(value).replace(",", "."));
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+
+    function measurementRowOk(row) {
+      if (row.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+        return row.value === "1";
+      }
+      const value = toNumberOrNull(row.value);
+      const lower = toNumberOrNull(row.lowerLimit);
+      const upper = toNumberOrNull(row.upperLimit);
+      if (value === null) {
+        return false;
+      }
+      if (lower !== null && value < lower) {
+        return false;
+      }
+      if (upper !== null && value > upper) {
+        return false;
+      }
+      return true;
+    }
+
+    function archiveMeasurementLocal(record) {
+      const stored = loadLocalMeasurementArchive();
+      stored.push(record);
+      while (stored.length > 500) {
+        stored.shift();
+      }
+      localStorage.setItem(MEASUREMENT_ARCHIVE_STORAGE_KEY, JSON.stringify(stored));
+    }
+
+    function loadLocalMeasurementArchive() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(MEASUREMENT_ARCHIVE_STORAGE_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function formatHistoryDate(iso) {
+      const date = new Date(iso);
+      return Number.isNaN(date.getTime())
+        ? String(iso)
+        : date.toLocaleString(PlanCheckI18n.locale, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatHistoryNumber(value) {
+      const number = toNumberOrNull(value);
+      return number === null
+        ? String(value ?? "")
+        : new Intl.NumberFormat(PlanCheckI18n.locale, { maximumFractionDigits: 6 }).format(number);
+    }
+
+    let historyMeasurements = [];
+    let historyPartFilter = "";
+    let analysisPartFilter = "";
+    let analysisCharacteristicKey = "";
+    let historyTab = "list";
+    let detailRecord = null;
+    let detailSource = null;
+
+    async function refreshHistoryPage() {
+      const info = document.querySelector("#history-archive-info");
+      if (window.electronAPI?.getMeasurementsDirectory) {
+        try {
+          info.textContent = t("Měření se ukládají do složky: {0}", await window.electronAPI.getMeasurementsDirectory());
+        } catch {
+          info.textContent = t("Měření se ukládají do podsložky „measurements“ vedle aplikace.");
+        }
+      } else {
+        info.textContent = t("Měření se ukládají lokálně v tomto prohlížeči (bez Electronu).");
+      }
+      await loadHistoryMeasurements();
+      renderHistoryPartOptions();
+      renderHistoryList();
+      renderAnalysisCharacteristicOptions();
+      renderAnalysis();
+    }
+
+    async function loadHistoryMeasurements() {
+      const status = document.querySelector("#history-status");
+      try {
+        if (window.electronAPI?.listMeasurements) {
+          const response = await window.electronAPI.listMeasurements();
+          historyMeasurements = (response.items || []).map((item) => ({ ...item, local: false }));
+        } else {
+          historyMeasurements = loadLocalMeasurementArchive().map((record, localIndex) => ({
+            file: null,
+            local: true,
+            localIndex,
+            savedAt: record.savedAt ?? "",
+            partId: record.partId ?? "",
+            partName: record.partName ?? "",
+            serialNumber: record.serialNumber ?? "",
+            operator: record.operator ?? "",
+            resultCount: Array.isArray(record.results) ? record.results.length : 0,
+            allOk: Array.isArray(record.results) && record.results.length > 0
+              ? record.results.every((result) => result && result.ok === true)
+              : false
+          })).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+        }
+        status.className = "hint";
+        status.textContent = t("Načteno {0} měření.", historyMeasurements.length);
+      } catch (error) {
+        status.className = "hint error";
+        status.textContent = t("Historii se nepodařilo načíst: {0}", error.message);
+      }
+    }
+
+    function renderHistoryPartOptions() {
+      const historySelect = document.querySelector("#history-part-select");
+      const analysisSelect = document.querySelector("#analysis-part-select");
+      for (const [select, previous] of [[historySelect, historyPartFilter], [analysisSelect, analysisPartFilter]]) {
+        select.replaceChildren();
+        const allOption = document.createElement("option");
+        allOption.value = "";
+        allOption.textContent = t("Všechny díly");
+        select.append(allOption);
+        for (const part of parts) {
+          const option = document.createElement("option");
+          option.value = part.id;
+          option.textContent = part.name;
+          select.append(option);
+        }
+        select.value = parts.some((part) => part.id === previous) ? previous : "";
+      }
+      historyPartFilter = historySelect.value;
+      analysisPartFilter = analysisSelect.value;
+    }
+
+    function renderHistoryList() {
+      const list = document.querySelector("#history-measurement-list");
+      list.replaceChildren();
+      const items = historyMeasurements.filter((item) => !historyPartFilter || item.partId === historyPartFilter);
+      if (items.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "hint";
+        empty.textContent = t("Žádná uložená měření pro vybraný díl.");
+        list.append(empty);
+        return;
+      }
+      for (const item of items) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "history-item";
+        button.setAttribute("role", "listitem");
+        const date = document.createElement("span");
+        date.className = "history-item-date";
+        date.textContent = formatHistoryDate(item.savedAt);
+        const serial = document.createElement("span");
+        serial.className = "history-item-serial";
+        serial.textContent = item.serialNumber || "—";
+        const operator = document.createElement("span");
+        operator.className = "history-item-operator";
+        operator.textContent = item.operator || "—";
+        const badge = document.createElement("span");
+        badge.className = `history-badge ${item.allOk ? "ok" : "nok"}`;
+        badge.textContent = item.allOk ? "OK" : "NOK";
+        button.append(date, serial, operator, badge);
+        button.addEventListener("click", () => openMeasurementDetail(item));
+        list.append(button);
+      }
+    }
+
+    async function loadRecordForItem(item) {
+      if (item.local) {
+        return loadLocalMeasurementArchive()[item.localIndex] || null;
+      }
+      return window.electronAPI.loadMeasurement(item.file);
+    }
+
+    async function openMeasurementDetail(item) {
+      const status = document.querySelector("#history-status");
+      try {
+        const record = await loadRecordForItem(item);
+        if (!record) {
+          throw new Error(t("Záznam měření nebyl nalezen."));
+        }
+        detailRecord = record;
+        detailSource = item;
+        renderMeasurementDetail(record);
+        document.querySelector("#measurement-detail-modal").hidden = false;
+      } catch (error) {
+        status.className = "hint error";
+        status.textContent = t("Měření se nepodařilo otevřít: {0}", error.message);
+      }
+    }
+
+    function renderMeasurementDetail(record) {
+      const container = document.querySelector("#measurement-detail-content");
+      container.replaceChildren();
+      const summary = document.createElement("div");
+      summary.className = "about-details";
+      for (const [label, value] of [
+        [t("Datum"), formatHistoryDate(record.savedAt)],
+        [t("Díl"), record.partName || "—"],
+        [t("Sériové číslo"), record.serialNumber || "—"],
+        [t("Obsluha"), record.operator || "—"]
+      ]) {
+        const paragraph = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = `${label}:`;
+        paragraph.append(strong, ` ${value}`);
+        summary.append(paragraph);
+      }
+      container.append(summary);
+      const table = document.createElement("table");
+      table.className = "placeholder-table";
+      const head = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      for (const label of [t("Charakteristika"), t("Naměřená hodnota"), t("Tolerance"), t("Stav")]) {
+        const th = document.createElement("th");
+        th.textContent = label;
+        headRow.append(th);
+      }
+      head.append(headRow);
+      table.append(head);
+      const body = document.createElement("tbody");
+      const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
+      for (const result of record.results || []) {
+        const characteristic = snapshot.find((entry) => entry.number && entry.number === result.number)
+          || snapshot[Number(result.index) - 1]
+          || null;
+        const tr = document.createElement("tr");
+        const label = `${result.number ? `${result.number} ` : ""}${result.name || ""}`.trim() || `#${result.index}`;
+        const cells = [label, formatHistoryNumber(result.value), "", ""];
+        cells.forEach((text, cellIndex) => {
+          const td = document.createElement("td");
+          td.textContent = text;
+          if (cellIndex === 2 && characteristic) {
+            td.textContent = `${formatHistoryNumber(characteristic.lowerLimit)} – ${formatHistoryNumber(characteristic.upperLimit)}`;
+          }
+          if (cellIndex === 3) {
+            td.textContent = result.ok ? "OK" : "NOK";
+            td.className = result.ok ? "result-ok" : "result-nok";
+          }
+          tr.append(td);
+        });
+        body.append(tr);
+      }
+      table.append(body);
+      container.append(table);
+    }
+
+    document.querySelector("#close-measurement-detail").addEventListener("click", () => {
+      document.querySelector("#measurement-detail-modal").hidden = true;
+    });
+    document.querySelector("#delete-measurement").addEventListener("click", async () => {
+      if (!detailSource) {
+        return;
+      }
+      if (!window.confirm(t("Opravdu smazat toto měření z historie?"))) {
+        return;
+      }
+      const status = document.querySelector("#history-status");
+      try {
+        if (detailSource.local) {
+          const stored = loadLocalMeasurementArchive();
+          stored.splice(detailSource.localIndex, 1);
+          localStorage.setItem(MEASUREMENT_ARCHIVE_STORAGE_KEY, JSON.stringify(stored));
+        } else {
+          await window.electronAPI.deleteMeasurement(detailSource.file);
+        }
+        document.querySelector("#measurement-detail-modal").hidden = true;
+        detailRecord = null;
+        detailSource = null;
+        await refreshHistoryPage();
+        status.className = "hint success";
+        status.textContent = t("Měření bylo smazáno z historie.");
+      } catch (error) {
+        status.className = "hint error";
+        status.textContent = t("Měření se nepodařilo smazat: {0}", error.message);
+      }
+    });
+
+    document.querySelectorAll("[data-history-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        historyTab = button.dataset.historyTab;
+        document.querySelectorAll("[data-history-tab]").forEach((tabButton) =>
+          tabButton.setAttribute("aria-pressed", String(tabButton === button)));
+        document.querySelector("#history-list-panel").hidden = historyTab !== "list";
+        document.querySelector("#history-analysis-panel").hidden = historyTab !== "analysis";
+        if (historyTab === "analysis") {
+          renderAnalysis();
+        }
+      });
+    });
+    document.querySelector("#history-part-select").addEventListener("change", (event) => {
+      historyPartFilter = event.target.value;
+      renderHistoryList();
+    });
+    document.querySelector("#analysis-part-select").addEventListener("change", (event) => {
+      analysisPartFilter = event.target.value;
+      renderAnalysisCharacteristicOptions();
+      renderAnalysis();
+    });
+    document.querySelector("#analysis-characteristic-select").addEventListener("change", (event) => {
+      analysisCharacteristicKey = event.target.value;
+      renderAnalysis();
+    });
+
+    function analysisSelectedPart() {
+      return parts.find((part) => part.id === analysisPartFilter) || null;
+    }
+
+    function characteristicKey(characteristic, index) {
+      return characteristic.number || String(index + 1);
+    }
+
+    function renderAnalysisCharacteristicOptions() {
+      const select = document.querySelector("#analysis-characteristic-select");
+      const part = analysisSelectedPart();
+      select.replaceChildren();
+      if (!part || part.characteristics.length === 0) {
+        analysisCharacteristicKey = "";
+        return;
+      }
+      part.characteristics.forEach((characteristic, index) => {
+        const option = document.createElement("option");
+        option.value = characteristicKey(characteristic, index);
+        option.textContent = `${characteristic.number ? `${characteristic.number} ` : ""}${characteristic.name || ""}`.trim();
+        select.append(option);
+      });
+      analysisCharacteristicKey = select.value || "";
+    }
+
+    async function loadRecordsForItems(items) {
+      const records = [];
+      for (const item of items.slice(-200)) {
+        try {
+          const record = await loadRecordForItem(item);
+          if (record) {
+            records.push(record);
+          }
+        } catch {
+          // Nečitelný záznam přeskočíme.
+        }
+      }
+      return records;
+    }
+
+    async function renderAnalysis() {
+      const status = document.querySelector("#analysis-status");
+      const stats = document.querySelector("#analysis-stats");
+      const canvas = document.querySelector("#analysis-chart");
+      stats.replaceChildren();
+      const part = analysisSelectedPart();
+      if (!part) {
+        status.textContent = t("Pro analýzu nejprve založte díl a vyberte ho výše.");
+        drawAnalysisChart(canvas, null, [], {});
+        return;
+      }
+      const characteristic = part.characteristics.find((entry, index) => characteristicKey(entry, index) === analysisCharacteristicKey)
+        || part.characteristics[0]
+        || null;
+      if (!characteristic) {
+        status.textContent = t("Díl nemá žádnou měřenou charakteristiku.");
+        drawAnalysisChart(canvas, null, [], {});
+        return;
+      }
+      const items = historyMeasurements
+        .filter((item) => item.partId === part.id)
+        .sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
+      if (items.length === 0) {
+        status.textContent = t("Pro vybraný díl zatím nejsou uložená žádná měření.");
+        drawAnalysisChart(canvas, characteristic, [], {});
+        return;
+      }
+      const records = await loadRecordsForItems(items);
+      const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+      const points = [];
+      for (const record of records) {
+        const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
+        const snapshotIndex = snapshot.findIndex((entry) => entry.number && entry.number === characteristic.number);
+        const result = (record.results || []).find((entry) => characteristic.number && entry.number === characteristic.number)
+          || (snapshotIndex >= 0 ? (record.results || [])[snapshotIndex] : undefined)
+          || (record.results || []).find((entry) => entry.name && entry.name === characteristic.name);
+        if (!result) {
+          continue;
+        }
+        points.push({
+          savedAt: record.savedAt,
+          value: binary ? (result.value === "1" ? 1 : 0) : toNumberOrNull(result.value),
+          ok: result.ok !== false
+        });
+      }
+      const limits = {
+        lower: toNumberOrNull(characteristic.lowerLimit),
+        upper: toNumberOrNull(characteristic.upperLimit),
+        nominal: toNumberOrNull(characteristic.nominalValue)
+      };
+      if (binary) {
+        const okCount = points.filter((point) => point.ok).length;
+        stats.textContent = t("Binární charakteristika: vyhovuje {0} z {1} měření.", okCount, points.length);
+        status.textContent = "";
+        drawAnalysisChart(canvas, characteristic, points, limits);
+        return;
+      }
+      const values = points.map((point) => point.value).filter((value) => value !== null);
+      if (values.length === 0) {
+        status.textContent = t("Pro tuto charakteristiku nejsou žádné numerické hodnoty.");
+        drawAnalysisChart(canvas, characteristic, [], limits);
+        return;
+      }
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+      const okCount = points.filter((point) => point.ok).length;
+      stats.textContent = t(
+        "Počet měření {0}: minimum {1}, maximum {2}, průměr {3}, vyhovuje {4} z {5}.",
+        values.length,
+        formatHistoryNumber(min),
+        formatHistoryNumber(max),
+        formatHistoryNumber(average),
+        okCount,
+        values.length
+      );
+      status.textContent = "";
+      drawAnalysisChart(canvas, characteristic, points, limits);
+    }
+
+    function drawAnalysisChart(canvas, characteristic, points, limits) {
+      const dpr = window.devicePixelRatio || 1;
+      const width = canvas.clientWidth || 900;
+      const height = 360;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.height = `${height}px`;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const dark = document.body.dataset.theme === "dark";
+      const textColor = dark ? "#cbd6e0" : "#526170";
+      const axisColor = dark ? "#587087" : "#aebdca";
+      const okColor = dark ? "#77dda7" : "#176b3a";
+      const nokColor = dark ? "#ff9aa3" : "#a32121";
+      const bandColor = dark ? "rgba(52, 120, 189, 0.18)" : "rgba(18, 103, 165, 0.10)";
+      const gridColor = dark ? "rgba(255, 255, 255, 0.08)" : "rgba(23, 33, 43, 0.07)";
+      if (!characteristic || points.length === 0) {
+        ctx.fillStyle = textColor;
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(t("Žádná data k zobrazení."), width / 2, height / 2);
+        return;
+      }
+      const margin = { left: 64, right: 20, top: 18, bottom: 42 };
+      const plotWidth = width - margin.left - margin.right;
+      const plotHeight = height - margin.top - margin.bottom;
+      const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+      const values = points.map((point) => point.value ?? 0);
+      let yMin = binary ? -0.1 : Math.min(limits.lower ?? Infinity, ...values);
+      let yMax = binary ? 1.1 : Math.max(limits.upper ?? -Infinity, ...values);
+      if (!Number.isFinite(yMin)) yMin = Math.min(...values);
+      if (!Number.isFinite(yMax)) yMax = Math.max(...values);
+      if (yMax - yMin < 1e-9) {
+        yMax += 0.5;
+        yMin -= 0.5;
+      }
+      const padding = (yMax - yMin) * 0.08;
+      yMin -= padding;
+      yMax += padding;
+      const xAt = (index) => margin.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
+      const yAt = (value) => margin.top + plotHeight - ((value - yMin) / (yMax - yMin)) * plotHeight;
+      if (!binary && Number.isFinite(limits.lower) && Number.isFinite(limits.upper)) {
+        ctx.fillStyle = bandColor;
+        ctx.fillRect(margin.left, yAt(limits.upper), plotWidth, Math.max(1, yAt(limits.lower) - yAt(limits.upper)));
+      }
+      ctx.font = "11px system-ui, sans-serif";
+      for (let tick = 0; tick <= 5; tick++) {
+        const value = yMin + (tick / 5) * (yMax - yMin);
+        const yy = yAt(value);
+        ctx.strokeStyle = gridColor;
+        ctx.beginPath();
+        ctx.moveTo(margin.left, yy);
+        ctx.lineTo(margin.left + plotWidth, yy);
+        ctx.stroke();
+        ctx.fillStyle = textColor;
+        ctx.textAlign = "right";
+        ctx.fillText(formatHistoryNumber(value), margin.left - 8, yy + 4);
+      }
+      ctx.strokeStyle = axisColor;
+      ctx.beginPath();
+      ctx.moveTo(margin.left, margin.top);
+      ctx.lineTo(margin.left, margin.top + plotHeight);
+      ctx.lineTo(margin.left + plotWidth, margin.top + plotHeight);
+      ctx.stroke();
+      ctx.textAlign = "center";
+      const labelIndexes = points.length === 1 ? [0] : [0, Math.floor((points.length - 1) / 2), points.length - 1];
+      for (const index of labelIndexes) {
+        ctx.fillStyle = textColor;
+        ctx.fillText(formatHistoryDate(points[index].savedAt).slice(0, 16), xAt(index), margin.top + plotHeight + 18);
+      }
+      if (!binary && Number.isFinite(limits.nominal)) {
+        ctx.strokeStyle = dark ? "#8fc4ef" : "#164b78";
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(margin.left, yAt(limits.nominal));
+        ctx.lineTo(margin.left + plotWidth, yAt(limits.nominal));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (!binary) {
+        for (const limit of [limits.lower, limits.upper]) {
+          if (!Number.isFinite(limit)) {
+            continue;
+          }
+          ctx.strokeStyle = nokColor;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(margin.left, yAt(limit));
+          ctx.lineTo(margin.left + plotWidth, yAt(limit));
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.strokeStyle = dark ? "#8fc4ef" : "#1267a5";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((point, index) => {
+        if (index === 0) {
+          ctx.moveTo(xAt(index), yAt(point.value ?? 0));
+        } else {
+          ctx.lineTo(xAt(index), yAt(point.value ?? 0));
+        }
+      });
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      for (const [index, point] of points.entries()) {
+        ctx.fillStyle = point.ok ? okColor : nokColor;
+        ctx.beginPath();
+        ctx.arc(xAt(index), yAt(point.value ?? 0), 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = dark ? "#0d1620" : "#fff";
+        ctx.stroke();
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      if (!historyPage.hidden && historyTab === "analysis") {
+        renderAnalysis();
+      }
+    });
+
     document.querySelector("#close-about").addEventListener("click", () => {
       document.querySelector("#about-modal").hidden = true;
       document.querySelector("#show-about").focus();
@@ -5955,6 +6603,41 @@
           resultMessages.push(t("Protokol PDF byl {0}.", pdfDestination));
         } else {
           resultMessages.push(t("Generování protokolu PDF je vypnuté."));
+        }
+        try {
+          const record = {
+            version: 1,
+            savedAt: createdAt.toISOString(),
+            partId: part.id,
+            partName: part.name,
+            header: { ...part.header },
+            operator: form.elements.operator.value.trim(),
+            serialNumber: form.elements["serial-number"].value.trim(),
+            characteristics: part.characteristics.map((characteristic) => ({
+              number: characteristic.number,
+              name: characteristic.name,
+              characteristicType: characteristic.characteristicType,
+              unit: characteristic.unit,
+              lowerLimit: characteristic.lowerLimit,
+              upperLimit: characteristic.upperLimit,
+              nominalValue: characteristic.nominalValue
+            })),
+            results: rows.map((row) => ({
+              index: row.index,
+              number: row.number,
+              name: row.name,
+              value: row.value,
+              ok: measurementRowOk(row)
+            }))
+          };
+          if (window.electronAPI?.saveMeasurement) {
+            await window.electronAPI.saveMeasurement(record);
+          } else {
+            archiveMeasurementLocal(record);
+          }
+          resultMessages.push(t("Měření je uloženo v historii."));
+        } catch (archiveError) {
+          resultMessages.push(t("Historie se nepodařilo uložit: {0}", archiveError.message));
         }
         status.className = "success";
         status.textContent = t("Výsledky byly uloženy. {0}", resultMessages.join(" "));

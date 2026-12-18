@@ -34,6 +34,7 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
 - **Zálohy** – export a import nastavení dílů, obsluh, DFQ, PDF, vzhledu a přepínačů generování výstupů do JSON. Výstupní soubory zálohujte a cílové složky zaznamenejte samostatně.
 - **Světlý a tmavý režim**, vestavěný manuál a licence.
+- **Historie měření** – každé potvrzené měření se automaticky ukládá jako JSON do podsložky `measurements` vedle aplikace (instalovaná i portable verze). V záložce **Historie** lze podle dílu procházet jednotlivá měření, otevírat jejich detail a mazat je; část **Analýza** zobrazuje grafy naměřených hodnot s tolerančními mezemi, nominální hodnotou a statistikami (min/max/průměr, počet OK).
 - **Aktualizace** přes GitHub Releases pro instalovanou verzi i nové portable verze – při stahování nové verze instalátoru se zobrazuje okno s průběhem stahování.
 
 ## Ukázky
@@ -142,6 +143,7 @@ PlanCheck is a desktop application (Electron) for entering measurement results (
 - **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
 - **Backups** – export and import part, operator, DFQ, PDF, appearance and output-generation settings as JSON. Back up output files and record selected target folders separately.
 - **Light and dark mode**, built-in manual and license.
+- **Measurement history** – every confirmed measurement is automatically saved as JSON into the `measurements` subfolder next to the application (installed and portable versions). The **History** tab lets you browse measurements per part, open their details and delete them; the **Analysis** section shows charts of measured values with tolerance limits, the nominal value and statistics (min/max/average, OK count).
 - **Updates** via GitHub Releases for the installed version and newer portable versions – downloading a new installer version shows a window with a download progress bar.
 
 ## Screenshots
