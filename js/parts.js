@@ -49,8 +49,11 @@
           return [];
         }
         const parsed = JSON.parse(stored);
+        if (!Array.isArray(parsed)) {
+          throw new Error(t("Uložené díly nemají očekávaný formát."));
+        }
         for (const part of parsed) {
-          if (!part || !part.header || !Array.isArray(part.characteristics)) {
+          if (!part || typeof part !== "object" || !part.header || typeof part.header !== "object" || !Array.isArray(part.characteristics)) {
             continue;
           }
           delete part.header.preparedBy;
@@ -59,6 +62,9 @@
           migrateCharacteristicUnits(part);
           migrateCharacteristicNominal(part.characteristics);
           for (const characteristic of part.characteristics) {
+            if (!characteristic || typeof characteristic !== "object") {
+              continue;
+            }
             if (typeof characteristic.characteristicType !== "string" || !characteristic.characteristicType.trim()) {
               characteristic.characteristicType = "Drsnost";
             }
@@ -70,12 +76,12 @@
           }
         }
         const ids = new Set();
-        if (!Array.isArray(parsed) || !parsed.every((part) => {
+        if (!parsed.every((part) => {
           if (!part || typeof part.id !== "string" || !part.id || ids.has(part.id) ||
-              typeof part.name !== "string" || !part.name ||
+              typeof part.name !== "string" || !part.name.trim() ||
               !part.header || typeof part.header !== "object" || Array.isArray(part.header) ||
               !Array.isArray(part.characteristics) || !part.characteristics.every((characteristic) =>
-                characteristic && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
+                characteristic && typeof characteristic === "object" && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
               )) {
             return false;
           }
@@ -105,7 +111,7 @@
         if (!Array.isArray(parsed) || !parsed.every((name) => typeof name === "string")) {
           throw new Error(t("Uložený seznam obsluh nemá očekávaný formát."));
         }
-        const names = parsed.map((name, index) => safeLine(name, `Obsluha ${index + 1}`));
+        const names = parsed.map((name, index) => safeLine(name, t("Obsluha {0}", index + 1)));
         if (names.some((name) => !name) || new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
           throw new Error(t("Seznam obsluh obsahuje prázdné nebo duplicitní jméno."));
         }
@@ -289,10 +295,12 @@
       }
       editedPartId = partId;
       selectedPartId = partId;
+      persistParts();
       renderPartOptions();
       renderPartHeaderFields();
       renderCharacteristics();
       renderMeasurements();
+      form.elements.serialNumber.value = "";
       showSettingsTab("header");
     }
 

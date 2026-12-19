@@ -163,7 +163,7 @@
         name.length > 255 ||
         name === "." ||
         name === ".." ||
-        /[<>:"/\\|?*\u0000-\u001f]/.test(name) ||
+        /[<>:"/\\|?*\u0000-\u001f\u007f]/.test(name) ||
         /[. ]$/.test(name) ||
         /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
       )) {
@@ -184,27 +184,31 @@
           if (rawValue !== "0" && rawValue !== "1") {
             throw new Error(t("Vyberte OK nebo NOK u charakteristiky {0}.", index));
           }
-          return { ...definition, index, tolerance: "", value: rawValue };
+          return { ...definition, index, tolerance: "", value: rawValue, rawValue };
         }
         const normalized = rawValue.replace(",", ".");
-        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+        const parsed = Number(normalized);
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) || !Number.isFinite(parsed) || Math.abs(parsed) >= 1e15) {
           throw new Error(t("Hodnota u charakteristiky {0} musí být platné číslo.", index));
         }
         return {
           ...definition,
           index,
           tolerance: `${definition.lowerLimit}–${definition.upperLimit}`,
-          value: formatDfqDecimal(normalized)
+          value: formatDfqDecimal(normalized),
+          rawValue: normalized
         };
       });
     }
 
     function formatDfqDecimal(value) {
-      const number = Number(String(value).replace(",", "."));
-      if (!Number.isFinite(number)) {
+      const normalized = String(value).trim().replace(",", ".");
+      const number = Number(normalized);
+      if (!Number.isFinite(number) || Math.abs(number) >= 1e15) {
         throw new Error(t("Neplatná číselná hodnota: {0}", value));
       }
-      return number.toFixed(3).replace(".", ".");
+      const formatted = number.toFixed(3);
+      return formatted === "-0.000" ? "0.000" : formatted;
     }
 
     function measurementPasses(definition, rawValue) {
@@ -212,12 +216,24 @@
       if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
         return normalized === "0" ? true : normalized === "1" ? false : null;
       }
-      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) ||
-          !Number.isFinite(Number(normalized))) {
+      const value = Number(normalized);
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) || !Number.isFinite(value) || Math.abs(value) >= 1e15) {
         return null;
       }
-      const value = Number(normalized);
-      return value >= Number(definition.lowerLimit) && value <= Number(definition.upperLimit);
+      const hasLower = definition.lowerLimit !== "" && definition.lowerLimit !== null && definition.lowerLimit !== undefined;
+      const hasUpper = definition.upperLimit !== "" && definition.upperLimit !== null && definition.upperLimit !== undefined;
+      const lower = hasLower ? Number(String(definition.lowerLimit).replace(",", ".")) : null;
+      const upper = hasUpper ? Number(String(definition.upperLimit).replace(",", ".")) : null;
+      if ((lower !== null && !Number.isFinite(lower)) || (upper !== null && !Number.isFinite(upper))) {
+        return null;
+      }
+      if (lower !== null && value < lower) {
+        return false;
+      }
+      if (upper !== null && value > upper) {
+        return false;
+      }
+      return true;
     }
 
     function updateToleranceStatus(index, rawValue, statusElement) {
@@ -252,7 +268,24 @@
       if (!part) {
         throw new Error(t("Nejprve založte díl v Nastavení."));
       }
-      return part.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "DFQ";
+      return part.name.replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "_").trim() || "DFQ";
+    }
+
+    function sanitizeOutputFilenameBase(rendered, extensionRegex) {
+      const cleaned = rendered
+        .replace(extensionRegex, "")
+        .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "_")
+        .replace(/\s+/g, " ")
+        .replace(/[. ]+$/g, "")
+        .trim()
+        .slice(0, 200)
+        .replace(/[. ]+$/g, "");
+      if (!cleaned) {
+        return "";
+      }
+      return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned)
+        ? `_${cleaned}`
+        : cleaned;
     }
 
     function createDfqFilename(createdAt) {
@@ -261,18 +294,10 @@
         partName: getFilenameProductName(),
         timestamp: formatFilenameTimestamp(createdAt)
       };
-      const rendered = renderTemplate(filenameTemplate, values)
-        .replace(/\.dfq$/i, "")
-        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
-        .replace(/\s+/g, " ")
-        .replace(/[. ]+$/g, "")
-        .trim();
-      if (!rendered) {
+      const safeName = sanitizeOutputFilenameBase(renderTemplate(filenameTemplate, values), /\.dfq$/i);
+      if (!safeName) {
         throw new Error(t("Název souboru DFQ je po dosazení proměnných prázdný."));
       }
-      const safeName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(rendered)
-        ? `_${rendered}`
-        : rendered;
       return `${safeName}.dfq`;
     }
 
@@ -282,18 +307,10 @@
         partName: (headerOverride && headerOverride.partName) || getFilenameProductName(),
         timestamp: formatFilenameTimestamp(createdAt)
       };
-      const rendered = renderTemplate(pdfFilenameTemplate, values)
-        .replace(/\.pdf$/i, "")
-        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
-        .replace(/\s+/g, " ")
-        .replace(/[. ]+$/g, "")
-        .trim();
-      if (!rendered) {
+      const safeName = sanitizeOutputFilenameBase(renderTemplate(pdfFilenameTemplate, values), /\.pdf$/i);
+      if (!safeName) {
         throw new Error(t("Název souboru PDF je po dosazení proměnných prázdný."));
       }
-      const safeName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(rendered)
-        ? `_${rendered}`
-        : rendered;
       return `${safeName}.pdf`;
     }
 

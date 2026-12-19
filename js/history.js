@@ -10,9 +10,9 @@
 
     function measurementRowOk(row) {
       if (row.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
-        return row.value === "1";
+        return String(row.value).trim() === "0";
       }
-      const value = toNumberOrNull(row.value);
+      const value = toNumberOrNull(row.rawValue ?? row.value);
       const lower = toNumberOrNull(row.lowerLimit);
       const upper = toNumberOrNull(row.upperLimit);
       if (value === null) {
@@ -25,6 +25,22 @@
         return false;
       }
       return true;
+    }
+
+    function matchSnapshotCharacteristic(snapshot, result, fallbackIndex = -1) {
+      const indexOffset = Number.isInteger(Number(result?.index)) ? Number(result.index) - 1 : fallbackIndex;
+      const byIndex = indexOffset >= 0 && indexOffset < snapshot.length ? snapshot[indexOffset] : null;
+      if (byIndex && (!result?.number || byIndex.number === result.number)) {
+        return byIndex;
+      }
+      return snapshot.find((entry) => entry && result?.number && entry.number === result.number) || byIndex || null;
+    }
+
+    function isArchivedResultOk(result, characteristic) {
+      if (characteristic?.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+        return String(result?.value ?? "").trim() === "0";
+      }
+      return result?.ok === true;
     }
 
     function archiveMeasurementLocal(record) {
@@ -82,7 +98,9 @@
       renderHistoryPartOptions();
       renderHistoryList();
       renderAnalysisCharacteristicOptions();
-      renderAnalysis();
+      if (historyTab === "analysis") {
+        renderAnalysis();
+      }
     }
 
     async function loadHistoryMeasurements() {
@@ -92,20 +110,24 @@
           const response = await window.electronAPI.listMeasurements();
           historyMeasurements = (response.items || []).map((item) => ({ ...item, local: false }));
         } else {
-          historyMeasurements = loadLocalMeasurementArchive().map((record, localIndex) => ({
-            file: null,
-            local: true,
-            localIndex,
-            savedAt: record.savedAt ?? "",
-            partId: record.partId ?? "",
-            partName: record.partName ?? "",
-            serialNumber: record.serialNumber ?? "",
-            operator: record.operator ?? "",
-            resultCount: Array.isArray(record.results) ? record.results.length : 0,
-            allOk: Array.isArray(record.results) && record.results.length > 0
-              ? record.results.every((result) => result && result.ok === true)
-              : false
-          })).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+          historyMeasurements = loadLocalMeasurementArchive().map((record, localIndex) => {
+            const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
+            const results = Array.isArray(record.results) ? record.results : [];
+            return {
+              file: null,
+              local: true,
+              localIndex,
+              savedAt: record.savedAt ?? "",
+              partId: record.partId ?? "",
+              partName: record.partName ?? "",
+              serialNumber: record.serialNumber ?? "",
+              operator: record.operator ?? "",
+              resultCount: results.length,
+              allOk: results.length > 0
+                ? results.every((result, idx) => result && isArchivedResultOk(result, matchSnapshotCharacteristic(snapshot, result, idx)))
+                : false
+            };
+          }).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
         }
         status.className = "hint";
         status.textContent = t("Načteno {0} měření.", historyMeasurements.length);
@@ -147,6 +169,7 @@
         list.append(empty);
         return;
       }
+      const fragment = document.createDocumentFragment();
       for (const item of items) {
         const button = document.createElement("button");
         button.type = "button";
@@ -166,19 +189,26 @@
         badge.textContent = item.allOk ? "OK" : "NOK";
         button.append(date, serial, operator, badge);
         button.addEventListener("click", () => openMeasurementDetail(item));
-        list.append(button);
+        fragment.append(button);
       }
+      list.append(fragment);
     }
 
-    async function loadRecordForItem(item) {
+    async function loadRecordForItem(item, localArchiveCache = null) {
       if (item.local) {
-        return loadLocalMeasurementArchive()[item.localIndex] || null;
+        const archive = localArchiveCache || loadLocalMeasurementArchive();
+        return archive[item.localIndex] || null;
       }
       return window.electronAPI.loadMeasurement(item.file);
     }
 
     async function openMeasurementDetail(item) {
       const status = document.querySelector("#history-status");
+      const detailStatus = document.querySelector("#measurement-detail-status");
+      if (detailStatus) {
+        detailStatus.className = "hint";
+        detailStatus.textContent = "";
+      }
       try {
         const record = await loadRecordForItem(item);
         if (!record) {
@@ -225,22 +255,26 @@
       table.append(head);
       const body = document.createElement("tbody");
       const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
-      for (const result of record.results || []) {
-        const characteristic = snapshot.find((entry) => entry.number && entry.number === result.number)
-          || snapshot[Number(result.index) - 1]
-          || null;
+      for (const [resultOffset, result] of (record.results || []).entries()) {
+        const characteristic = matchSnapshotCharacteristic(snapshot, result, resultOffset);
+        const binary = characteristic?.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const ok = isArchivedResultOk(result, characteristic);
         const tr = document.createElement("tr");
         const label = `${result.number ? `${result.number} ` : ""}${result.name || ""}`.trim() || `#${result.index}`;
-        const cells = [label, formatHistoryNumber(result.value), "", ""];
+        const formattedValue = binary
+          ? (String(result.value).trim() === "0" ? "OK" : String(result.value).trim() === "1" ? "NOK" : "—")
+          : `${formatHistoryNumber(result.value)}${characteristic?.unit ? ` ${characteristic.unit}` : ""}`;
+        const toleranceText = !characteristic
+          ? ""
+          : binary
+            ? "—"
+            : `${formatHistoryNumber(characteristic.lowerLimit)} – ${formatHistoryNumber(characteristic.upperLimit)}${characteristic.unit ? ` ${characteristic.unit}` : ""}`;
+        const cells = [label, formattedValue, toleranceText, ok ? "OK" : "NOK"];
         cells.forEach((text, cellIndex) => {
           const td = document.createElement("td");
           td.textContent = text;
-          if (cellIndex === 2 && characteristic) {
-            td.textContent = `${formatHistoryNumber(characteristic.lowerLimit)} – ${formatHistoryNumber(characteristic.upperLimit)}`;
-          }
           if (cellIndex === 3) {
-            td.textContent = result.ok ? "OK" : "NOK";
-            td.className = result.ok ? "result-ok" : "result-nok";
+            td.className = ok ? "result-ok" : "result-nok";
           }
           tr.append(td);
         });
@@ -262,24 +296,29 @@
         detailStatus.className = "hint";
         detailStatus.textContent = t("Vytvářím PDF protokol…");
         const snapshot = Array.isArray(detailRecord.characteristics) ? detailRecord.characteristics : [];
+        const results = Array.isArray(detailRecord.results) ? detailRecord.results : [];
         const rows = snapshot.map((characteristic, offset) => {
           const index = offset + 1;
-          const result = (detailRecord.results || []).find((entry) => entry.number && entry.number === characteristic.number)
-            || (detailRecord.results || [])[offset]
-            || null;
+          const byOffset = results[offset];
+          const result = (byOffset && (!characteristic.number || byOffset.number === characteristic.number))
+            ? byOffset
+            : (results.find((entry) => entry && characteristic.number && entry.number === characteristic.number) || byOffset || null);
           const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
           return {
             ...characteristic,
+            class: characteristic.class ?? "",
+            measuredQuantity: characteristic.measuredQuantity ?? "",
             index,
             tolerance: binary ? "" : `${characteristic.lowerLimit}–${characteristic.upperLimit}`,
-            value: result ? String(result.value) : ""
+            value: result ? String(result.value) : "",
+            rawValue: result ? String(result.rawValue ?? result.value) : ""
           };
         });
         const parsedDate = new Date(detailRecord.savedAt);
         const createdAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
         const headerOverride = {
           ...(detailRecord.header || {}),
-          partName: detailRecord.partName || detailRecord.header?.partName || "",
+          partName: detailRecord.header?.partName || detailRecord.partName || "",
           operator: detailRecord.operator || "",
           serialNumber: detailRecord.serialNumber || ""
         };
@@ -357,7 +396,7 @@
     }
 
     function characteristicKey(characteristic, index) {
-      return characteristic.number || String(index + 1);
+      return `${index}:${characteristic.number || ""}`;
     }
 
     function renderAnalysisCharacteristicOptions() {
@@ -378,18 +417,16 @@
     }
 
     async function loadRecordsForItems(items) {
-      const records = [];
-      for (const item of items.slice(-200)) {
+      const sliced = items.slice(-200);
+      const localArchiveCache = sliced.some((item) => item.local) ? loadLocalMeasurementArchive() : null;
+      const loaded = await Promise.all(sliced.map(async (item) => {
         try {
-          const record = await loadRecordForItem(item);
-          if (record) {
-            records.push(record);
-          }
+          return await loadRecordForItem(item, localArchiveCache);
         } catch {
-          // Nečitelný záznam přeskočíme.
+          return null;
         }
-      }
-      return records;
+      }));
+      return loaded.filter(Boolean);
     }
 
     async function renderAnalysis() {
@@ -403,9 +440,9 @@
         drawAnalysisChart(canvas, null, [], {});
         return;
       }
-      const characteristic = part.characteristics.find((entry, index) => characteristicKey(entry, index) === analysisCharacteristicKey)
-        || part.characteristics[0]
-        || null;
+      const characteristicIndex = part.characteristics.findIndex((entry, index) => characteristicKey(entry, index) === analysisCharacteristicKey);
+      const resolvedIndex = characteristicIndex >= 0 ? characteristicIndex : 0;
+      const characteristic = part.characteristics[resolvedIndex] || null;
       if (!characteristic) {
         status.textContent = t("Díl nemá žádnou měřenou charakteristiku.");
         drawAnalysisChart(canvas, null, [], {});
@@ -424,18 +461,41 @@
       const points = [];
       for (const record of records) {
         const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
-        const snapshotIndex = snapshot.findIndex((entry) => entry.number && entry.number === characteristic.number);
-        const result = (record.results || []).find((entry) => characteristic.number && entry.number === characteristic.number)
-          || (snapshotIndex >= 0 ? (record.results || [])[snapshotIndex] : undefined)
-          || (record.results || []).find((entry) => entry.name && entry.name === characteristic.name);
+        const results = Array.isArray(record.results) ? record.results : [];
+        const byIndexResult = results[resolvedIndex];
+        const byIndexSnapshot = snapshot[resolvedIndex];
+        let result = null;
+        if (byIndexResult && (!characteristic.number || byIndexResult.number === characteristic.number) &&
+            (!byIndexSnapshot || byIndexSnapshot.name === characteristic.name)) {
+          result = byIndexResult;
+        } else {
+          const snapshotIndex = snapshot.findIndex((entry) => entry && entry.number === characteristic.number && entry.name === characteristic.name);
+          result = (snapshotIndex >= 0 ? results[snapshotIndex] : undefined)
+            || results.find((entry) => characteristic.number && entry.number === characteristic.number)
+            || results.find((entry) => entry.name && entry.name === characteristic.name)
+            || null;
+        }
         if (!result) {
           continue;
         }
-        points.push({
-          savedAt: record.savedAt,
-          value: binary ? (result.value === "1" ? 1 : 0) : toNumberOrNull(result.value),
-          ok: result.ok !== false
-        });
+        if (binary) {
+          const ok = String(result.value).trim() === "0";
+          points.push({
+            savedAt: record.savedAt,
+            value: ok ? 1 : 0,
+            ok
+          });
+        } else {
+          const numericValue = toNumberOrNull(result.rawValue ?? result.value);
+          if (numericValue === null) {
+            continue;
+          }
+          points.push({
+            savedAt: record.savedAt,
+            value: numericValue,
+            ok: result.ok === true
+          });
+        }
       }
       const limits = {
         lower: toNumberOrNull(characteristic.lowerLimit),
@@ -449,24 +509,30 @@
         drawAnalysisChart(canvas, characteristic, points, limits);
         return;
       }
-      const values = points.map((point) => point.value).filter((value) => value !== null);
-      if (values.length === 0) {
+      if (points.length === 0) {
         status.textContent = t("Pro tuto charakteristiku nejsou žádné numerické hodnoty.");
         drawAnalysisChart(canvas, characteristic, [], limits);
         return;
       }
-      const min = Math.min(...values);
-      const max = Math.max(...values);
-      const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-      const okCount = points.filter((point) => point.ok).length;
+      let min = Infinity;
+      let max = -Infinity;
+      let sum = 0;
+      let okCount = 0;
+      for (const point of points) {
+        if (point.value < min) min = point.value;
+        if (point.value > max) max = point.value;
+        sum += point.value;
+        if (point.ok) okCount += 1;
+      }
+      const average = sum / points.length;
       stats.textContent = t(
         "Počet měření {0}: minimum {1}, maximum {2}, průměr {3}, vyhovuje {4} z {5}.",
-        values.length,
+        points.length,
         formatHistoryNumber(min),
         formatHistoryNumber(max),
         formatHistoryNumber(average),
         okCount,
-        values.length
+        points.length
       );
       status.textContent = "";
       drawAnalysisChart(canvas, characteristic, points, limits);
@@ -500,7 +566,6 @@
       const plotWidth = width - margin.left - margin.right;
       const plotHeight = height - margin.top - margin.bottom;
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
-      const values = points.map((point) => point.value ?? 0);
       // Pěkné hodnoty na ose Y: rozsah podle tolerance a naměřených hodnot,
       // zaokrouhlený na "hezký" krok (1/2/2.5/5 × 10^n) tak, aby bylo cca 4–6 dílků.
       function niceCeil(value, step) {
@@ -510,8 +575,14 @@
         return Math.floor(value / step + 1e-9) * step;
       }
       function niceStep(range, targetTicks = 5) {
+        if (!Number.isFinite(range) || range <= 0) {
+          return 1;
+        }
         const raw = range / targetTicks;
         const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+        if (!Number.isFinite(magnitude) || magnitude <= 0) {
+          return 1;
+        }
         for (const factor of [1, 2, 2.5, 5, 10]) {
           if (factor * magnitude >= raw) {
             return factor * magnitude;
@@ -521,17 +592,22 @@
       }
       let yMin;
       let yMax;
+      let yTicks;
       if (binary) {
-        yMin = -0.1;
-        yMax = 1.1;
+        yMin = -0.2;
+        yMax = 1.2;
+        yTicks = [0, 1];
       } else {
-        let lo = Math.min(limits.lower ?? Infinity, ...values);
-        let hi = Math.max(limits.upper ?? -Infinity, ...values);
-        if (!Number.isFinite(lo)) lo = Math.min(...values);
-        if (!Number.isFinite(hi)) hi = Math.max(...values);
+        let lo = Number.isFinite(limits.lower) ? limits.lower : Infinity;
+        let hi = Number.isFinite(limits.upper) ? limits.upper : -Infinity;
+        for (const point of points) {
+          if (point.value < lo) lo = point.value;
+          if (point.value > hi) hi = point.value;
+        }
         if (hi - lo < 1e-9) {
-          hi += 0.5;
-          lo -= 0.5;
+          const pad = Math.max(0.5, Math.abs(lo) * 0.05);
+          hi += pad;
+          lo -= pad;
         }
         const padding = (hi - lo) * 0.12;
         lo -= padding;
@@ -542,11 +618,11 @@
         if (yMax - yMin < 1e-9) {
           yMax = yMin + step;
         }
-      }
-      const yStep = niceStep(yMax - yMin, 5);
-      const yTicks = [];
-      for (let value = yMin; value <= yMax + yStep * 1e-6; value += yStep) {
-        yTicks.push(Number(value.toPrecision(12)));
+        const yStep = niceStep(yMax - yMin, 5);
+        yTicks = [];
+        for (let i = 0, value = yMin; i < 30 && value <= yMax + yStep * 1e-6; i += 1, value = yMin + i * yStep) {
+          yTicks.push(Number(value.toPrecision(12)));
+        }
       }
       const xAt = (index) => margin.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
       const yAt = (value) => margin.top + plotHeight - ((value - yMin) / (yMax - yMin)) * plotHeight;
@@ -564,7 +640,8 @@
         ctx.stroke();
         ctx.fillStyle = textColor;
         ctx.textAlign = "right";
-        ctx.fillText(formatHistoryNumber(value), margin.left - 8, yy + 4);
+        const tickLabel = binary ? (value === 1 ? "OK" : "NOK") : formatHistoryNumber(value);
+        ctx.fillText(tickLabel, margin.left - 8, yy + 4);
       }
       ctx.strokeStyle = axisColor;
       ctx.beginPath();
@@ -608,9 +685,9 @@
       ctx.beginPath();
       points.forEach((point, index) => {
         if (index === 0) {
-          ctx.moveTo(xAt(index), yAt(point.value ?? 0));
+          ctx.moveTo(xAt(index), yAt(point.value));
         } else {
-          ctx.lineTo(xAt(index), yAt(point.value ?? 0));
+          ctx.lineTo(xAt(index), yAt(point.value));
         }
       });
       ctx.stroke();
@@ -618,7 +695,7 @@
       for (const [index, point] of points.entries()) {
         ctx.fillStyle = point.ok ? okColor : nokColor;
         ctx.beginPath();
-        ctx.arc(xAt(index), yAt(point.value ?? 0), 4.5, 0, Math.PI * 2);
+        ctx.arc(xAt(index), yAt(point.value), 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = dark ? "#0d1620" : "#fff";
         ctx.stroke();

@@ -105,7 +105,9 @@
         const headerCenterX = dividerX + (pageWidth - margin - dividerX) / 2;
         const headerWidth = pageWidth - margin - dividerX - 36;
         context.textAlign = "center";
-        const title = continuation && pdfHeaderTitle ? t("{0} – pokračování", t(pdfHeaderTitle)) : t(pdfHeaderTitle);
+        const resolveHeader = (text) => (typeof displayPdfHeaderText === "function" ? displayPdfHeaderText(text) : t(text));
+        const resolvedTitle = resolveHeader(pdfHeaderTitle);
+        const title = continuation && resolvedTitle ? t("{0} – pokračování", resolvedTitle) : resolvedTitle;
         context.fillStyle = "#164b78";
         context.font = "bold 34px Arial, sans-serif";
         if (title) {
@@ -114,7 +116,7 @@
         context.fillStyle = "#526170";
         context.font = "22px Arial, sans-serif";
         if (pdfHeaderSubtitle) {
-          context.fillText(t(pdfHeaderSubtitle), headerCenterX, 151, headerWidth);
+          context.fillText(resolveHeader(pdfHeaderSubtitle), headerCenterX, 151, headerWidth);
         }
         context.textAlign = "left";
       };
@@ -199,8 +201,11 @@
 
       let page = createPage();
       const rowData = rows.map((row) => {
-        const passes = measurementPasses(row, row.value);
+        const passes = measurementPasses(row, row.rawValue ?? row.value);
         const binary = row.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const valueDisplay = binary
+          ? (passes === null ? "—" : passes ? "OK" : "NOK")
+          : (row.value === "—" || row.value === "" ? "—" : `${row.value} ${row.unit}`);
         return {
           values: [
             row.number,
@@ -208,7 +213,7 @@
             displayCharacteristicType(row.characteristicType),
             row.class,
             binary ? "—" : `${row.lowerLimit}–${row.upperLimit} ${row.unit}`,
-            binary ? (passes === null ? "—" : passes ? "OK" : "NOK") : `${row.value} ${row.unit}`,
+            valueDisplay,
             passes === null ? "—" : passes ? "OK" : "NOK"
           ],
           passes
@@ -221,7 +226,9 @@
         );
         const lineCount = Math.max(...wrappedCells.map((lines) => lines.length));
         const rowHeight = Math.max(54, lineCount * 24 + 18);
-        if (page.y + rowHeight > pageBottom) {
+        const availableHeight = pageBottom - page.y;
+        const continuationCapacity = pageBottom - (265 + 64);
+        if (page.y + rowHeight > pageBottom && (rowHeight <= continuationCapacity || availableHeight < 54)) {
           page = createPage(true);
           page.context.font = "18px Arial, sans-serif";
         }
@@ -271,7 +278,7 @@
             } else {
               reject(new Error(t("Stránku protokolu se nepodařilo převést do PDF.")));
             }
-          }, "image/jpeg", 1.0);
+          }, "image/jpeg", 0.9);
         });
         return { blob: image, bytes: new Uint8Array(await image.arrayBuffer()) };
       }));
@@ -395,23 +402,29 @@
       };
       const rows = part.characteristics.map((definition, offset) => {
         const index = offset + 1;
-        const rawValue = form.elements[`value-${index}`]?.value.trim().replace(",", ".");
+        const rawValue = (form.elements[`value-${index}`]?.value ?? "").trim().replace(",", ".");
         if (definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
-          return { ...definition, index, tolerance: "", value: rawValue === "0" || rawValue === "1" ? rawValue : "—" };
+          return { ...definition, index, tolerance: "", value: rawValue === "0" || rawValue === "1" ? rawValue : "—", rawValue };
         }
-        const validValue = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(rawValue) &&
-          Number.isFinite(Number(rawValue));
+        const parsed = Number(rawValue);
+        const validValue = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawValue) &&
+          Number.isFinite(parsed) && Math.abs(parsed) < 1e15;
         return {
           ...definition,
           index,
           tolerance: `${definition.lowerLimit}–${definition.upperLimit}`,
-          value: validValue ? formatDfqDecimal(rawValue) : "—"
+          value: validValue ? formatDfqDecimal(rawValue) : "—",
+          rawValue: validValue ? rawValue : "—"
         };
       });
       return { header, rows };
     }
 
+    let pdfPreviewRequestId = 0;
+    let mainPdfPreviewRequestId = 0;
+
     async function refreshPdfPreview() {
+      const requestId = ++pdfPreviewRequestId;
       const previewPages = document.querySelector("#pdf-preview-pages");
       const previewStatus = document.querySelector("#pdf-preview-status");
       previewStatus.className = "hint";
@@ -419,9 +432,15 @@
       try {
         const { header, rows } = readPdfPreviewData();
         await createPdf(rows, new Date(), header, previewPages);
+        if (requestId !== pdfPreviewRequestId) {
+          return;
+        }
         previewStatus.className = "hint success";
         previewStatus.textContent = t("Náhled odpovídá aktuálním údajům měření.");
       } catch (error) {
+        if (requestId !== pdfPreviewRequestId) {
+          return;
+        }
         previewStatus.className = "hint error";
         previewStatus.textContent = t("Náhled se nepodařilo vytvořit: {0}", error.message);
       }
@@ -440,6 +459,7 @@
     }
 
     async function refreshMainPdfPreview() {
+      const requestId = ++mainPdfPreviewRequestId;
       const previewPages = document.querySelector("#main-pdf-preview-pages");
       const previewStatus = document.querySelector("#main-pdf-preview-status");
       previewStatus.className = "hint";
@@ -447,9 +467,15 @@
       try {
         const { header, rows } = readPdfPreviewData();
         await createPdf(rows, new Date(), header, previewPages);
+        if (requestId !== mainPdfPreviewRequestId) {
+          return;
+        }
         previewStatus.className = "hint success";
         previewStatus.textContent = t("Náhled odpovídá aktuálním údajům měření.");
       } catch (error) {
+        if (requestId !== mainPdfPreviewRequestId) {
+          return;
+        }
         previewStatus.className = "hint error";
         previewStatus.textContent = t("Náhled se nepodařilo vytvořit: {0}", error.message);
       }

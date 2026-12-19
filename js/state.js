@@ -42,10 +42,12 @@
     const DEFAULT_PDF_FILENAME_TEMPLATE = "{{partName}}_{{timestamp}}";
     const DEFAULT_PDF_HEADER_TITLE = "Protokol měření";
     const DEFAULT_PDF_HEADER_SUBTITLE = "Měření drsnosti";
-    // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě.
+    const PDF_HEADER_TITLE_MAX_LENGTH = 80;
+    const PDF_HEADER_SUBTITLE_MAX_LENGTH = 120;
+    // Výchozí texty se ukládají česky a podle jazyka se zobrazují přeloženě; vlastní uživatelské texty se nepřekládají.
     const storedHeaderText = (value) => [DEFAULT_PDF_HEADER_TITLE, DEFAULT_PDF_HEADER_SUBTITLE].find((text) => t(text) === value) ?? value;
+    const displayPdfHeaderText = (value) => (value === DEFAULT_PDF_HEADER_TITLE || value === DEFAULT_PDF_HEADER_SUBTITLE) ? t(value) : value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
-    const APPLICATION_VERSION = "1.0.13";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
       "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
     ]);
@@ -71,14 +73,13 @@
       ["K0100", "{{characteristicCount}}", "header"],
       ["K1001", "{{articleNumber}}", "header"],
       ["K1002", "{{partName}}", "header"],
-      ["K1004", "", "header"],
-      ["K1007", "", "header"],
-      ["K1041", "{{drawingNumber}} / {{drawingRevision}}", "header"],
-      ["K1053", "", "header"],
+      ["K1004", "{{revisionStatus}}", "header"],
+      ["K1041", "{{drawingNumber}}", "header"],
+      ["K1042", "{{drawingRevision}}", "header"],
       ["K1081", "", "header"],
       ["K1086", "", "header"],
       ["K1101", "", "header"],
-      ["K1102", "", "header"],
+      ["K1102", "{{operationSequence}}", "header"],
       ["K1201", "{{machineNumber}}", "header"],
       ["K1202", "{{machineName}}", "header"],
       ["K1203", "Ruční měření", "header"],
@@ -98,7 +99,7 @@
       ["K2344/0", "{{operator}}", "header"],
       ["K2401/0", "{{reportNumber}}", "header"],
       ["K2402/0", "{{machineName}}", "header"],
-      ["K2406/0", "Carl Zeiss Oberkochen", "header"],
+      ["K2406/0", "Carl Zeiss", "header"],
       ["K8500/0", "3", "header"],
       ["K2001/{i}", "{{characteristicNumber}}", "characteristic"],
       ["K2002/{i}", "{{characteristicNumber}} {{characteristicName}}", "characteristic"],
@@ -279,8 +280,8 @@
       ? (localStorage.getItem(LEGACY_DFQ_USE_FG4_SUBFOLDER_STORAGE_KEY) === "true" ? "FG4" : "")
       : storedDfqSubfolderName;
     let pdfFilenameTemplate = loadPdfFilenameTemplate();
-    let pdfHeaderTitle = loadPdfHeaderText(PDF_HEADER_TITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_TITLE, t("Hlavní nadpis"));
-    let pdfHeaderSubtitle = loadPdfHeaderText(PDF_HEADER_SUBTITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_SUBTITLE, t("Podnadpis"));
+    let pdfHeaderTitle = loadPdfHeaderText(PDF_HEADER_TITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_TITLE, t("Hlavní nadpis"), PDF_HEADER_TITLE_MAX_LENGTH);
+    let pdfHeaderSubtitle = loadPdfHeaderText(PDF_HEADER_SUBTITLE_STORAGE_KEY, DEFAULT_PDF_HEADER_SUBTITLE, t("Podnadpis"), PDF_HEADER_SUBTITLE_MAX_LENGTH);
     let generateDfq = localStorage.getItem(GENERATE_DFQ_STORAGE_KEY) !== "false";
     let generatePdf = localStorage.getItem(GENERATE_PDF_STORAGE_KEY) !== "false";
     let dfqParentPath = localStorage.getItem(DFQ_PARENT_PATH_STORAGE_KEY) || DEFAULT_DFQ_PARENT_PATH;
@@ -299,11 +300,10 @@
     let statusTimeout;
     document.querySelector("#dfq-filename-template").value = filenameTemplate;
     document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
-    document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);
-    document.querySelector("#pdf-header-subtitle").value = t(pdfHeaderSubtitle);
+    document.querySelector("#pdf-header-title").value = displayPdfHeaderText(pdfHeaderTitle);
+    document.querySelector("#pdf-header-subtitle").value = displayPdfHeaderText(pdfHeaderSubtitle);
     document.querySelector("#dfq-parent-path").value = dfqParentPath;
     document.querySelector("#dfq-subfolder-name").value = dfqSubfolderName;
     document.querySelector("#generate-dfq").checked = generateDfq;
     document.querySelector("#generate-pdf").checked = generatePdf;
-    document.querySelector("#about-version").textContent = APPLICATION_VERSION;
 

@@ -306,6 +306,12 @@
       if (data.theme !== undefined && !["light", "dark"].includes(data.theme)) {
         throw new Error(t("Záloha obsahuje neplatné nastavení vzhledu."));
       }
+      if (data.generateDfq !== undefined && typeof data.generateDfq !== "boolean") {
+        throw new Error(t("Záloha obsahuje neplatné nastavení generování výstupů."));
+      }
+      if (data.generatePdf !== undefined && typeof data.generatePdf !== "boolean") {
+        throw new Error(t("Záloha obsahuje neplatné nastavení generování výstupů."));
+      }
       data.dfqParentPath = safeLine(
         typeof data.dfqParentPath === "string" ? data.dfqParentPath : DEFAULT_DFQ_PARENT_PATH,
         t("Výchozí složka pro ukládání DFQ")
@@ -331,7 +337,7 @@
           !backupOperators.every((name) => typeof name === "string")) {
         throw new Error(t("Záloha obsahuje neplatný seznam obsluh."));
       }
-      data.operators = backupOperators.map((name, index) => safeLine(name, `Obsluha ${index + 1}`));
+      data.operators = backupOperators.map((name, index) => safeLine(name, t("Obsluha {0}", index + 1)));
       if (data.operators.some((name) => !name) ||
           new Set(data.operators.map((name) => name.toLowerCase())).size !== data.operators.length) {
         throw new Error(t("Záloha obsahuje prázdné nebo duplicitní jméno obsluhy."));
@@ -345,12 +351,15 @@
             !headerFields.every(([key]) => typeof part.header[key] === "string") ||
             !Array.isArray(part.characteristics) ||
             !part.characteristics.every((characteristic) =>
-              characteristic && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
+              characteristic && typeof characteristic === "object" && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
             )) {
           throw new Error(t("Záloha obsahuje neplatná data u dílu {0}.", index + 1));
         }
         ids.add(part.id);
-        part.name = safeLine(part.name, `Název dílu ${index + 1}`);
+        part.name = safeLine(part.name, t("Název dílu {0}", index + 1));
+        for (const [key, label] of headerFields) {
+          part.header[key] = safeLine(part.header[key], label);
+        }
         validateCharacteristics(part.characteristics, data.characteristicTypeK2009);
       }
       if ((data.parts.length === 0 && data.selectedPartId !== "") ||

@@ -413,7 +413,8 @@
         };
         const content = JSON.stringify(backup, null, 2);
         const now = new Date();
-        const timestamp = `${now.toISOString().slice(0, 10)}_${String(now.getHours()).padStart(2, "0")}-${String(now.getMinutes()).padStart(2, "0")}-${String(now.getSeconds()).padStart(2, "0")}-${String(now.getMilliseconds()).padStart(3, "0")}`;
+        const pad2 = (number) => String(number).padStart(2, "0");
+        const timestamp = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}_${pad2(now.getHours())}-${pad2(now.getMinutes())}-${pad2(now.getSeconds())}-${String(now.getMilliseconds()).padStart(3, "0")}`;
         const filename = t("plancheck-zaloha-{0}.json", timestamp);
         if (window.electronAPI?.saveBackup) {
           const savedPath = await window.electronAPI.saveBackup(filename, content);
@@ -457,7 +458,7 @@
         await refreshBackupDirectory();
         backupStatus.textContent = t("Složka pro zálohy byla nastavena.");
         backupStatus.className = "hint success";
-        showSettingsSaveToast(t("Složka pro zálohy byla uložená."));
+        showSettingsSaveToast(t("Složka pro zálohy byla uložena."));
       } catch (error) {
         backupStatus.textContent = error.message;
         backupStatus.className = "hint error";
@@ -470,9 +471,9 @@
         if (!window.electronAPI?.resetBackupDirectory) {
           throw new Error(t("Výchozí složku lze nastavit po spuštění aplikace v Electronu."));
         }
-        await window.electronAPI.resetBackupDirectory();
+        const defaultPath = await window.electronAPI.resetBackupDirectory();
         await refreshBackupDirectory();
-        backupStatus.textContent = t("Zálohy se budou ukládat vedle spouštěcího souboru aplikace.");
+        backupStatus.textContent = t("Zálohy se budou ukládat do výchozí složky: {0}", defaultPath);
         backupStatus.className = "hint success";
         showSettingsSaveToast(t("Obnovena výchozí složka záloh."));
       } catch (error) {
@@ -481,7 +482,7 @@
       }
     });
 
-    refreshBackupDirectory();
+    refreshBackupDirectory().catch(() => {});
 
     async function refreshMeasurementsDirectory() {
       const input = document.querySelector("#measurements-directory");
@@ -509,7 +510,7 @@
         await refreshMeasurementsDirectory();
         backupStatus.textContent = t("Složka archivu měření byla nastavena.");
         backupStatus.className = "hint success";
-        showSettingsSaveToast(t("Složka archivu měření byla uložená."));
+        showSettingsSaveToast(t("Složka archivu měření byla uložena."));
       } catch (error) {
         if (error.name === "AbortError") {
           return;
@@ -536,7 +537,7 @@
       }
     });
 
-    refreshMeasurementsDirectory();
+    refreshMeasurementsDirectory().catch(() => {});
 
     const backupFileInput = document.querySelector("#settings-backup-file");
     document.querySelector("#import-settings").addEventListener("click", () => {
@@ -551,15 +552,18 @@
         return;
       }
       try {
+        if (file.size > 10 * 1024 * 1024) {
+          throw new Error(t("Soubor zálohy je příliš velký (maximum je 10 MB)."));
+        }
         const imported = JSON.parse(await file.text());
         if (imported.format === "schlote-part-draft" && imported.version === 1) {
-          if (!imported.part || typeof imported.part !== "object") {
+          if (!imported.part || typeof imported.part !== "object" || Array.isArray(imported.part)) {
             throw new Error(t("Soubor neobsahuje platnou předpřípravu dílu."));
           }
           const draftPart = imported.part;
           if (typeof draftPart.id !== "string" || !draftPart.id ||
               typeof draftPart.name !== "string" || !draftPart.name.trim() ||
-              !draftPart.header || typeof draftPart.header !== "object" ||
+              !draftPart.header || typeof draftPart.header !== "object" || Array.isArray(draftPart.header) ||
               !Array.isArray(draftPart.characteristics)) {
             throw new Error(t("Předpříprava dílu má neplatný formát."));
           }
@@ -567,9 +571,13 @@
           migrateCharacteristicNominal(draftPart.characteristics);
           if (!headerFields.every(([key]) => typeof draftPart.header[key] === "string") ||
               !draftPart.characteristics.every((characteristic) =>
-                characteristic && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
+                characteristic && typeof characteristic === "object" && characteristicFields.every(([key]) => typeof characteristic[key] === "string")
               )) {
             throw new Error(t("Předpříprava dílu neobsahuje všechna požadovaná pole."));
+          }
+          draftPart.name = safeLine(draftPart.name, t("Označení dílu"));
+          for (const [key, label] of headerFields) {
+            draftPart.header[key] = safeLine(draftPart.header[key], label);
           }
           validateCharacteristics(draftPart.characteristics);
           const replacing = parts.some((part) => part.id === draftPart.id);
@@ -582,10 +590,10 @@
           const nextParts = replacing
             ? parts.map((part) => part.id === draftPart.id ? draftPart : part)
             : [...parts, draftPart];
+          persistParts(nextParts, draftPart.id);
           parts = nextParts;
           selectedPartId = draftPart.id;
           editedPartId = draftPart.id;
-          persistParts();
           renderOperatorList();
           renderPartOptions();
           renderPartHeaderFields();
@@ -625,8 +633,8 @@
         }
         document.querySelector("#dfq-filename-template").value = filenameTemplate;
         document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
-        document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);
-        document.querySelector("#pdf-header-subtitle").value = t(pdfHeaderSubtitle);
+        document.querySelector("#pdf-header-title").value = displayPdfHeaderText(pdfHeaderTitle);
+        document.querySelector("#pdf-header-subtitle").value = displayPdfHeaderText(pdfHeaderSubtitle);
         document.querySelector("#dfq-parent-path").value = dfqParentPath;
         generateDfq = backup.generateDfq !== false;
         generatePdf = backup.generatePdf !== false;
@@ -678,7 +686,9 @@
         if (operators.length === 0) {
           throw new Error(t("Přidejte alespoň jednu obsluhu v Nastavení → Obsluha."));
         }
-        validateCharacteristics(part.characteristics);
+        const validatedCharacteristics = structuredClone(part.characteristics);
+        validateCharacteristics(validatedCharacteristics);
+        const header = readHeaderValues();
         const rows = readMeasurements();
         const createdAt = new Date();
         const resultMessages = [];
@@ -722,6 +732,7 @@
         } else {
           resultMessages.push(t("Generování protokolu PDF je vypnuté."));
         }
+        let archiveFailed = false;
         try {
           const record = {
             version: 1,
@@ -729,12 +740,14 @@
             partId: part.id,
             partName: part.name,
             header: { ...part.header },
-            operator: form.elements.operator.value.trim(),
-            serialNumber: form.elements["serial-number"].value.trim(),
-            characteristics: part.characteristics.map((characteristic) => ({
+            operator: header.operator,
+            serialNumber: header.serialNumber,
+            characteristics: validatedCharacteristics.map((characteristic) => ({
               number: characteristic.number,
               name: characteristic.name,
+              measuredQuantity: characteristic.measuredQuantity,
               characteristicType: characteristic.characteristicType,
+              class: characteristic.class,
               unit: characteristic.unit,
               lowerLimit: characteristic.lowerLimit,
               upperLimit: characteristic.upperLimit,
@@ -745,6 +758,7 @@
               number: row.number,
               name: row.name,
               value: row.value,
+              rawValue: row.rawValue,
               ok: measurementRowOk(row)
             }))
           };
@@ -755,14 +769,15 @@
           }
           resultMessages.push(t("Měření je uloženo v historii."));
         } catch (archiveError) {
-          resultMessages.push(t("Historie se nepodařilo uložit: {0}", archiveError.message));
+          archiveFailed = true;
+          resultMessages.push(t("Historii se nepodařilo uložit: {0}", archiveError.message));
         }
-        status.className = "success";
+        status.className = archiveFailed ? "error" : "success";
         status.textContent = t("Výsledky byly uloženy. {0}", resultMessages.join(" "));
         statusTimeout = window.setTimeout(() => {
           status.textContent = "";
           status.className = "";
-        }, 6000);
+        }, archiveFailed ? 10000 : 6000);
       } catch (error) {
         status.className = "error";
         status.textContent = dfqSaved || pdfSaved

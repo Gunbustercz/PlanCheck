@@ -1,7 +1,5 @@
 "use strict";
 
-    "use strict";
-
     const t = PlanCheckI18n.t;
     PlanCheckI18n.translateDocument(document);
       document.querySelector("#measurement-page .intro")?.setAttribute("data-title", t("Nové měření"));
@@ -67,6 +65,21 @@
 
     let settingsToastTimeout;
     let settingsUndoAction = null;
+    let settingsToastDelay = 3200;
+    function hideSettingsSaveToast() {
+      const toast = document.querySelector("#settings-save-toast");
+      const undoButton = document.querySelector("#settings-save-toast-undo");
+      window.clearTimeout(settingsToastTimeout);
+      toast.className = "settings-save-toast";
+      undoButton.hidden = true;
+      settingsUndoAction = null;
+    }
+
+    function scheduleSettingsToastHide(delay = settingsToastDelay) {
+      window.clearTimeout(settingsToastTimeout);
+      settingsToastTimeout = window.setTimeout(hideSettingsSaveToast, delay);
+    }
+
     function showSettingsSaveToast(message, error = false, undoAction = null) {
       const toast = document.querySelector("#settings-save-toast");
       const toastMessage = document.querySelector("#settings-save-toast-message");
@@ -75,23 +88,37 @@
       toastMessage.textContent = message;
       toast.className = `settings-save-toast visible${error ? " error" : ""}`;
       settingsUndoAction = undoAction;
-      undoButton.hidden = typeof undoAction !== "function";
-      settingsToastTimeout = window.setTimeout(() => {
-        toast.className = "settings-save-toast";
-        undoButton.hidden = true;
-        settingsUndoAction = null;
-      }, 3200);
+      const hasUndo = typeof undoAction === "function";
+      undoButton.hidden = !hasUndo;
+      settingsToastDelay = hasUndo ? 7000 : 3200;
+      scheduleSettingsToastHide(settingsToastDelay);
     }
+
+    const settingsToastElement = document.querySelector("#settings-save-toast");
+    settingsToastElement.addEventListener("mouseenter", () => window.clearTimeout(settingsToastTimeout));
+    settingsToastElement.addEventListener("focusin", () => window.clearTimeout(settingsToastTimeout));
+    settingsToastElement.addEventListener("mouseleave", () => {
+      if (settingsToastElement.classList.contains("visible")) {
+        scheduleSettingsToastHide(2500);
+      }
+    });
+    settingsToastElement.addEventListener("focusout", () => {
+      if (settingsToastElement.classList.contains("visible") && !settingsToastElement.contains(document.activeElement)) {
+        scheduleSettingsToastHide(2500);
+      }
+    });
 
     document.querySelector("#settings-save-toast-undo").addEventListener("click", () => {
       if (typeof settingsUndoAction !== "function") {
         return;
       }
       const undo = settingsUndoAction;
-      settingsUndoAction = null;
-      document.querySelector("#settings-save-toast-undo").hidden = true;
-      document.querySelector("#settings-save-toast").className = "settings-save-toast";
-      undo();
+      hideSettingsSaveToast();
+      try {
+        undo();
+      } catch (error) {
+        showSettingsSaveToast(t("Vrácení změny se nepodařilo: {0}", error.message), true);
+      }
     });
 
     function applyTheme(theme) {
@@ -103,7 +130,11 @@
       button.querySelector("span").textContent = label;
       button.setAttribute("aria-label", label);
       button.title = label;
-      localStorage.setItem("schlote-theme", dark ? "dark" : "light");
+      try {
+        localStorage.setItem("schlote-theme", dark ? "dark" : "light");
+      } catch {
+        // Uložení motivu může selhat při plném nebo blokovaném úložišti.
+      }
     }
 
     applyTheme(localStorage.getItem("schlote-theme") === "dark" ? "dark" : "light");

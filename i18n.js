@@ -582,7 +582,20 @@
     "stažen": "downloaded",
     "Soubory DFQ/PDF se nepodařilo vytvořit nebo uložit: {0}": "The DFQ/PDF files could not be created or saved: {0}",
     "Výchozí zálohu se nepodařilo načíst ({0}).": "The default backup could not be loaded ({0}).",
-    "Výchozí zálohu se nepodařilo použít:": "The default backup could not be applied:"
+    "Výchozí zálohu se nepodařilo použít:": "The default backup could not be applied:",
+    "Vrácení změny se nepodařilo: {0}": "Could not undo the change: {0}",
+    "Složka pro zálohy byla uložena.": "The backup folder was saved.",
+    "Složka archivu měření byla uložena.": "The measurement archive folder was saved.",
+    "Zálohy se budou ukládat do výchozí složky: {0}": "Backups will be saved to the default folder: {0}",
+    "Soubor zálohy je příliš velký (maximum je 10 MB).": "The backup file is too large (maximum is 10 MB).",
+    "Historii se nepodařilo uložit: {0}": "The history could not be saved: {0}",
+    "Záloha obsahuje neplatné nastavení generování výstupů.": "The backup contains an invalid output generation setting.",
+    "Obsluha {0}": "Operator {0}",
+    "Název dílu {0}": "Part name {0}",
+    "Opravdu odebrat charakteristiku „{0}“?": "Really remove characteristic “{0}”?",
+    "charakteristika {0}": "characteristic {0}",
+    "Zadejte hodnotu.": "Enter a value.",
+    "Upravit obsluhu": "Edit operator"
   };
 
   function getLanguage() {

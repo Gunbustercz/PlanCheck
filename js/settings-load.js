@@ -95,6 +95,7 @@
       const names = new Set();
       for (const [type, value] of entries) {
         if (!type || type !== type.trim() || type.length > 100 ||
+            ["__proto__", "constructor", "prototype"].includes(type) ||
             /[\u0000-\u001f\u007f]/.test(type) || names.has(type.toLocaleLowerCase()) ||
             typeof value !== "string" || !/^\d*$/.test(value) ||
             (builtinCharacteristicTypes.includes(type) && type !== BINARY_CHARACTERISTIC_TYPE && !value)) {

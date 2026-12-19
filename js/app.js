@@ -58,8 +58,8 @@
       resetDfqEditorDraft();
       document.querySelector("#dfq-filename-template").value = filenameTemplate;
       document.querySelector("#pdf-filename-template").value = pdfFilenameTemplate;
-      document.querySelector("#pdf-header-title").value = t(pdfHeaderTitle);
-      document.querySelector("#pdf-header-subtitle").value = t(pdfHeaderSubtitle);
+      document.querySelector("#pdf-header-title").value = displayPdfHeaderText(pdfHeaderTitle);
+      document.querySelector("#pdf-header-subtitle").value = displayPdfHeaderText(pdfHeaderSubtitle);
       document.querySelector("#dfq-parent-path").value = dfqParentPath;
       renderPartOptions();
       renderPartHeaderFields();

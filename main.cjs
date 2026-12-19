@@ -5,6 +5,7 @@ const path = require("node:path");
 const https = require("node:https");
 const { spawn } = require("node:child_process");
 const os = require("node:os");
+const crypto = require("node:crypto");
 const { pipeline } = require("node:stream/promises");
 const { hashFile, validateSource, ensureSafeReplacement } = require("./portable-update.cjs");
 
@@ -193,9 +194,28 @@ function executableDirectory() {
   return app.isPackaged ? path.dirname(process.execPath) : __dirname;
 }
 
+async function isPortableInstallation() {
+  if (!app.isPackaged) {
+    return false;
+  }
+  try {
+    await fs.stat(path.join(path.dirname(process.resourcesPath), "portable.marker"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function defaultBackupDirectory() {
+  if (await isPortableInstallation()) {
+    return executableDirectory();
+  }
+  return path.join(app.getPath("documents"), "PlanCheck", "backups");
+}
+
 async function getBackupDirectory() {
   const directories = await readDirectories();
-  return directories.backup || executableDirectory();
+  return directories.backup || await defaultBackupDirectory();
 }
 
 async function selectBackupDirectory(requestedDefaultPath) {
@@ -236,9 +256,9 @@ async function saveBackupFile(filename, content) {
 
 async function resetBackupDirectory() {
   const directories = await readDirectories();
-  directories.backup = executableDirectory();
+  directories.backup = null;
   await writeDirectories(directories);
-  return directories.backup;
+  return defaultBackupDirectory();
 }
 
 async function readDocumentation(kind) {
@@ -592,8 +612,27 @@ function safeMeasurementFilename(name) {
     : null;
 }
 
+const BINARY_CHARACTERISTIC_TYPE = "Rozměr OK / NOK";
+
 function sanitizeArchiveToken(value) {
-  return String(value ?? "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 60) || "bez";
+  return String(value ?? "")
+    .replace(/[^A-Za-z0-9._-]+/g, "_")
+    .replace(/\.+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 60) || "bez";
+}
+
+function recordResultOk(record, result, fallbackIndex) {
+  const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
+  const indexOffset = Number.isInteger(Number(result?.index)) ? Number(result.index) - 1 : fallbackIndex;
+  const byIndex = indexOffset >= 0 && indexOffset < snapshot.length ? snapshot[indexOffset] : null;
+  const characteristic = (byIndex && (!result?.number || byIndex.number === result.number))
+    ? byIndex
+    : (snapshot.find((entry) => entry && result?.number && entry.number === result.number) || byIndex || null);
+  if (characteristic?.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+    return String(result?.value ?? "").trim() === "0";
+  }
+  return result?.ok === true;
 }
 
 async function saveMeasurementRecord(record) {
@@ -603,9 +642,23 @@ async function saveMeasurementRecord(record) {
   }
   const directory = await measurementsDirectory();
   await fs.mkdir(directory, { recursive: true });
-  const stamp = record.savedAt.replace(/[^0-9]/g, "").slice(0, 14);
-  const filename = `${stamp}_${sanitizeArchiveToken(record.serialNumber)}.json`;
-  await fs.writeFile(path.join(directory, filename), JSON.stringify(record, null, 2), { encoding: "utf8" });
+  const rawDigits = record.savedAt.replace(/[^0-9]/g, "");
+  const fallbackDigits = new Date().toISOString().replace(/[^0-9]/g, "");
+  const stamp = (rawDigits.length >= 14 ? rawDigits : fallbackDigits).slice(0, 17).padEnd(17, "0");
+  const suffix = crypto.randomBytes(3).toString("hex");
+  const filename = `${stamp}_${sanitizeArchiveToken(record.serialNumber)}_${suffix}.json`;
+  if (!safeMeasurementFilename(filename)) {
+    throw new Error(L("Neplatný název záznamu měření."));
+  }
+  const finalPath = path.join(directory, filename);
+  const tempPath = path.join(directory, `.tmp-${crypto.randomUUID()}`);
+  try {
+    await fs.writeFile(tempPath, JSON.stringify(record, null, 2), { encoding: "utf8" });
+    await fs.rename(tempPath, finalPath);
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
   return { file: filename, directory };
 }
 
@@ -628,6 +681,7 @@ async function listMeasurementRecords() {
     }
     try {
       const record = JSON.parse(await fs.readFile(path.join(directory, safeName), "utf8"));
+      const results = Array.isArray(record.results) ? record.results : [];
       items.push({
         file: safeName,
         savedAt: typeof record.savedAt === "string" ? record.savedAt : "",
@@ -635,9 +689,9 @@ async function listMeasurementRecords() {
         partName: typeof record.partName === "string" ? record.partName : "",
         serialNumber: typeof record.serialNumber === "string" ? record.serialNumber : "",
         operator: typeof record.operator === "string" ? record.operator : "",
-        resultCount: Array.isArray(record.results) ? record.results.length : 0,
-        allOk: Array.isArray(record.results) && record.results.length > 0
-          ? record.results.every((result) => result && result.ok === true)
+        resultCount: results.length,
+        allOk: results.length > 0
+          ? results.every((result, idx) => result && recordResultOk(record, result, idx))
           : false
       });
     } catch {
@@ -653,8 +707,9 @@ async function loadMeasurementRecord(filename) {
   if (!safeName) {
     throw new Error(L("Neplatný název záznamu měření."));
   }
-  const filePath = path.join(await measurementsDirectory(), safeName);
-  if (path.dirname(filePath) !== await measurementsDirectory()) {
+  const resolvedDirectory = path.resolve(await measurementsDirectory());
+  const filePath = path.resolve(resolvedDirectory, safeName);
+  if (path.dirname(filePath) !== resolvedDirectory) {
     throw new Error(L("Neplatný název záznamu měření."));
   }
   const record = JSON.parse(await fs.readFile(filePath, "utf8"));
