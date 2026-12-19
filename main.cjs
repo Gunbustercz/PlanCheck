@@ -7,8 +7,10 @@ const { spawn } = require("node:child_process");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const { pipeline } = require("node:stream/promises");
+const { pathToFileURL } = require("node:url");
 const { hashFile, validateSource, ensureSafeReplacement } = require("./portable-update.cjs");
 
+const APP_INDEX_URL = pathToFileURL(path.join(__dirname, "index.html")).href;
 const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup", "measurements"]);
 const SETTINGS_FILENAME = "directories.json";
 const ALLOWED_UPDATE_HOSTS = new Set([
@@ -706,8 +708,10 @@ function createWindow() {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
-  mainWindow.webContents.on("will-navigate", (event) => {
-    event.preventDefault();
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (url !== APP_INDEX_URL) {
+      event.preventDefault();
+    }
   });
   mainWindow.webContents.on("will-attach-webview", (event) => {
     event.preventDefault();

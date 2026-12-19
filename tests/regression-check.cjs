@@ -60,7 +60,7 @@ assert.match(html, /http-equiv="Content-Security-Policy"/, "index.html musí obs
 assert.match(html, /\.settings-save-toast\.visible\s*\{[^}]*pointer-events:\s*auto/, "Viditelný Undo toast musí mít pointer-events: auto.");
 assert.match(html, /data-key="sign"/, "Dotyková klávesnice musí mít klávesu pro znaménko (±).");
 assert.match(html, /data-key="close"/, "Dotyková klávesnice musí mít tlačítko pro skrytí.");
-assert.match(main, /on\("will-navigate"/, "Electron musí blokovat nechtěnou navigaci okna.");
+assert.match(main, /on\("will-navigate",\s*\(event,\s*url\)\s*=>\s*\{\s*if\s*\(url !== APP_INDEX_URL\)\s*\{\s*event\.preventDefault\(\);/, "Electron musí blokovat nechtěnou navigaci okna mimo index.html.");
 assert.match(main, /on\("will-attach-webview"/, "Electron musí blokovat webview.");
 assert.match(main, /setPermissionRequestHandler/, "Electron musí zamítat nevyžádaná oprávnění.");
 assert.match(main, /requestSingleInstanceLock/, "Aplikace musí mít jednoinstanční zámek.");
