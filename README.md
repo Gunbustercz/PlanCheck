@@ -6,7 +6,7 @@
 
 **Kontrola měření a kvality · Measurement and quality control**
 
-![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-1.0.13-2f6fb3)
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-1.5.0-2f6fb3)
 ![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
@@ -34,7 +34,7 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
 - **Zálohy** – export a import nastavení dílů, obsluh, DFQ, PDF, vzhledu a přepínačů generování výstupů do JSON. Výstupní soubory zálohujte a cílové složky zaznamenejte samostatně.
 - **Světlý a tmavý režim**, vestavěný manuál a licence.
-- **Historie měření** – každé potvrzené měření se automaticky ukládá jako JSON do podsložky `measurements` vedle aplikace (instalovaná i portable verze). V záložce **Historie** lze podle dílu procházet jednotlivá měření, otevírat jejich detail a mazat je; část **Analýza** zobrazuje grafy naměřených hodnot s tolerančními mezemi, nominální hodnotou a statistikami (min/max/průměr, počet OK).
+- **Historie měření** – každé potvrzené měření se automaticky ukládá jako JSON do výchozí složky `Dokumenty/PlanCheck/measurements` (lze změnit v *Nastavení → Záloha*). V záložce **Historie** lze podle dílu procházet jednotlivá měření, otevírat jejich detail, vytvářet z nich PDF protokoly a mazat je; část **Analýza** zobrazuje grafy naměřených hodnot s tolerančními mezemi, nominální hodnotou a statistikami (min/max/průměr, sm. odchylka, Cp/Cpk, počet OK).
 - **Aktualizace** přes GitHub Releases pro instalovanou verzi i nové portable verze – při stahování nové verze instalátoru se zobrazuje okno s průběhem stahování.
 
 ## Ukázky
@@ -101,7 +101,7 @@ npm run dist:flatpak # Flatpak (flatpak-builder + runtime 25.08)
 npm run portable   # portable ZIP (po dist:win)
 ```
 
-- Instalační balíček používá maximální kompresi a obsahuje pouze české a anglické jazykové soubory Electronu.
+- Instalační balíček používá maximální kompresi a obsahuje jazykové soubory Electronu pro `cs`, `de` a `en-US`.
 - Nastavení cílových složek se ukládá do uživatelských dat Electronu; název vlastní podsložky DFQ lze upravit v nastavení DFQ, prázdné pole ukládá přímo do cílové složky.
 - Publikace aktualizací používá GitHub Releases podle `build.publish` v [package.json](./package.json). Pro soukromý repozitář je potřeba GitHub Personal Access Token s oprávněním k Release. Podepsaný instalátor vyžaduje Code Signing certifikát.
 - Pro automatickou portable aktualizaci publikujte do `PlanCheck-Updates` oba soubory `plancheck-portable-safe-X.Y.Z.zip` a `plancheck-portable-safe-X.Y.Z.zip.sha256`. Původní `plancheck-portable-X.Y.Z.zip` do aktualizačního repozitáře **nepublikujte**, jinak by jej staré nebezpečné aktualizátory mohly použít. Kontrolní součet ověřuje integritu, nenahrazuje digitální podpis.
@@ -112,7 +112,7 @@ npm run portable   # portable ZIP (po dist:win)
 |---|---|
 | `index.html` | Uživatelské rozhraní (markup + styly), logika je v modulech níže |
 | `i18n.js` | Slovník a překladové funkce (čeština je zdrojový jazyk, angličtina je ve slovníku `EN`) |
-| `js/` | Logika aplikace rozdělená do modulů: `boot`, `state`, `parts`, `settings-load`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (načítají se v tomto pořadí) |
+| `js/` | Logika aplikace rozdělená do modulů: `boot`, `utils`, `settings-load`, `parts`, `state`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (načítají se v tomto pořadí) |
 | `main.cjs` / `preload.cjs` | Hlavní proces Electronu, souborové operace, aktualizace |
 | `MANUAL.md`, `MANUAL.en.md` | Uživatelský návod (CS / EN) |
 | `docs/` | Školicí PDF příručky (jsou součástí instalace i portable verze) a screenshoty pro README |
@@ -145,7 +145,7 @@ PlanCheck is a desktop application (Electron) for entering measurement results (
 - **Bilingual interface** – Czech and English switched with one button; the language also applies to the PDF and the manual.
 - **Backups** – export and import part, operator, DFQ, PDF, appearance and output-generation settings as JSON. Back up output files and record selected target folders separately.
 - **Light and dark mode**, built-in manual and license.
-- **Measurement history** – every confirmed measurement is automatically saved as JSON into the `measurements` subfolder next to the application (installed and portable versions). The **History** tab lets you browse measurements per part, open their details and delete them; the **Analysis** section shows charts of measured values with tolerance limits, the nominal value and statistics (min/max/average, OK count).
+- **Measurement history** – every confirmed measurement is automatically saved as JSON into the default `Documents/PlanCheck/measurements` folder (configurable in *Settings → Backup*). The **History** tab lets you browse and filter measurements, open their details, export PDF reports and delete them; the **Analysis** section shows charts of measured values with tolerance limits, the nominal value and statistics (min/max/average, std. dev., Cp/Cpk, OK count).
 - **Updates** via GitHub Releases for the installed version and newer portable versions – downloading a new installer version shows a window with a download progress bar.
 
 ## Screenshots
@@ -210,7 +210,7 @@ npm run dist:flatpak # Flatpak (flatpak-builder + runtime 25.08)
 npm run portable   # portable ZIP (after dist:win)
 ```
 
-- The installer uses maximum compression and bundles only the Czech and English Electron locale files.
+- The installer uses maximum compression and bundles the `cs`, `de` and `en-US` Electron locale files.
 - Target folder settings are stored in Electron's user data; set a custom DFQ subfolder in the DFQ settings, or leave the field empty to save directly in the target folder.
 - Updates are published through GitHub Releases according to `build.publish` in [package.json](./package.json). A private repository requires a GitHub Personal Access Token with Release permission. A signed installer requires a code-signing certificate.
 - For automatic portable updates, publish both `plancheck-portable-safe-X.Y.Z.zip` and `plancheck-portable-safe-X.Y.Z.zip.sha256` to `PlanCheck-Updates`. **Do not** publish the old `plancheck-portable-X.Y.Z.zip` name there: unsafe older updaters could use it. The checksum verifies integrity, not a digital signature.
@@ -221,7 +221,7 @@ npm run portable   # portable ZIP (after dist:win)
 |---|---|
 | `index.html` | User interface (markup + styles); logic lives in the modules below |
 | `i18n.js` | Dictionary and translation helpers (Czech is the source language, English lives in the `EN` dictionary) |
-| `js/` | Application logic split into modules: `boot`, `state`, `parts`, `settings-load`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (loaded in this order) |
+| `js/` | Application logic split into modules: `boot`, `utils`, `settings-load`, `parts`, `state`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (loaded in this order) |
 | `main.cjs` / `preload.cjs` | Electron main process, file operations, updates |
 | `MANUAL.md`, `MANUAL.en.md` | User guide (CS / EN) |
 | `docs/` | Training PDF guides (included in the installer and portable version) and screenshots for the README |

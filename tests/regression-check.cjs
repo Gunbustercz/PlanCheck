@@ -1,0 +1,243 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
+const preload = fs.readFileSync(path.join(root, "preload.cjs"), "utf8");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const i18n = require(path.join(root, "i18n.js"));
+const bootJs = fs.readFileSync(path.join(root, "js", "boot.js"), "utf8");
+const utilsJs = fs.readFileSync(path.join(root, "js", "utils.js"), "utf8");
+const directoryJs = fs.readFileSync(path.join(root, "js", "directory.js"), "utf8");
+const exportJs = fs.readFileSync(path.join(root, "js", "export.js"), "utf8");
+const historyJs = fs.readFileSync(path.join(root, "js", "history.js"), "utf8");
+const pdfJs = fs.readFileSync(path.join(root, "js", "pdf.js"), "utf8");
+const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+const manualCs = fs.readFileSync(path.join(root, "MANUAL.md"), "utf8");
+const manualEn = fs.readFileSync(path.join(root, "MANUAL.en.md"), "utf8");
+
+function extractFunction(source, name) {
+  const regex = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`);
+  const match = regex.exec(source);
+  assert.ok(match, `Nelze najít funkci ${name}.`);
+  let index = source.indexOf("{", match.index);
+  let depth = 0;
+  let inString = null;
+  let escaped = false;
+  for (; index < source.length; index++) {
+    const ch = source[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === inString) {
+        inString = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      inString = ch;
+    } else if (ch === "{") {
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        return source.slice(match.index, index + 1);
+      }
+    }
+  }
+  throw new Error(`Neukončená funkce ${name}.`);
+}
+
+// 1. Security & UI hardening checks
+assert.match(html, /http-equiv="Content-Security-Policy"/, "index.html musí obsahovat CSP hlavičku.");
+assert.match(html, /\.settings-save-toast\.visible\s*\{[^}]*pointer-events:\s*auto/, "Viditelný Undo toast musí mít pointer-events: auto.");
+assert.match(html, /data-key="sign"/, "Dotyková klávesnice musí mít klávesu pro znaménko (±).");
+assert.match(html, /data-key="close"/, "Dotyková klávesnice musí mít tlačítko pro skrytí.");
+assert.match(main, /on\("will-navigate",\s*\(event,\s*url\)\s*=>\s*\{\s*if\s*\(url !== APP_INDEX_URL\)\s*\{\s*event\.preventDefault\(\);/, "Electron musí blokovat nechtěnou navigaci okna mimo index.html.");
+assert.match(main, /on\("will-attach-webview"/, "Electron musí blokovat webview.");
+assert.match(main, /setPermissionRequestHandler/, "Electron musí zamítat nevyžádaná oprávnění.");
+assert.match(main, /requestSingleInstanceLock/, "Aplikace musí mít jednoinstanční zámek.");
+assert.match(preload, /removeListener/, "Preload musí vracet funkci pro odhlášení IPC listeneru.");
+
+// 2. Version synchronization across manifests and docs
+const version = pkg.version;
+assert.match(bootJs, new RegExp(`APP_VERSION = "${version.replace(/\./g, "\\.")}"`), "js/boot.js musí odpovídat verzi z package.json.");
+assert.match(readme, new RegExp(`version-${version.replace(/\./g, "\\.")}`), "README.md badge musí odpovídat verzi z package.json.");
+assert.match(manualCs, new RegExp(`Verze\\s+${version.replace(/\./g, "\\.")}`), "MANUAL.md musí odpovídat verzi z package.json.");
+assert.match(manualEn, new RegExp(`Version\\s+${version.replace(/\./g, "\\.")}`), "MANUAL.en.md musí odpovídat verzi z package.json.");
+
+// 3. Binary & numeric tolerance evaluation in History (regression for inverted OK/NOK & 3-decimal mismatch)
+{
+  const ctx = {
+    BINARY_CHARACTERISTIC_TYPE: "Rozměr OK / NOK",
+    t: (msg, ...args) => msg.replace(/\{(\d+)\}/g, (_m, idx) => String(args[idx]))
+  };
+  const toNumberOrNull = vm.runInNewContext(`(${extractFunction(historyJs, "toNumberOrNull")})`, ctx);
+  ctx.toNumberOrNull = toNumberOrNull;
+  const measurementRowOk = vm.runInNewContext(`(${extractFunction(historyJs, "measurementRowOk")})`, ctx);
+  const formatDfqDecimal = vm.runInNewContext(`(${extractFunction(directoryJs, "formatDfqDecimal")})`, ctx);
+  const measurementPasses = vm.runInNewContext(`(${extractFunction(directoryJs, "measurementPasses")})`, ctx);
+
+  // Binary: "0" = OK, "1" = NOK
+  assert.equal(measurementRowOk({ characteristicType: "Rozměr OK / NOK", value: "0" }), true);
+  assert.equal(measurementRowOk({ characteristicType: "Rozměr OK / NOK", value: "1" }), false);
+  // Numeric: rawValue 1.0004 rounded to "1.000" must STILL evaluate as NOK against upperLimit 1.000
+  assert.equal(
+    measurementRowOk({ characteristicType: "Drsnost", value: "1.000", rawValue: "1.0004", lowerLimit: "0.000", upperLimit: "1.000" }),
+    false
+  );
+  assert.equal(
+    measurementRowOk({ characteristicType: "Drsnost", value: "1.000", rawValue: "1.000", lowerLimit: "0.000", upperLimit: "1.000" }),
+    true
+  );
+  // Negative zero normalization & scientific notation rejection
+  assert.equal(formatDfqDecimal("-0.0001"), "0.000");
+  assert.equal(formatDfqDecimal("1,25"), "1.250");
+  assert.throws(() => formatDfqDecimal("1e21"));
+  assert.equal(measurementPasses({ characteristicType: "Drsnost", lowerLimit: "-0.500", upperLimit: "-0.100" }, "-0,25"), true);
+  assert.equal(measurementPasses({ characteristicType: "Drsnost", lowerLimit: "0", upperLimit: "1" }, "1e2"), null);
+}
+
+// 4. Windows-1250 encoding (Czech diacritics + Greek mu -> micro sign + unsupported char rejection)
+{
+  const ctx = {
+    Uint8Array,
+    t: (msg, ...args) => msg.replace(/\{(\d+)\}/g, (_m, idx) => String(args[idx]))
+  };
+  const encodeWindows1250 = vm.runInNewContext(`(${extractFunction(exportJs, "encodeWindows1250")})`, ctx);
+  const encoded = encodeWindows1250("Měření µm μm €");
+  assert.ok(encoded instanceof Uint8Array);
+  assert.ok(encoded.includes(0xB5), "Mikro znak µ musí být zakódován jako 0xB5.");
+  assert.equal(encoded.filter((b) => b === 0xB5).length, 2, "Řecké μ (U+03BC) se musí převést na µ (0xB5).");
+  assert.throws(() => encodeWindows1250("Test 😀"), /Windows-1250/);
+}
+
+// 5. SPC metrics (s, Cp, Cpk)
+{
+  const computeSpcMetrics = vm.runInNewContext(`(${extractFunction(historyJs, "computeSpcMetrics")})`, {});
+  const metrics = computeSpcMetrics([10.0, 10.2, 9.8, 10.1, 9.9], 9.0, 11.0);
+  assert.equal(metrics.n, 5);
+  assert.equal(metrics.min, 9.8);
+  assert.equal(metrics.max, 10.2);
+  assert.ok(Math.abs(metrics.average - 10.0) < 1e-9);
+  assert.ok(Math.abs(metrics.stdDev - Math.sqrt(0.025)) < 1e-9);
+  assert.ok(Math.abs(metrics.cp - (2.0 / (6 * Math.sqrt(0.025)))) < 1e-9);
+  assert.ok(Math.abs(metrics.cpk - metrics.cp) < 1e-9);
+
+  // Single sample: no stdDev/Cp/Cpk
+  const single = computeSpcMetrics([5.0], 0, 10);
+  assert.equal(single.stdDev, null);
+  assert.equal(single.cp, null);
+  // Zero variance: stdDev = 0, no division by zero
+  const flat = computeSpcMetrics([5.0, 5.0, 5.0], 0, 10);
+  assert.equal(flat.stdDev, 0);
+  assert.equal(flat.cp, null);
+  assert.equal(flat.cpk, null);
+}
+
+// 6. Measurement archive filename sanitization (must never create ".." or hidden files)
+{
+  const ctx = { MEASUREMENT_FILENAME_PATTERN: /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/ };
+  const sanitizeArchiveToken = vm.runInNewContext(`(${extractFunction(main, "sanitizeArchiveToken")})`, ctx);
+  const safeMeasurementFilename = vm.runInNewContext(`(${extractFunction(main, "safeMeasurementFilename")})`, ctx);
+  for (const serial of ["SN..01", "123.", "...", "../etc/passwd", "   ", "A/B\\C"]) {
+    const token = sanitizeArchiveToken(serial);
+    const filename = `20261219224749123_${token}_a1b2c3.json`;
+    assert.ok(safeMeasurementFilename(filename), `Token pro „${serial}“ vytvořil neplatný název: ${filename}`);
+  }
+}
+
+// 7. validateSettings rejects {i} in header K-codes
+{
+  const ctx = {
+    t: (msg, ...args) => msg.replace(/\{(\d+)\}/g, (_m, idx) => String(args[idx]))
+  };
+  const validateSettings = vm.runInNewContext(`(${extractFunction(utilsJs, "validateSettings")})`, ctx);
+  assert.throws(
+    () => validateSettings([{ code: "K2005/{i}", value: "3", group: "header" }]),
+    /nesmí obsahovat index/
+  );
+  assert.doesNotThrow(() => validateSettings([{ code: "K2005/{i}", value: "3", group: "characteristic" }]));
+}
+
+// 8. PDF Blob structural check (%PDF-1.4, xref, %%EOF)
+async function checkPdfBlob() {
+  const createPdfBlob = vm.runInNewContext(`(${extractFunction(pdfJs, "createPdfBlob")})`, {
+    TextEncoder,
+    Blob
+  });
+  const blob = createPdfBlob([new Uint8Array([0xFF, 0xD8, 0xFF, 0xD9])], 1240, 1754);
+  const text = await blob.text();
+  assert.ok(text.startsWith("%PDF-1.4\n"));
+  assert.ok(text.includes("/Type /Catalog"));
+  assert.ok(text.includes("/Kids [3 0 R]"));
+  assert.ok(text.includes("xref\n"));
+  assert.ok(text.trimEnd().endsWith("%%EOF"));
+}
+
+// 9. i18n multiline t(), static HTML translations, and plural helper
+{
+  const allJs = fs.readdirSync(path.join(root, "js"))
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => fs.readFileSync(path.join(root, "js", f), "utf8"))
+    .join("\n");
+  const multilineMatches = [...allJs.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`));
+  const missingMultiline = multilineMatches.filter((key) => !Object.hasOwn(i18n.EN, key));
+  assert.deepEqual(missingMultiline, [], "Všechna (i víceřádková) volání t() musí mít EN překlad.");
+
+  for (const staticKey of [
+    "Školicí příručky (PDF)",
+    "↵ Další",
+    "Historie a analýza měření",
+    "Numerická klávesnice",
+    "Změnit znaménko",
+    "Skrýt klávesnici",
+    "Hledat (sériové č., obsluha, díl)",
+    "Pouze OK",
+    "Pouze NOK"
+  ]) {
+    assert.ok(Object.hasOwn(i18n.EN, staticKey), `Chybí EN překlad statického textu: ${staticKey}`);
+  }
+  assert.equal(typeof i18n.plural, "function");
+  assert.equal(
+    i18n.plural(1, { one: "{0} díl", few: "{0} díly", other: "{0} dílů" }, { one: "{0} part", other: "{0} parts" }),
+    "1 díl"
+  );
+  assert.equal(
+    i18n.plural(3, { one: "{0} díl", few: "{0} díly", other: "{0} dílů" }, { one: "{0} part", other: "{0} parts" }),
+    "3 díly"
+  );
+  assert.equal(
+    i18n.plural(5, { one: "{0} díl", few: "{0} díly", other: "{0} dílů" }, { one: "{0} part", other: "{0} parts" }),
+    "5 dílů"
+  );
+}
+
+// 10. Flatpak sandbox & icon asset checks
+assert.ok(pkg.build.flatpak.finishArgs.includes("--socket=fallback-x11"), "Flatpak musí používat --socket=fallback-x11.");
+assert.ok(!pkg.build.flatpak.finishArgs.includes("--socket=x11"), "Flatpak nesmí používat neomezený --socket=x11.");
+assert.ok(pkg.build.flatpak.finishArgs.includes("--filesystem=xdg-documents/PlanCheck:create"), "Flatpak má mít zúžený přístup k Dokumenty/PlanCheck.");
+{
+  const png = fs.readFileSync(path.join(root, "app-icon.png"));
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "app-icon.png musí mít platnou PNG hlavičku.");
+  assert.equal(png.readUInt32BE(16), 512, "app-icon.png musí mít šířku 512 px.");
+  assert.equal(png.readUInt32BE(20), 512, "app-icon.png musí mít výšku 512 px.");
+  const ico = fs.readFileSync(path.join(root, "app-icon.ico"));
+  assert.equal(ico.readUInt16LE(0), 0, "app-icon.ico musí mít platnou ICO hlavičku.");
+  assert.equal(ico.readUInt16LE(2), 1, "app-icon.ico musí být typu ICO.");
+  assert.ok(ico.readUInt16LE(4) >= 7, "app-icon.ico musí obsahovat více rozlišení (min. 7).");
+}
+
+checkPdfBlob().then(() => {
+  console.log("Kontrola regresí a bezpečnosti: OK");
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

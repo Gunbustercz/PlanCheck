@@ -6,8 +6,13 @@ const { spawn } = require("node:child_process");
 const { applyUpdate } = require("./portable-update.cjs");
 
 function notify(message) {
+  if (process.platform !== "win32") {
+    console.error(message);
+    return;
+  }
+  const powershell = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const script = "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show($env:PLANCHECK_UPDATE_MESSAGE, 'PlanCheck') | Out-Null";
-  const child = spawn("powershell.exe", ["-NoProfile", "-Command", script], {
+  const child = spawn(powershell, ["-NoProfile", "-Command", script], {
     detached: true,
     stdio: "ignore",
     windowsHide: true,

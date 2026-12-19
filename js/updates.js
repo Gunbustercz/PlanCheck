@@ -9,22 +9,29 @@
     const downloadUpdateButton = document.querySelector("#download-update");
     const installUpdateButton = document.querySelector("#install-update");
 
+    let portableUpdateInProgress = false;
+
     function formatMegabytes(bytes) {
       if (!Number.isFinite(bytes) || bytes <= 0) {
         return "0 MB";
       }
-      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      const value = new Intl.NumberFormat(PlanCheckI18n.locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      }).format(bytes / (1024 * 1024));
+      return `${value} MB`;
     }
 
-    function openUpdateModal(message) {
+    function openUpdateModal(message, { portable = false } = {}) {
+      portableUpdateInProgress = portable;
       updateModalMessage.textContent = message;
       updateProgress.hidden = true;
       updateProgressBar.style.width = "0%";
       updateProgressbar.setAttribute("aria-valuenow", "0");
       updateProgressLabel.textContent = "";
-      downloadUpdateButton.hidden = false;
+      downloadUpdateButton.hidden = portable;
       installUpdateButton.hidden = true;
-      updateModal.hidden = false;
+      openAppModal(updateModal, document.querySelector("#close-update-modal"));
     }
 
     function setUpdateProgress(progress) {
@@ -41,16 +48,22 @@
     }
 
     document.querySelector("#close-update-modal").addEventListener("click", () => {
-      updateModal.hidden = true;
+      portableUpdateInProgress = false;
+      closeAppModal(updateModal);
     });
     downloadUpdateButton.addEventListener("click", () => {
       downloadUpdateButton.hidden = true;
       updateModalMessage.textContent = t("Stahování aktualizace…");
       setUpdateProgress({ percent: 0, transferred: 0, total: 0 });
-      window.electronAPI.downloadUpdate();
+      Promise.resolve(window.electronAPI.downloadUpdate()).catch((error) => {
+        updateModalMessage.textContent = t("Aktualizaci se nepodařilo stáhnout: {0}", error.message);
+        downloadUpdateButton.hidden = false;
+      });
     });
     installUpdateButton.addEventListener("click", () => {
-      window.electronAPI.installUpdate();
+      Promise.resolve(window.electronAPI.installUpdate()).catch((error) => {
+        updateModalMessage.textContent = t("Aktualizaci se nepodařilo spustit: {0}", error.message);
+      });
     });
 
     if (window.electronAPI?.onUpdateAvailable) {
@@ -74,7 +87,7 @@
         updateProgressLabel.textContent = t("Staženo 100 %.");
         downloadUpdateButton.hidden = true;
         installUpdateButton.hidden = false;
-        updateModal.hidden = false;
+        openAppModal(updateModal, installUpdateButton);
       });
       window.electronAPI.onUpdateNone((version) => {
         const updateStatus = document.querySelector("#update-status");
@@ -87,7 +100,7 @@
         updateStatus.textContent = t("Aktualizaci se nepodařilo zkontrolovat: {0}", message);
         if (!updateModal.hidden) {
           updateModalMessage.textContent = t("Aktualizaci se nepodařilo stáhnout: {0}", message);
-          downloadUpdateButton.hidden = false;
+          downloadUpdateButton.hidden = portableUpdateInProgress;
         }
       });
     }

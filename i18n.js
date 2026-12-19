@@ -582,7 +582,44 @@
     "stažen": "downloaded",
     "Soubory DFQ/PDF se nepodařilo vytvořit nebo uložit: {0}": "The DFQ/PDF files could not be created or saved: {0}",
     "Výchozí zálohu se nepodařilo načíst ({0}).": "The default backup could not be loaded ({0}).",
-    "Výchozí zálohu se nepodařilo použít:": "The default backup could not be applied:"
+    "Výchozí zálohu se nepodařilo použít:": "The default backup could not be applied:",
+    "Vrácení změny se nepodařilo: {0}": "Could not undo the change: {0}",
+    "Složka pro zálohy byla uložena.": "The backup folder was saved.",
+    "Složka archivu měření byla uložena.": "The measurement archive folder was saved.",
+    "Zálohy se budou ukládat do výchozí složky: {0}": "Backups will be saved to the default folder: {0}",
+    "Soubor zálohy je příliš velký (maximum je 10 MB).": "The backup file is too large (maximum is 10 MB).",
+    "Historii se nepodařilo uložit: {0}": "The history could not be saved: {0}",
+    "Záloha obsahuje neplatné nastavení generování výstupů.": "The backup contains an invalid output generation setting.",
+    "Obsluha {0}": "Operator {0}",
+    "Název dílu {0}": "Part name {0}",
+    "Opravdu odebrat charakteristiku „{0}“?": "Really remove characteristic “{0}”?",
+    "charakteristika {0}": "characteristic {0}",
+    "Zadejte hodnotu.": "Enter a value.",
+    "Upravit obsluhu": "Edit operator",
+    "Školicí příručky (PDF)": "Training guides (PDF)",
+    "↵ Další": "↵ Next",
+    "Každé potvrzené měření se ukládá jako JSON do této složky. Výchozí umístění je": "Every confirmed measurement is saved as JSON into this folder. The default location is",
+    "Dokumenty/PlanCheck/measurements": "Documents/PlanCheck/measurements",
+    "uživatele, který aplikaci nainstaloval — do složky aplikace (např. Program Files) nelze zapisovat.": "of the user who installed the application — the application folder (e.g. Program Files) is not writable.",
+    "Historie a analýza měření": "Measurement history and analysis",
+    "Numerická klávesnice": "Numeric keypad",
+    "Změnit znaménko": "Toggle sign",
+    "Skrýt klávesnici": "Hide keypad",
+    "Aktualizaci se nepodařilo spustit: {0}": "The update could not be started: {0}",
+    "Kód hlavičky {0} nesmí obsahovat index {i}.": "Header code {0} must not contain index {i}.",
+    "{0} (smazaný díl)": "{0} (deleted part)",
+    "Smazaný díl": "Deleted part",
+    "Žádná uložená měření pro vybraný filtr.": "No stored measurements match the selected filter.",
+    "Zobrazit další ({0} zbývá)": "Show more ({0} remaining)",
+    "Zobrazeno posledních 200 z {0} měření.": "Showing the last 200 of {0} measurements.",
+    "Sm. odchylka s = {0}": "Std. dev. s = {0}",
+    "Hledat (sériové č., obsluha, díl)": "Search (serial no., operator, part)",
+    "Zadejte sériové číslo nebo obsluhu…": "Enter serial number or operator…",
+    "Výsledek": "Result",
+    "Vše": "All",
+    "Pouze OK": "OK only",
+    "Pouze NOK": "NOK only",
+    "Zobrazit další": "Show more"
   };
 
   function getLanguage() {
@@ -601,6 +638,16 @@
       return base;
     }
     return base.replace(/\{(\d+)\}/g, (match, index) => (Number(index) < args.length ? String(args[index]) : match));
+  }
+
+  function plural(count, csForms, enForms) {
+    const locale = language === "en" ? "en-GB" : "cs-CZ";
+    const category = typeof Intl !== "undefined" && Intl.PluralRules
+      ? new Intl.PluralRules(locale).select(count)
+      : (count === 1 ? "one" : "other");
+    const forms = language === "en" ? enForms : csForms;
+    const template = forms[category] ?? forms.other;
+    return template.replace(/\{0\}/g, String(count));
   }
 
   const ATTRIBUTES = ["title", "aria-label", "placeholder", "alt"];
@@ -650,6 +697,7 @@
     language,
     locale: language === "en" ? "en-GB" : "cs-CZ",
     t: translate,
+    plural,
     translateDocument,
     setLanguage
   };

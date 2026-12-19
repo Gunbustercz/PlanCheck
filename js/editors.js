@@ -57,14 +57,38 @@
       select.value = selectedType;
     }
 
-    function renderCharacteristics() {
+    let characteristicsDraft = null;
+    let characteristicsDraftPartId = "";
+
+    function resetCharacteristicsDraft() {
+      characteristicsDraft = null;
+      characteristicsDraftPartId = "";
+    }
+
+    function getCharacteristicsDraft(part) {
+      if (!part) {
+        return [];
+      }
+      if (characteristicsDraftPartId !== part.id || !Array.isArray(characteristicsDraft)) {
+        characteristicsDraftPartId = part.id;
+        characteristicsDraft = structuredClone(part.characteristics);
+      }
+      return characteristicsDraft;
+    }
+
+    function renderCharacteristics(resetDraft = false) {
       const list = document.querySelector("#characteristic-list");
       list.replaceChildren();
       const part = editedPart();
       if (!part) {
+        resetCharacteristicsDraft();
         return;
       }
-      for (const [index, characteristic] of part.characteristics.entries()) {
+      if (resetDraft) {
+        resetCharacteristicsDraft();
+      }
+      const draft = getCharacteristicsDraft(part);
+      for (const [index, characteristic] of draft.entries()) {
         const row = document.createElement("div");
         row.className = "characteristic-row";
         const fieldLabels = new Map(characteristicFields);
@@ -117,21 +141,38 @@
         removeButton.className = "danger";
         removeButton.textContent = t("Odebrat");
         removeButton.addEventListener("click", () => {
+          const targetPartId = part.id;
           const next = collectCharacteristics();
           const removed = structuredClone(next[index]);
           if (!removed) {
             return;
           }
-          if (!window.confirm(`Opravdu odebrat charakteristiku „${removed.name || removed.number || index + 1}“?`)) {
+          if (!window.confirm(t("Opravdu odebrat charakteristiku „{0}“?", removed.name || removed.number || index + 1))) {
             return;
           }
           next.splice(index, 1);
-          editedPart().characteristics = next;
+          characteristicsDraftPartId = targetPartId;
+          characteristicsDraft = next;
           renderCharacteristics();
           showSettingsSaveToast(t("Charakteristika byla odebrána."), false, () => {
-            const restored = collectCharacteristics();
-            restored.splice(index, 0, removed);
-            editedPart().characteristics = restored;
+            if (editedPartId !== targetPartId) {
+              const targetPart = parts.find((entry) => entry.id === targetPartId);
+              if (!targetPart) {
+                return;
+              }
+              editedPartId = targetPartId;
+              selectedPartId = targetPartId;
+              characteristicsDraftPartId = targetPartId;
+              characteristicsDraft = structuredClone(targetPart.characteristics);
+              renderPartOptions();
+              renderPartHeaderFields();
+            }
+            const restored = editedPartId === targetPartId && characteristicsDraftPartId === targetPartId
+              ? collectCharacteristics()
+              : structuredClone(characteristicsDraft || []);
+            restored.splice(Math.min(index, restored.length), 0, removed);
+            characteristicsDraftPartId = targetPartId;
+            characteristicsDraft = restored;
             renderCharacteristics();
             characteristicsStatus.textContent = t("Smazání charakteristiky bylo vráceno zpět.");
             characteristicsStatus.className = "hint success";
@@ -159,7 +200,7 @@
         throw new Error(t("Díl musí mít alespoň jednu měřenou charakteristiku."));
       }
       for (const [index, characteristic] of characteristics.entries()) {
-        const label = `charakteristika ${index + 1}`;
+        const label = t("charakteristika {0}", index + 1);
         if (!characteristic.number || !characteristic.name) {
           throw new Error(t("Vyplňte číslo a název pro {0}.", label));
         }
@@ -181,7 +222,8 @@
           }
           for (const key of ["lowerLimit", "upperLimit", "nominalValue"]) {
             const normalized = characteristic[key].replace(",", ".");
-            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized) || !Number.isFinite(Number(normalized))) {
+            const parsed = Number(normalized);
+            if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) || !Number.isFinite(parsed) || Math.abs(parsed) >= 1e15) {
               throw new Error(t("Pole „{0}“ u {1} musí být číslo.", characteristicFields.find(([field]) => field === key)[1], label));
             }
             characteristic[key] = formatDfqDecimal(normalized);
@@ -203,6 +245,8 @@
       }
       if (tab === "pdf") {
         schedulePdfPreviewRefresh();
+      } else {
+        clearPdfPreview(document.querySelector("#pdf-preview-pages"));
       }
     }
 
@@ -326,7 +370,7 @@
     textPromptForm.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!textPromptInput.value.trim()) {
-        textPromptInput.setCustomValidity("Zadejte hodnotu.");
+        textPromptInput.setCustomValidity(t("Zadejte hodnotu."));
         textPromptInput.reportValidity();
         return;
       }
@@ -345,12 +389,12 @@
       if (currentName === undefined) {
         return;
       }
-      const enteredName = await requestTextInput("Upravit obsluhu", t("Jméno obsluhy"), currentName);
-      if (enteredName === null) {
-        return;
-      }
       operatorsStatus.className = "hint";
       try {
+        const enteredName = await requestTextInput(t("Upravit obsluhu"), t("Jméno obsluhy"), currentName);
+        if (enteredName === null) {
+          return;
+        }
         const name = safeLine(enteredName, t("Jméno obsluhy"));
         if (!name) {
           throw new Error(t("Zadejte jméno obsluhy."));
@@ -435,12 +479,12 @@
     }
 
     document.querySelector("#add-part").addEventListener("click", async () => {
-      const name = await requestTextInput(t("Založit nový díl"), t("Označení nového dílu"));
-      if (name === null) {
-        return;
-      }
       partsStatus.className = "hint";
       try {
+        const name = await requestTextInput(t("Založit nový díl"), t("Označení nového dílu"));
+        if (name === null) {
+          return;
+        }
         const cleanName = safeLine(name, t("Označení dílu"));
         if (!cleanName) {
           throw new Error(t("Zadejte označení nového dílu."));
@@ -470,7 +514,7 @@
         editedPartId = id;
         renderPartOptions();
         renderPartHeaderFields();
-        renderCharacteristics();
+        renderCharacteristics(true);
         renderMeasurements();
         partsStatus.textContent = t("Nový díl byl založen. Doplňte jeho hlavičku a zkontrolujte charakteristiky.");
         partsStatus.className = "hint success";
@@ -538,7 +582,8 @@
         upperLimit: "0",
         nominalValue: "0"
       });
-      part.characteristics = next;
+      characteristicsDraftPartId = part.id;
+      characteristicsDraft = next;
       renderCharacteristics();
       updateMeasurementAvailability();
       document.querySelector("#characteristic-list").lastElementChild.querySelector('[data-field="number"]').focus();
@@ -556,8 +601,16 @@
         }
         const next = collectCharacteristics();
         validateCharacteristics(next);
+        const previousCharacteristics = part.characteristics;
         part.characteristics = next;
-        persistParts();
+        try {
+          persistParts();
+        } catch (error) {
+          part.characteristics = previousCharacteristics;
+          throw error;
+        }
+        characteristicsDraftPartId = part.id;
+        characteristicsDraft = structuredClone(next);
         renderCharacteristics();
         if (selectedPartId === editedPartId) {
           renderMeasurements();
@@ -595,12 +648,11 @@
     document.querySelector("#show-settings").addEventListener("click", () => setPage("settings"));
     document.querySelector("#show-history").addEventListener("click", () => setPage("history"));
     document.querySelector("#show-pdf-preview").addEventListener("click", () => {
-      document.querySelector("#pdf-preview-modal").hidden = false;
+      openAppModal(document.querySelector("#pdf-preview-modal"), document.querySelector("#close-pdf-preview"));
       refreshMainPdfPreview();
     });
     document.querySelectorAll("#show-about, #footer-about").forEach((button) => button.addEventListener("click", () => {
-      document.querySelector("#about-modal").hidden = false;
-      document.querySelector("#close-about").focus();
+      openAppModal(document.querySelector("#about-modal"), document.querySelector("#close-about"));
       const license = document.querySelector("#about-license");
       if (!license.textContent) {
         if (window.electronAPI?.readDocumentation) {
@@ -661,12 +713,18 @@
         if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?", result.version))) {
           updateStatus.textContent = t("Stahuji portable aktualizaci…");
           if (window.electronAPI?.onUpdateProgress) {
-            openUpdateModal(t("Stahování portable aktualizace {0}…", result.version));
+            openUpdateModal(t("Stahování portable aktualizace {0}…", result.version), { portable: true });
             setUpdateProgress({ percent: 0, transferred: 0, total: 0 });
-            downloadUpdateButton.hidden = true;
-            installUpdateButton.hidden = true;
           }
-          await window.electronAPI.downloadPortableUpdate(result.version);
+          try {
+            await window.electronAPI.downloadPortableUpdate(result.version);
+          } catch (downloadError) {
+            portableUpdateInProgress = false;
+            if (!updateModal.hidden) {
+              updateModalMessage.textContent = t("Aktualizaci se nepodařilo stáhnout: {0}", downloadError.message);
+            }
+            throw downloadError;
+          }
         }
       } catch (error) {
         updateStatus.className = "hint error";

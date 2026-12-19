@@ -149,7 +149,9 @@ async function launchAndWait(executable, version, readyPath, cleanupDirectory) {
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    if (child.exitCode !== null) throw new Error(`The updated application exited (${child.exitCode})`);
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error(`The updated application exited (${child.exitCode ?? child.signalCode})`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   child.kill();
@@ -206,9 +208,9 @@ async function applyUpdate({ root, source, executableName, version, pid, cleanup
       await fs.copyFile(path.join(source, name), target);
     }
     await validateSourceSubset(stage, sourceManifest);
-    await fs.rename(root, backup);
+    await renameWithRetry(root, backup);
     originalMoved = true;
-    await fs.rename(stage, root);
+    await renameWithRetry(stage, root);
     updatedMoved = true;
     await ensureSafeReplacement(backup, sourceManifest);
     await verifyPreserved(backup, root, sourceManifest);
@@ -230,7 +232,7 @@ async function applyUpdate({ root, source, executableName, version, pid, cleanup
   } finally {
     if (success || !originalMoved) {
       try {
-        await fs.rm(workspace, { recursive: true });
+        await fs.rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       } catch (error) {
         console.error(`Could not remove temporary update files at ${workspace}:`, error);
         if (success) cleanupError = `Update succeeded, but old files could not be removed: ${workspace}\n${error.message}`;

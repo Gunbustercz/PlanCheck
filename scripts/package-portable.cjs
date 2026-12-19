@@ -12,6 +12,27 @@ const version = packageJson.version;
 const folderName = `PlanCheck-portable-${packageJson.version}`;
 const archivePath = path.join(root, "dist", `plancheck-portable-${packageJson.version}.zip`);
 
+function createZipArchive(baseName, rootDir, baseDir) {
+  const candidates = process.platform === "win32"
+    ? [["py", ["-3"]], ["python", []], ["python3", []]]
+    : [["python3", []], ["python", []]];
+  const script = "import shutil, sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2], sys.argv[3])";
+  let lastError = null;
+  for (const [command, prefixArgs] of candidates) {
+    try {
+      execFileSync(command, [...prefixArgs, "-c", script, baseName, rootDir, baseDir], { stdio: "inherit" });
+      return;
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        lastError = error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError || new Error("Python 3 je potřeba pro zabalení portable ZIP archivu.");
+}
+
 async function main() {
   if (!fs.existsSync(unpacked)) {
     throw new Error("Nejprve sestavte aplikaci příkazem npm run dist:win.");
@@ -22,10 +43,7 @@ async function main() {
     fs.cpSync(unpacked, contents, { recursive: true });
     fs.writeFileSync(path.join(contents, "portable.marker"), "PlanCheck portable edition\n", "utf8");
     fs.writeFileSync(path.join(contents, MANIFEST), JSON.stringify(await makeManifest(contents), null, 2), "utf8");
-    execFileSync("python3", ["-c", [
-      "import shutil",
-      `shutil.make_archive(${JSON.stringify(archivePath.replace(/\.zip$/, ""))}, 'zip', ${JSON.stringify(temporaryFolder)}, ${JSON.stringify(folderName)})`
-    ].join("; ")], { stdio: "inherit" });
+    createZipArchive(archivePath.replace(/\.zip$/, ""), temporaryFolder, folderName);
     const safeArchive = path.join(root, "dist", `plancheck-portable-safe-${version}.zip`);
     fs.copyFileSync(archivePath, safeArchive);
     fs.writeFileSync(`${safeArchive}.sha256`, `${await hashFile(safeArchive)}\n`, "utf8");
