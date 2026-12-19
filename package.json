@@ -11,7 +11,7 @@
     "dist:win": "electron-builder --win nsis --x64",
     "dist:linux": "electron-builder --linux AppImage tar.gz --x64",
     "dist:flatpak": "electron-builder --linux flatpak --x64 -c.appId=io.github.gunbustercz.PlanCheck",
-    "test": "node tests/app-check.cjs && node tests/portable-update-check.cjs",
+    "test": "node tests/app-check.cjs && node tests/portable-update-check.cjs && node tests/regression-check.cjs",
     "portable": "node scripts/package-portable.cjs"
   },
   "devDependencies": {
@@ -37,7 +37,6 @@
       "preload.cjs",
       "portable-update.cjs",
       "portable-update-runner.cjs",
-      "README.md",
       "MANUAL.md",
       "MANUAL.en.md",
       "i18n.js",
@@ -45,8 +44,6 @@
       "docs/*.pdf",
       "LICENSE.txt",
       "app-icon.png",
-      "app-icon.ico",
-      "app-icon.svg",
       "default-settings.json",
       "package.json"
     ],
@@ -79,7 +76,11 @@
         "entry": {
           "Name": "PlanCheck",
           "Comment": "Kontrola měření a kvality – zadávání výsledků měření, export DFQ a PDF protokoly",
-          "Categories": "Utility;Office;"
+          "Comment[en]": "Measurement and quality control – measurement entry, DFQ export and PDF reports",
+          "Categories": "Utility;Office;",
+          "Keywords": "DFQ;Q-DAS;PDF;metrology;quality;measurement;",
+          "StartupWMClass": "PlanCheck",
+          "Terminal": "false"
         }
       }
     },
@@ -91,12 +92,12 @@
       "baseVersion": "25.08",
       "finishArgs": [
         "--socket=wayland",
-        "--socket=x11",
+        "--socket=fallback-x11",
+        "--env=ELECTRON_OZONE_PLATFORM_HINT=auto",
         "--share=ipc",
         "--share=network",
         "--device=dri",
-        "--filesystem=xdg-documents",
-        "--filesystem=xdg-download"
+        "--filesystem=xdg-documents/PlanCheck:create"
       ],
       "artifactName": "plancheck-linux-${version}.${ext}"
     },
