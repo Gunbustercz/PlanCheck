@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require("electron");
 const fs = require("node:fs/promises");
 const rawFs = require("original-fs");
 const path = require("node:path");
@@ -11,9 +11,16 @@ const { hashFile, validateSource, ensureSafeReplacement } = require("./portable-
 
 const DIRECTORY_KINDS = new Set(["dfq", "pdf", "backup", "measurements"]);
 const SETTINGS_FILENAME = "directories.json";
+const ALLOWED_UPDATE_HOSTS = new Set([
+  "github.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+  "raw.githubusercontent.com"
+]);
 let mainWindow;
 let autoUpdater = null;
 let language = "cs";
+let portableUpdateInFlight = false;
 
 const MESSAGES_EN = {
   "Neplatný typ cílové složky.": "Invalid target folder type.",
@@ -41,11 +48,34 @@ const MESSAGES_EN = {
   "Záznam měření má neplatný formát.": "The measurement record has an invalid format.",
   "Neplatný název záznamu měření.": "Invalid measurement record name.",
   "Vyberte složku pro archiv měření": "Select the measurement archive folder",
+  "Neplatné přesměrování při stahování aktualizace.": "Invalid update download redirect.",
+  "Stahování aktualizace vypršelo.": "Update download timed out.",
+  "Metadata aktualizace jsou příliš velká.": "Update metadata is too large.",
+  "Balíček aktualizace překračuje maximální povolenou velikost.": "The update package exceeds the maximum allowed size.",
+  "Portable aktualizaci lze spustit pouze z portable verze aplikace.": "A portable update can only be started from the portable edition.",
+  "Portable aktualizace již probíhá.": "A portable update is already in progress.",
+  "Portable aplikaci nelze z této složky aktualizovat.": "The portable application cannot be updated from this folder.",
+  "Pomocný proces portable aktualizace se nepodařilo spustit.{0}": "The portable update helper could not start.{0}",
+  "V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.": "In Flatpak, update the application through your software center or with flatpak update.",
+  "V rozbalené linuxové verzi (tar.gz) stáhněte novou verzi ručně ze stránky Releases.": "In the unpacked Linux (tar.gz) edition, download the new version manually from Releases.",
+  "Neplatná školicí příručka PDF.": "Invalid PDF guide.",
+  "PDF příručku se nepodařilo otevřít: {0}": "The PDF guide could not be opened: {0}",
+  "Potvrzení spuštění portable aktualizace selhalo: {0}": "Portable update startup confirmation failed: {0}",
+  "Neplatné parametry čištění portable aktualizace.": "Invalid portable update cleanup parameters.",
+  "Pomocný proces aktualizace stále běží. Dočasné soubory: {0}": "The update helper is still running. Temporary files: {0}",
+  "Neplatné potvrzení spuštění portable aktualizace.": "Invalid portable update startup confirmation.",
+  "Úklid dočasných souborů portable aktualizace selhal: {0}": "Portable update cleanup failed: {0}"
 };
 
 function L(text, ...args) {
   const base = language === "en" && Object.hasOwn(MESSAGES_EN, text) ? MESSAGES_EN[text] : text;
   return base.replace(/\{(\d+)\}/g, (match, index) => (Number(index) < args.length ? String(args[index]) : match));
+}
+
+function sendToMainWindow(channel, ...args) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send(channel, ...args);
+  }
 }
 
 function assertDirectoryKind(kind) {
@@ -62,6 +92,9 @@ async function readDirectories() {
   try {
     const contents = await fs.readFile(settingsPath(), "utf8");
     const parsed = JSON.parse(contents);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { dfq: null, pdf: null, backup: null, measurements: null };
+    }
     const storedDfqPath = typeof parsed.dfq === "string" ? parsed.dfq : null;
     return {
       version: 2,
@@ -73,8 +106,8 @@ async function readDirectories() {
       measurements: typeof parsed.measurements === "string" ? parsed.measurements : null
     };
   } catch (error) {
-    if (error.code === "ENOENT") {
-      return { dfq: null, pdf: null, measurements: null };
+    if (error.code === "ENOENT" || error instanceof SyntaxError) {
+      return { dfq: null, pdf: null, backup: null, measurements: null };
     }
     throw error;
   }
@@ -82,9 +115,15 @@ async function readDirectories() {
 
 async function writeDirectories(directories) {
   const filePath = settingsPath();
-  const temporaryPath = `${filePath}.tmp`;
-  await fs.writeFile(temporaryPath, JSON.stringify({ ...directories, version: 2 }, null, 2), "utf8");
-  await fs.rename(temporaryPath, filePath);
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const temporaryPath = `${filePath}.${crypto.randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporaryPath, JSON.stringify({ ...directories, version: 2 }, null, 2), "utf8");
+    await fs.rename(temporaryPath, filePath);
+  } catch (error) {
+    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function getDirectoryInfo(kind) {
@@ -116,7 +155,15 @@ async function selectDirectory(kind, requestedDefaultPath) {
   }
 
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: L(kind === "dfq" ? "Vyberte cílovou složku pro DFQ" : kind === "measurements" ? "Vyberte složku pro archiv měření" : "Vyberte složku pro PDF"),
+    title: L(
+      kind === "dfq"
+        ? "Vyberte cílovou složku pro DFQ"
+        : kind === "measurements"
+          ? "Vyberte složku pro archiv měření"
+          : kind === "backup"
+            ? "Vyberte složku pro zálohy"
+            : "Vyberte složku pro PDF"
+    ),
     defaultPath,
     properties: ["openDirectory", "createDirectory"]
   });
@@ -152,7 +199,7 @@ function validateSubfolderName(name) {
     subfolderName.length > 255 ||
     subfolderName === "." ||
     subfolderName === ".." ||
-    /[<>:"/\\|?*\u0000-\u001f]/.test(subfolderName) ||
+    /[<>:"/\\|?*\u0000-\u001f\u007f]/.test(subfolderName) ||
     /[. ]$/.test(subfolderName) ||
     /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(subfolderName)
   )) {
@@ -163,8 +210,18 @@ function validateSubfolderName(name) {
 
 async function writeOutputFile(kind, filename, data, requestedSubfolderName = "") {
   assertDirectoryKind(kind);
+  if (kind !== "dfq" && kind !== "pdf") {
+    throw new Error(L("Neplatný typ cílové složky."));
+  }
   const subfolderName = validateSubfolderName(requestedSubfolderName);
-  if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
+  const expectedExt = kind === "dfq" ? ".dfq" : ".pdf";
+  if (typeof filename !== "string" || !filename || filename.length > 255 ||
+      filename === "." || filename === ".." ||
+      path.basename(filename) !== filename ||
+      /[<>:"/\\|?*\u0000-\u001f\u007f]/.test(filename) ||
+      /[. ]$/.test(filename) ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(filename) ||
+      !filename.toLowerCase().endsWith(expectedExt)) {
     throw new Error(L("Neplatný název výstupního souboru."));
   }
   if (!(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) {
@@ -186,8 +243,27 @@ async function writeOutputFile(kind, filename, data, requestedSubfolderName = ""
       await fs.mkdir(directoryPath, { recursive: true });
     }
   }
-  const contents = Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
-  await fs.writeFile(path.join(directoryPath, filename), contents);
+  const contents = data instanceof ArrayBuffer
+    ? Buffer.from(new Uint8Array(data))
+    : Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  const targetPath = path.join(directoryPath, filename);
+  if (path.dirname(path.resolve(targetPath)) !== path.resolve(directoryPath)) {
+    throw new Error(L("Neplatný název výstupního souboru."));
+  }
+  if (typeof fs.rename === "function" && typeof crypto !== "undefined") {
+    const tempPath = path.join(directoryPath, `.plancheck-tmp-${crypto.randomUUID()}`);
+    try {
+      await fs.writeFile(tempPath, contents);
+      await fs.rename(tempPath, targetPath);
+    } catch (error) {
+      if (typeof fs.rm === "function") {
+        await fs.rm(tempPath, { force: true }).catch(() => {});
+      }
+      throw error;
+    }
+  } else {
+    await fs.writeFile(targetPath, contents);
+  }
 }
 
 function executableDirectory() {
@@ -245,13 +321,33 @@ async function selectBackupDirectory(requestedDefaultPath) {
 }
 
 async function saveBackupFile(filename, content) {
-  if (typeof filename !== "string" || !filename || path.basename(filename) !== filename) {
+  if (typeof filename !== "string" || !filename || filename.length > 255 ||
+      filename === "." || filename === ".." ||
+      path.basename(filename) !== filename ||
+      /[<>:"/\\|?*\u0000-\u001f\u007f]/.test(filename) ||
+      /[. ]$/.test(filename) ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(filename) ||
+      !filename.toLowerCase().endsWith(".json")) {
     throw new Error(L("Neplatný název zálohy."));
+  }
+  if (typeof content !== "string") {
+    throw new Error(L("Obsah souboru má neplatný formát."));
   }
   const directoryPath = await getBackupDirectory();
   await fs.mkdir(directoryPath, { recursive: true });
-  await fs.writeFile(path.join(directoryPath, filename), String(content), "utf8");
-  return path.join(directoryPath, filename);
+  const targetPath = path.join(directoryPath, filename);
+  if (path.dirname(path.resolve(targetPath)) !== path.resolve(directoryPath)) {
+    throw new Error(L("Neplatný název zálohy."));
+  }
+  const tempPath = path.join(directoryPath, `.plancheck-backup-${crypto.randomUUID()}.tmp`);
+  try {
+    await fs.writeFile(tempPath, content, "utf8");
+    await fs.rename(tempPath, targetPath);
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+  return targetPath;
 }
 
 async function resetBackupDirectory() {
@@ -275,18 +371,37 @@ async function readDefaultSettings() {
 
 async function extractPortableUpdate(zipPath, extractDirectory) {
   const archive = await require("unzipper").Open.file(zipPath);
+  const MAX_ENTRIES = 5000;
+  const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
+  if (archive.files.length > MAX_ENTRIES) {
+    throw new Error(L("Balíček aktualizace překračuje maximální povolenou velikost."));
+  }
+  const resolvedExtract = path.resolve(extractDirectory);
   const names = new Set();
+  let totalUncompressed = 0;
   for (const entry of archive.files) {
     const name = entry.path;
     const components = name.replace(/\/$/, "").split("/");
     const isSymlink = ((entry.externalFileAttributes >>> 16) & 0xf000) === 0xa000;
+    const isEncrypted = Boolean(entry.flags & 1);
     const key = name.replace(/\/$/, "").toLowerCase();
-    if (!name || name.startsWith("..") || isSymlink || names.has(key) || components.some((component) =>
+    totalUncompressed += Number(entry.uncompressedSize) || 0;
+    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
+      throw new Error(L("Balíček aktualizace překračuje maximální povolenou velikost."));
+    }
+    if (!name || name.startsWith("..") || isSymlink || isEncrypted ||
+        (entry.type === "File" && name.endsWith("/")) ||
+        names.has(key) || components.some((component) =>
       !component || component === "." || component === ".." ||
-      /[<>:"\\|?*\u0000-\u001f]/.test(component) ||
+      /[<>:"\\|?*\u0000-\u001f\u007f]/.test(component) ||
       /[. ]$/.test(component) ||
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(component)
     )) {
+      throw new Error(L("Aktualizace obsahuje neplatnou položku ZIP archivu."));
+    }
+    const resolvedDest = path.resolve(resolvedExtract, ...components);
+    const rel = path.relative(resolvedExtract, resolvedDest);
+    if (!rel || rel.startsWith(`..${path.sep}`) || rel === ".." || path.isAbsolute(rel)) {
       throw new Error(L("Aktualizace obsahuje neplatnou položku ZIP archivu."));
     }
     names.add(key);
@@ -316,9 +431,15 @@ function getResponse(url, redirects = 0) {
     const request = https.get(url, (response) => {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume();
-        const next = new URL(response.headers.location, url);
-        if (redirects >= 5 || next.protocol !== "https:") {
-          reject(new Error("Invalid update download redirect"));
+        let next;
+        try {
+          next = new URL(response.headers.location, url);
+        } catch {
+          reject(new Error(L("Neplatné přesměrování při stahování aktualizace.")));
+          return;
+        }
+        if (redirects >= 5 || next.protocol !== "https:" || !ALLOWED_UPDATE_HOSTS.has(next.hostname.toLowerCase())) {
+          reject(new Error(L("Neplatné přesměrování při stahování aktualizace.")));
         } else {
           resolve(getResponse(next.toString(), redirects + 1));
         }
@@ -331,7 +452,7 @@ function getResponse(url, redirects = 0) {
       }
       resolve(response);
     });
-    request.setTimeout(30000, () => request.destroy(new Error("Update download timed out")));
+    request.setTimeout(30000, () => request.destroy(new Error(L("Stahování aktualizace vypršelo."))));
     request.on("error", reject);
   });
 }
@@ -342,13 +463,33 @@ async function fetchText(url) {
   response.setEncoding("utf8");
   for await (const chunk of response) {
     data += chunk;
-    if (data.length > 100000) throw new Error("Update metadata is too large");
+    if (data.length > 100000) throw new Error(L("Metadata aktualizace jsou příliš velká."));
   }
   return data;
 }
 
+function isNewerSemver(latestVersion, currentVersion) {
+  if (!/^\d+\.\d+\.\d+$/.test(latestVersion) || !/^\d+\.\d+\.\d+$/.test(currentVersion)) {
+    throw new Error(L("Neplatná verze portable aktualizace."));
+  }
+  const latestParts = latestVersion.split(".").map(BigInt);
+  const currentParts = currentVersion.split(".").map(BigInt);
+  const diff = latestParts.findIndex((part, index) => part !== currentParts[index]);
+  return diff !== -1 && latestParts[diff] > currentParts[diff];
+}
+
 async function downloadPortableUpdate(latestVersion) {
+  if (!await isPortableInstallation()) {
+    throw new Error(L("Portable aktualizaci lze spustit pouze z portable verze aplikace."));
+  }
   const zipUrl = portableUrl(latestVersion);
+  if (!isNewerSemver(latestVersion, app.getVersion())) {
+    throw new Error(L("Používaná verze je aktuální."));
+  }
+  if (portableUpdateInFlight) {
+    throw new Error(L("Portable aktualizace již probíhá."));
+  }
+  portableUpdateInFlight = true;
   const appDirectory = path.dirname(process.resourcesPath);
   const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
   let helperStarted = false;
@@ -356,18 +497,27 @@ async function downloadPortableUpdate(latestVersion) {
     const relativeTemp = path.relative(appDirectory, tempDirectory);
     if (path.resolve(appDirectory) === path.parse(appDirectory).root || !relativeTemp ||
         (!relativeTemp.startsWith(`..${path.sep}`) && relativeTemp !== ".." && !path.isAbsolute(relativeTemp))) {
-      throw new Error("The portable application cannot be updated from this folder");
+      throw new Error(L("Portable aplikaci nelze z této složky aktualizovat."));
     }
     const checksum = (await fetchText(`${zipUrl}.sha256`)).trim();
     if (!/^[a-f0-9]{64}$/.test(checksum)) throw new Error(L("Kontrolní součet portable aktualizace je neplatný."));
     const zipPath = path.join(tempDirectory, "plancheck-update.zip");
     const zipResponse = await getResponse(zipUrl);
+    const MAX_ZIP_BYTES = 500 * 1024 * 1024;
     const zipTotal = Number(zipResponse.headers["content-length"]) || 0;
+    if (zipTotal > MAX_ZIP_BYTES) {
+      zipResponse.resume();
+      throw new Error(L("Balíček aktualizace překračuje maximální povolenou velikost."));
+    }
     let zipTransferred = 0;
-    mainWindow?.webContents.send("updates:progress", { percent: 0, transferred: 0, total: zipTotal, bytesPerSecond: 0 });
+    sendToMainWindow("updates:progress", { percent: 0, transferred: 0, total: zipTotal, bytesPerSecond: 0 });
     zipResponse.on("data", (chunk) => {
       zipTransferred += chunk.length;
-      mainWindow?.webContents.send("updates:progress", {
+      if (zipTransferred > MAX_ZIP_BYTES) {
+        zipResponse.destroy(new Error(L("Balíček aktualizace překračuje maximální povolenou velikost.")));
+        return;
+      }
+      sendToMainWindow("updates:progress", {
         percent: zipTotal > 0 ? (zipTransferred / zipTotal) * 100 : 0,
         transferred: zipTransferred,
         total: zipTotal,
@@ -375,7 +525,7 @@ async function downloadPortableUpdate(latestVersion) {
       });
     });
     await pipeline(zipResponse, require("node:fs").createWriteStream(zipPath));
-    mainWindow?.webContents.send("updates:progress", { percent: 100, transferred: zipTransferred, total: zipTransferred, bytesPerSecond: 0 });
+    sendToMainWindow("updates:progress", { percent: 100, transferred: zipTransferred, total: zipTransferred, bytesPerSecond: 0 });
     if (await hashFile(zipPath) !== checksum) throw new Error(L("Kontrola stažené portable aktualizace selhala."));
 
     const extractDirectory = path.join(tempDirectory, "extracted");
@@ -440,14 +590,17 @@ async function downloadPortableUpdate(latestVersion) {
         });
       }
       const details = (await fs.readFile(logPath, "utf8")).trim();
-      throw new Error(`The portable update helper could not start.${details ? ` ${details}` : ""}`);
+      throw new Error(L("Pomocný proces portable aktualizace se nepodařilo spustit.{0}", details ? ` ${details}` : ""));
     }
     child.unref();
     helperStarted = true;
     app.quit();
     return { status: "started", version: latestVersion };
   } finally {
-    if (!helperStarted) await rawFs.promises.rm(tempDirectory, { recursive: true, force: true });
+    portableUpdateInFlight = false;
+    if (!helperStarted) {
+      await rawFs.promises.rm(tempDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+    }
   }
 }
 
@@ -461,7 +614,7 @@ async function checkForUpdates() {
       const latestUrl = "https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/latest.yml";
       const latestText = await fetchText(latestUrl);
       const versionMatch = latestText.match(/^version:\s*(.+)$/m);
-      const latestVersion = versionMatch ? versionMatch[1].trim() : null;
+      const latestVersion = versionMatch ? versionMatch[1].trim().replace(/^['"]|['"]$/g, "") : null;
       if (!latestVersion) {
         throw new Error(L("Metadata aktualizace neobsahují verzi."));
       }
@@ -491,18 +644,24 @@ async function checkForUpdates() {
       return { status: "error", message: error.message };
     }
   }
+  if (process.env && process.env.FLATPAK_ID) {
+    return { status: "unsupported", message: L("V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.") };
+  }
+  if (process.platform === "linux" && !(process.env && process.env.APPIMAGE)) {
+    return { status: "unsupported", message: L("V rozbalené linuxové verzi (tar.gz) stáhněte novou verzi ručně ze stránky Releases.") };
+  }
   try {
     if (!autoUpdater) {
       ({ autoUpdater } = require("electron-updater"));
       autoUpdater.autoDownload = false;
       autoUpdater.on("update-available", (info) => {
-        mainWindow?.webContents.send("updates:available", info.version);
+        sendToMainWindow("updates:available", info.version);
       });
       autoUpdater.on("update-not-available", (info) => {
-        mainWindow?.webContents.send("updates:none", info.version);
+        sendToMainWindow("updates:none", info.version);
       });
       autoUpdater.on("download-progress", (progress) => {
-        mainWindow?.webContents.send("updates:progress", {
+        sendToMainWindow("updates:progress", {
           percent: progress.percent,
           transferred: progress.transferred,
           total: progress.total,
@@ -510,10 +669,10 @@ async function checkForUpdates() {
         });
       });
       autoUpdater.on("update-downloaded", () => {
-        mainWindow?.webContents.send("updates:downloaded");
+        sendToMainWindow("updates:downloaded");
       });
       autoUpdater.on("error", (error) => {
-        mainWindow?.webContents.send("updates:error", error.message);
+        sendToMainWindow("updates:error", error.message);
       });
     }
     const result = await autoUpdater.checkForUpdates();
@@ -544,9 +703,23 @@ function createWindow() {
   });
 
   mainWindow.setMenuBarVisibility(false);
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+  mainWindow.webContents.on("will-navigate", (event) => {
+    event.preventDefault();
+  });
+  mainWindow.webContents.on("will-attach-webview", (event) => {
+    event.preventDefault();
+  });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) {
-      shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:") {
+        shell.openExternal(parsed.toString()).catch(() => {});
+      }
+    } catch {
+      // Neplatnou adresu ignorujeme.
     }
     return { action: "deny" };
   });
@@ -554,41 +727,52 @@ function createWindow() {
   if (readyArgument) {
     mainWindow.webContents.once("did-finish-load", () => {
       confirmPortableStartup(readyArgument.slice("--portable-update-ready=".length)).catch((error) => {
-        dialog.showErrorBox("PlanCheck", `Portable update startup confirmation failed: ${error.message}`);
+        dialog.showErrorBox("PlanCheck", L("Potvrzení spuštění portable aktualizace selhalo: {0}", error.message));
       });
     });
   }
-  mainWindow.loadFile(path.join(__dirname, "index.html"));
+  mainWindow.loadFile(path.join(__dirname, "index.html")).catch((error) => {
+    console.error("Failed to load index.html:", error);
+  });
 }
 
 async function cleanupPortableDownload(data) {
   const directory = data.cleanupDirectory;
-  if (typeof directory !== "string" || path.dirname(directory).toLowerCase() !== os.tmpdir().toLowerCase() ||
+  const resolvedTmp = path.resolve(os.tmpdir());
+  const resolvedParent = typeof directory === "string" ? path.resolve(path.dirname(directory)) : "";
+  const sameParent = process.platform === "win32"
+    ? resolvedParent.toLowerCase() === resolvedTmp.toLowerCase()
+    : resolvedParent === resolvedTmp;
+  if (typeof directory !== "string" || !sameParent ||
       !path.basename(directory).startsWith("plancheck-update-") ||
       !Number.isSafeInteger(data.helperPid) || data.helperPid <= 0) {
-    throw new Error("Invalid portable update cleanup parameters");
+    throw new Error(L("Neplatné parametry čištění portable aktualizace."));
   }
   for (let attempt = 0; attempt < 600; attempt++) {
     try {
       process.kill(data.helperPid, 0);
     } catch (error) {
       if (error.code !== "ESRCH") throw error;
-      await rawFs.promises.rm(directory, { recursive: true, force: true });
+      await rawFs.promises.rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`The update helper is still running. Temporary files: ${directory}`);
+  throw new Error(L("Pomocný proces aktualizace stále běží. Dočasné soubory: {0}", directory));
 }
 
 async function confirmPortableStartup(encoded) {
   const data = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
-  const expectedParent = path.dirname(executableDirectory());
+  const expectedParent = path.resolve(path.dirname(executableDirectory()));
+  const actualParent = typeof data.readyPath === "string" ? path.resolve(path.dirname(path.dirname(data.readyPath))) : "";
+  const sameParent = process.platform === "win32"
+    ? actualParent.toLowerCase() === expectedParent.toLowerCase()
+    : actualParent === expectedParent;
   if (data.version !== app.getVersion() || typeof data.readyPath !== "string" ||
       path.basename(data.readyPath) !== "ready" ||
       !path.basename(path.dirname(data.readyPath)).startsWith(".plancheck-update-") ||
-      path.dirname(path.dirname(data.readyPath)).toLowerCase() !== expectedParent.toLowerCase()) {
-    throw new Error("Invalid portable update startup confirmation");
+      !sameParent) {
+    throw new Error(L("Neplatné potvrzení spuštění portable aktualizace."));
   }
   await fs.writeFile(data.readyPath, data.version, { encoding: "utf8", flag: "wx" });
   await cleanupPortableDownload(data);
@@ -666,7 +850,7 @@ async function listMeasurementRecords() {
   const directory = await measurementsDirectory();
   let entries;
   try {
-    entries = await fs.readdir(directory);
+    entries = await fs.readdir(directory, { withFileTypes: true });
   } catch (error) {
     if (error.code === "ENOENT") {
       return { directory, items: [] };
@@ -674,8 +858,11 @@ async function listMeasurementRecords() {
     throw error;
   }
   const items = [];
-  for (const name of entries) {
-    const safeName = safeMeasurementFilename(name);
+  for (const entry of entries) {
+    if (!entry.isFile()) {
+      continue;
+    }
+    const safeName = safeMeasurementFilename(entry.name);
     if (!safeName) {
       continue;
     }
@@ -728,63 +915,99 @@ async function deleteMeasurementRecord(filename) {
   return { ok: true };
 }
 
-ipcMain.handle("directory:get", (_event, kind) => getDirectoryInfo(kind));
-ipcMain.handle("directory:select", (_event, kind, defaultPath) => selectDirectory(kind, defaultPath));
-ipcMain.handle("directory:clear", (_event, kind) => clearDirectory(kind));
-ipcMain.handle("file:write", (_event, kind, filename, data, useFg4Subfolder) =>
-  writeOutputFile(kind, filename, data, useFg4Subfolder));
-ipcMain.handle("backup:getDirectory", () => getBackupDirectory());
-ipcMain.handle("backup:selectDirectory", (_event, defaultPath) => selectBackupDirectory(defaultPath));
-ipcMain.handle("backup:save", (_event, filename, content) => saveBackupFile(filename, content));
-ipcMain.handle("backup:resetDirectory", () => resetBackupDirectory());
-ipcMain.handle("app:setLanguage", (_event, nextLanguage) => {
+function handleIpc(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (mainWindow && !mainWindow.isDestroyed() && event.senderFrame !== mainWindow.webContents.mainFrame) {
+      throw new Error("Unauthorized IPC sender");
+    }
+    return handler(event, ...args);
+  });
+}
+
+handleIpc("directory:get", (_event, kind) => getDirectoryInfo(kind));
+handleIpc("directory:select", (_event, kind, defaultPath) => selectDirectory(kind, defaultPath));
+handleIpc("directory:clear", (_event, kind) => clearDirectory(kind));
+handleIpc("file:write", (_event, kind, filename, data, subfolderName) =>
+  writeOutputFile(kind, filename, data, subfolderName));
+handleIpc("backup:getDirectory", () => getBackupDirectory());
+handleIpc("backup:selectDirectory", (_event, defaultPath) => selectBackupDirectory(defaultPath));
+handleIpc("backup:save", (_event, filename, content) => saveBackupFile(filename, content));
+handleIpc("backup:resetDirectory", () => resetBackupDirectory());
+handleIpc("app:setLanguage", (_event, nextLanguage) => {
   language = nextLanguage === "en" ? "en" : "cs";
 });
-ipcMain.handle("documentation:read", (_event, kind) => readDocumentation(kind));
+handleIpc("documentation:read", (_event, kind) => readDocumentation(kind));
 const PDF_GUIDES = [
   "PlanCheck-skoleni-obsluhy-CS.pdf",
   "PlanCheck-skoleni-serizovace-a-spravce-CS.pdf",
   "PlanCheck-operator-training-EN.pdf",
   "PlanCheck-setup-admin-training-EN.pdf"
 ];
-ipcMain.handle("docs:openPdf", async (_event, name) => {
-  if (!PDF_GUIDES.includes(name)) throw new Error("Invalid PDF guide");
+handleIpc("docs:openPdf", async (_event, name) => {
+  if (!PDF_GUIDES.includes(name)) throw new Error(L("Neplatná školicí příručka PDF."));
   const source = path.join(__dirname, "docs", name);
-  const target = path.join(app.getPath("temp"), `plancheck-${name}`);
-  await fs.copyFile(source, target);
-  return shell.openPath(target);
-});
-ipcMain.handle("settings:getDefault", () => readDefaultSettings());
-ipcMain.handle("updates:check", () => checkForUpdates());
-ipcMain.handle("updates:download", () => autoUpdater?.downloadUpdate());
-ipcMain.handle("updates:install", () => autoUpdater?.quitAndInstall());
-ipcMain.handle("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
-ipcMain.handle("measurements:directory", async () => measurementsDirectory());
-ipcMain.handle("measurements:save", (_event, record) => saveMeasurementRecord(record));
-ipcMain.handle("measurements:list", () => listMeasurementRecords());
-ipcMain.handle("measurements:load", (_event, filename) => loadMeasurementRecord(filename));
-ipcMain.handle("measurements:delete", (_event, filename) => deleteMeasurementRecord(filename));
-
-app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
-  createWindow();
-  const cleanupArgument = process.argv.find((argument) => argument.startsWith("--portable-update-cleanup="));
-  if (cleanupArgument) {
-    try {
-      const data = JSON.parse(Buffer.from(cleanupArgument.slice("--portable-update-cleanup=".length), "base64").toString("utf8"));
-      cleanupPortableDownload(data).catch((error) => {
-        dialog.showErrorBox("PlanCheck", `Portable update cleanup failed: ${error.message}`);
-      });
-    } catch (error) {
-      dialog.showErrorBox("PlanCheck", `Invalid portable update cleanup: ${error.message}`);
-    }
+  const cacheDir = path.join(app.getPath("userData"), "docs-cache");
+  await fs.mkdir(cacheDir, { recursive: true, mode: 0o700 });
+  const target = path.join(cacheDir, name);
+  const sourceStat = await fs.stat(source);
+  const targetStat = await fs.stat(target).catch(() => null);
+  if (!targetStat || targetStat.size !== sourceStat.size) {
+    await fs.copyFile(source, target);
   }
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+  const openError = await shell.openPath(target);
+  if (openError) {
+    throw new Error(L("PDF příručku se nepodařilo otevřít: {0}", openError));
+  }
+  return "";
+});
+handleIpc("settings:getDefault", () => readDefaultSettings());
+handleIpc("updates:check", () => checkForUpdates());
+handleIpc("updates:download", () => autoUpdater?.downloadUpdate());
+handleIpc("updates:install", () => autoUpdater?.quitAndInstall());
+handleIpc("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
+handleIpc("measurements:directory", async () => measurementsDirectory());
+handleIpc("measurements:save", (_event, record) => saveMeasurementRecord(record));
+handleIpc("measurements:list", () => listMeasurementRecords());
+handleIpc("measurements:load", (_event, filename) => loadMeasurementRecord(filename));
+handleIpc("measurements:delete", (_event, filename) => deleteMeasurementRecord(filename));
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+      }
+      mainWindow.focus();
     }
   });
-});
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    createWindow();
+    const cleanupArgument = process.argv.find((argument) => argument.startsWith("--portable-update-cleanup="));
+    if (cleanupArgument) {
+      try {
+        const data = JSON.parse(Buffer.from(cleanupArgument.slice("--portable-update-cleanup=".length), "base64").toString("utf8"));
+        cleanupPortableDownload(data).catch((error) => {
+          dialog.showErrorBox("PlanCheck", L("Úklid dočasných souborů portable aktualizace selhal: {0}", error.message));
+        });
+      } catch (error) {
+        dialog.showErrorBox("PlanCheck", L("Úklid dočasných souborů portable aktualizace selhal: {0}", error.message));
+      }
+    }
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  }).catch((error) => {
+    console.error("Failed to initialize application:", error);
+  });
+}
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

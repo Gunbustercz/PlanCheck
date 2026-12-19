@@ -75,10 +75,17 @@
         : new Intl.NumberFormat(PlanCheckI18n.locale, { maximumFractionDigits: 6 }).format(number);
     }
 
+    const HISTORY_PAGE_SIZE = 100;
     let historyMeasurements = [];
     let historyPartFilter = "";
+    let historySearchQuery = "";
+    let historyStatusFilter = "all";
+    let historyVisibleLimit = HISTORY_PAGE_SIZE;
     let analysisPartFilter = "";
     let analysisCharacteristicKey = "";
+    let analysisRequestToken = 0;
+    let lastAnalysisRender = null;
+    let analysisResizeFrame = 0;
     let historyTab = "list";
     let detailRecord = null;
     let detailSource = null;
@@ -94,6 +101,7 @@
       } else {
         info.textContent = t("Měření se ukládají lokálně v tomto prohlížeči (bez Electronu).");
       }
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
       await loadHistoryMeasurements();
       renderHistoryPartOptions();
       renderHistoryList();
@@ -137,40 +145,86 @@
       }
     }
 
+    function availableHistoryParts() {
+      const entries = [];
+      const seen = new Set();
+      for (const part of parts) {
+        seen.add(part.id);
+        entries.push({ id: part.id, name: part.name, deleted: false });
+      }
+      for (const item of historyMeasurements) {
+        if (item.partId && !seen.has(item.partId)) {
+          seen.add(item.partId);
+          entries.push({
+            id: item.partId,
+            name: item.partName ? t("{0} (smazaný díl)", item.partName) : t("Smazaný díl"),
+            deleted: true
+          });
+        }
+      }
+      return entries;
+    }
+
     function renderHistoryPartOptions() {
       const historySelect = document.querySelector("#history-part-select");
       const analysisSelect = document.querySelector("#analysis-part-select");
+      const partEntries = availableHistoryParts();
       for (const [select, previous] of [[historySelect, historyPartFilter], [analysisSelect, analysisPartFilter]]) {
         select.replaceChildren();
         const allOption = document.createElement("option");
         allOption.value = "";
         allOption.textContent = t("Všechny díly");
         select.append(allOption);
-        for (const part of parts) {
+        for (const part of partEntries) {
           const option = document.createElement("option");
           option.value = part.id;
           option.textContent = part.name;
           select.append(option);
         }
-        select.value = parts.some((part) => part.id === previous) ? previous : "";
+        select.value = partEntries.some((part) => part.id === previous) ? previous : "";
       }
       historyPartFilter = historySelect.value;
       analysisPartFilter = analysisSelect.value;
     }
 
+    function filteredHistoryItems() {
+      const query = historySearchQuery.trim().toLocaleLowerCase();
+      return historyMeasurements.filter((item) => {
+        if (historyPartFilter && item.partId !== historyPartFilter) {
+          return false;
+        }
+        if (historyStatusFilter === "ok" && !item.allOk) {
+          return false;
+        }
+        if (historyStatusFilter === "nok" && item.allOk) {
+          return false;
+        }
+        if (query) {
+          const haystack = `${item.serialNumber || ""} ${item.operator || ""} ${item.partName || ""}`.toLocaleLowerCase();
+          if (!haystack.includes(query)) {
+            return false;
+          }
+        }
+        return true;
+      });
+    }
+
     function renderHistoryList() {
       const list = document.querySelector("#history-measurement-list");
+      const loadMoreButton = document.querySelector("#history-load-more");
       list.replaceChildren();
-      const items = historyMeasurements.filter((item) => !historyPartFilter || item.partId === historyPartFilter);
+      const items = filteredHistoryItems();
       if (items.length === 0) {
         const empty = document.createElement("p");
         empty.className = "hint";
-        empty.textContent = t("Žádná uložená měření pro vybraný díl.");
+        empty.textContent = t("Žádná uložená měření pro vybraný filtr.");
         list.append(empty);
+        if (loadMoreButton) loadMoreButton.hidden = true;
         return;
       }
+      const visible = items.slice(0, historyVisibleLimit);
       const fragment = document.createDocumentFragment();
-      for (const item of items) {
+      for (const item of visible) {
         const wrapper = document.createElement("div");
         wrapper.className = "history-item-wrap";
         wrapper.setAttribute("role", "listitem");
@@ -195,6 +249,13 @@
         fragment.append(wrapper);
       }
       list.append(fragment);
+      if (loadMoreButton) {
+        const remaining = items.length - visible.length;
+        loadMoreButton.hidden = remaining <= 0;
+        if (remaining > 0) {
+          loadMoreButton.textContent = t("Zobrazit další ({0} zbývá)", remaining);
+        }
+      }
     }
 
     async function loadRecordForItem(item, localArchiveCache = null) {
@@ -382,11 +443,26 @@
     });
     document.querySelector("#history-part-select").addEventListener("change", (event) => {
       historyPartFilter = event.target.value;
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
       renderHistoryList();
     });
-    document.querySelector("#analysis-part-select").addEventListener("change", (event) => {
+    document.querySelector("#history-search")?.addEventListener("input", (event) => {
+      historySearchQuery = event.target.value;
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
+      renderHistoryList();
+    });
+    document.querySelector("#history-status-filter")?.addEventListener("change", (event) => {
+      historyStatusFilter = event.target.value;
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
+      renderHistoryList();
+    });
+    document.querySelector("#history-load-more")?.addEventListener("click", () => {
+      historyVisibleLimit += HISTORY_PAGE_SIZE;
+      renderHistoryList();
+    });
+    document.querySelector("#analysis-part-select").addEventListener("change", async (event) => {
       analysisPartFilter = event.target.value;
-      renderAnalysisCharacteristicOptions();
+      await renderAnalysisCharacteristicOptions();
       renderAnalysis();
     });
     document.querySelector("#analysis-characteristic-select").addEventListener("change", (event) => {
@@ -394,17 +470,41 @@
       renderAnalysis();
     });
 
+    let archivedPartCharacteristics = [];
+
     function analysisSelectedPart() {
-      return parts.find((part) => part.id === analysisPartFilter) || null;
+      const livePart = parts.find((part) => part.id === analysisPartFilter);
+      if (livePart) {
+        return livePart;
+      }
+      if (analysisPartFilter && archivedPartCharacteristics.length > 0) {
+        return { id: analysisPartFilter, characteristics: archivedPartCharacteristics };
+      }
+      return null;
     }
 
     function characteristicKey(characteristic, index) {
       return `${index}:${characteristic.number || ""}`;
     }
 
-    function renderAnalysisCharacteristicOptions() {
+    async function renderAnalysisCharacteristicOptions() {
       const select = document.querySelector("#analysis-characteristic-select");
-      const part = analysisSelectedPart();
+      archivedPartCharacteristics = [];
+      let part = parts.find((entry) => entry.id === analysisPartFilter) || null;
+      if (!part && analysisPartFilter) {
+        const latestItem = historyMeasurements.find((item) => item.partId === analysisPartFilter);
+        if (latestItem) {
+          try {
+            const latestRecord = await loadRecordForItem(latestItem);
+            if (latestRecord && Array.isArray(latestRecord.characteristics)) {
+              archivedPartCharacteristics = latestRecord.characteristics;
+              part = { id: analysisPartFilter, characteristics: archivedPartCharacteristics };
+            }
+          } catch {
+            // Nečitelný archivní záznam přeskočíme.
+          }
+        }
+      }
       select.replaceChildren();
       if (!part || part.characteristics.length === 0) {
         analysisCharacteristicKey = "";
@@ -432,13 +532,55 @@
       return loaded.filter(Boolean);
     }
 
+    function computeSpcMetrics(values, lower, upper) {
+      const n = values.length;
+      if (n === 0) {
+        return null;
+      }
+      let min = Infinity;
+      let max = -Infinity;
+      let sum = 0;
+      for (const value of values) {
+        if (value < min) min = value;
+        if (value > max) max = value;
+        sum += value;
+      }
+      const average = sum / n;
+      let stdDev = null;
+      let cp = null;
+      let cpk = null;
+      if (n >= 2) {
+        let sumSq = 0;
+        for (const value of values) {
+          const diff = value - average;
+          sumSq += diff * diff;
+        }
+        stdDev = Math.sqrt(sumSq / (n - 1));
+        if (stdDev > 0) {
+          const hasLower = Number.isFinite(lower);
+          const hasUpper = Number.isFinite(upper);
+          if (hasLower && hasUpper && upper > lower) {
+            cp = (upper - lower) / (6 * stdDev);
+            cpk = Math.min((upper - average) / (3 * stdDev), (average - lower) / (3 * stdDev));
+          } else if (hasUpper) {
+            cpk = (upper - average) / (3 * stdDev);
+          } else if (hasLower) {
+            cpk = (average - lower) / (3 * stdDev);
+          }
+        }
+      }
+      return { n, min, max, average, stdDev, cp, cpk };
+    }
+
     async function renderAnalysis() {
+      const token = ++analysisRequestToken;
       const status = document.querySelector("#analysis-status");
       const stats = document.querySelector("#analysis-stats");
       const canvas = document.querySelector("#analysis-chart");
       stats.replaceChildren();
       const part = analysisSelectedPart();
       if (!part) {
+        lastAnalysisRender = { characteristic: null, points: [], limits: {} };
         status.textContent = t("Pro analýzu nejprve založte díl a vyberte ho výše.");
         drawAnalysisChart(canvas, null, [], {});
         return;
@@ -447,6 +589,7 @@
       const resolvedIndex = characteristicIndex >= 0 ? characteristicIndex : 0;
       const characteristic = part.characteristics[resolvedIndex] || null;
       if (!characteristic) {
+        lastAnalysisRender = { characteristic: null, points: [], limits: {} };
         status.textContent = t("Díl nemá žádnou měřenou charakteristiku.");
         drawAnalysisChart(canvas, null, [], {});
         return;
@@ -455,11 +598,15 @@
         .filter((item) => item.partId === part.id)
         .sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
       if (items.length === 0) {
+        lastAnalysisRender = { characteristic, points: [], limits: {} };
         status.textContent = t("Pro vybraný díl zatím nejsou uložená žádná měření.");
         drawAnalysisChart(canvas, characteristic, [], {});
         return;
       }
       const records = await loadRecordsForItems(items);
+      if (token !== analysisRequestToken) {
+        return;
+      }
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
       const points = [];
       for (const record of records) {
@@ -508,36 +655,43 @@
       if (binary) {
         const okCount = points.filter((point) => point.ok).length;
         stats.textContent = t("Binární charakteristika: vyhovuje {0} z {1} měření.", okCount, points.length);
-        status.textContent = "";
+        status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
+        lastAnalysisRender = { characteristic, points, limits };
         drawAnalysisChart(canvas, characteristic, points, limits);
         return;
       }
       if (points.length === 0) {
         status.textContent = t("Pro tuto charakteristiku nejsou žádné numerické hodnoty.");
+        lastAnalysisRender = { characteristic, points: [], limits };
         drawAnalysisChart(canvas, characteristic, [], limits);
         return;
       }
-      let min = Infinity;
-      let max = -Infinity;
-      let sum = 0;
-      let okCount = 0;
-      for (const point of points) {
-        if (point.value < min) min = point.value;
-        if (point.value > max) max = point.value;
-        sum += point.value;
-        if (point.ok) okCount += 1;
+      const values = points.map((point) => point.value);
+      const metrics = computeSpcMetrics(values, limits.lower, limits.upper);
+      const okCount = points.filter((point) => point.ok).length;
+      const summaryParts = [
+        t(
+          "Počet měření {0}: minimum {1}, maximum {2}, průměr {3}, vyhovuje {4} z {5}.",
+          metrics.n,
+          formatHistoryNumber(metrics.min),
+          formatHistoryNumber(metrics.max),
+          formatHistoryNumber(metrics.average),
+          okCount,
+          metrics.n
+        )
+      ];
+      if (metrics.stdDev !== null) {
+        summaryParts.push(t("Sm. odchylka s = {0}", formatHistoryNumber(Number(metrics.stdDev.toFixed(4)))));
       }
-      const average = sum / points.length;
-      stats.textContent = t(
-        "Počet měření {0}: minimum {1}, maximum {2}, průměr {3}, vyhovuje {4} z {5}.",
-        points.length,
-        formatHistoryNumber(min),
-        formatHistoryNumber(max),
-        formatHistoryNumber(average),
-        okCount,
-        points.length
-      );
-      status.textContent = "";
+      if (metrics.cp !== null) {
+        summaryParts.push(`Cp = ${formatHistoryNumber(Number(metrics.cp.toFixed(2)))}`);
+      }
+      if (metrics.cpk !== null) {
+        summaryParts.push(`Cpk = ${formatHistoryNumber(Number(metrics.cpk.toFixed(2)))}`);
+      }
+      stats.textContent = summaryParts.join(" · ");
+      status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
+      lastAnalysisRender = { characteristic, points, limits };
       drawAnalysisChart(canvas, characteristic, points, limits);
     }
 
@@ -706,8 +860,12 @@
     }
 
     window.addEventListener("resize", () => {
-      if (!historyPage.hidden && historyTab === "analysis") {
-        renderAnalysis();
+      if (!historyPage.hidden && historyTab === "analysis" && lastAnalysisRender) {
+        window.cancelAnimationFrame(analysisResizeFrame);
+        analysisResizeFrame = window.requestAnimationFrame(() => {
+          const canvas = document.querySelector("#analysis-chart");
+          drawAnalysisChart(canvas, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits);
+        });
       }
     });
 
@@ -716,6 +874,9 @@
     });
     document.querySelector("#toggle-theme").addEventListener("click", () => {
       applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
+      if (!historyPage.hidden && historyTab === "analysis" && lastAnalysisRender) {
+        drawAnalysisChart(document.querySelector("#analysis-chart"), lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits);
+      }
       showSettingsSaveToast(document.body.dataset.theme === "dark"
         ? t("Tmavý režim byl zapnut.")
         : t("Světlý režim byl zapnut."));

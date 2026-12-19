@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self';">
   <title>PlanCheck</title>
   <style>
     :root {
@@ -1992,11 +1993,28 @@
         </div>
       </div>
       <section id="history-list-panel" class="settings-panel">
-        <div class="field">
-          <label for="history-part-select" data-i18n="part">Díl</label>
-          <select id="history-part-select"></select>
+        <div class="header-grid">
+          <div class="field">
+            <label for="history-part-select" data-i18n="part">Díl</label>
+            <select id="history-part-select"></select>
+          </div>
+          <div class="field">
+            <label for="history-search">Hledat (sériové č., obsluha, díl)</label>
+            <input id="history-search" type="search" autocomplete="off" placeholder="Zadejte sériové číslo nebo obsluhu…">
+          </div>
+          <div class="field">
+            <label for="history-status-filter">Výsledek</label>
+            <select id="history-status-filter">
+              <option value="all">Vše</option>
+              <option value="ok">Pouze OK</option>
+              <option value="nok">Pouze NOK</option>
+            </select>
+          </div>
         </div>
         <div id="history-measurement-list" class="history-measurement-list" role="list"></div>
+        <div class="settings-toolbar">
+          <button id="history-load-more" class="secondary" type="button" hidden>Zobrazit další</button>
+        </div>
         <p id="history-status" class="hint" role="status" aria-live="polite"></p>
       </section>
       <section id="history-analysis-panel" class="settings-panel" hidden>

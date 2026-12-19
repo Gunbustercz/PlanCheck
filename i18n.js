@@ -605,7 +605,21 @@
     "Numerická klávesnice": "Numeric keypad",
     "Změnit znaménko": "Toggle sign",
     "Skrýt klávesnici": "Hide keypad",
-    "Aktualizaci se nepodařilo spustit: {0}": "The update could not be started: {0}"
+    "Aktualizaci se nepodařilo spustit: {0}": "The update could not be started: {0}",
+    "Kód hlavičky {0} nesmí obsahovat index {i}.": "Header code {0} must not contain index {i}.",
+    "{0} (smazaný díl)": "{0} (deleted part)",
+    "Smazaný díl": "Deleted part",
+    "Žádná uložená měření pro vybraný filtr.": "No stored measurements match the selected filter.",
+    "Zobrazit další ({0} zbývá)": "Show more ({0} remaining)",
+    "Zobrazeno posledních 200 z {0} měření.": "Showing the last 200 of {0} measurements.",
+    "Sm. odchylka s = {0}": "Std. dev. s = {0}",
+    "Hledat (sériové č., obsluha, díl)": "Search (serial no., operator, part)",
+    "Zadejte sériové číslo nebo obsluhu…": "Enter serial number or operator…",
+    "Výsledek": "Result",
+    "Vše": "All",
+    "Pouze OK": "OK only",
+    "Pouze NOK": "NOK only",
+    "Zobrazit další": "Show more"
   };
 
   function getLanguage() {

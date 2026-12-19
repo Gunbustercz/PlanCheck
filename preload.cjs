@@ -1,5 +1,14 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+function subscribe(channel, callback) {
+  if (typeof callback !== "function") {
+    return () => {};
+  }
+  const listener = (_event, ...args) => callback(...args);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
 contextBridge.exposeInMainWorld("electronAPI", {
   getDirectory: (kind) => ipcRenderer.invoke("directory:get", kind),
   selectDirectory: (kind, defaultPath) => ipcRenderer.invoke("directory:select", kind, defaultPath),
@@ -18,11 +27,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
   downloadUpdate: () => ipcRenderer.invoke("updates:download"),
   installUpdate: () => ipcRenderer.invoke("updates:install"),
   downloadPortableUpdate: (latestVersion) => ipcRenderer.invoke("updates:portable", latestVersion),
-  onUpdateAvailable: (callback) => ipcRenderer.on("updates:available", (_event, version) => callback(version)),
-  onUpdateNone: (callback) => ipcRenderer.on("updates:none", (_event, version) => callback(version)),
-  onUpdateProgress: (callback) => ipcRenderer.on("updates:progress", (_event, progress) => callback(progress)),
-  onUpdateDownloaded: (callback) => ipcRenderer.on("updates:downloaded", () => callback()),
-  onUpdateError: (callback) => ipcRenderer.on("updates:error", (_event, message) => callback(message)),
+  onUpdateAvailable: (callback) => subscribe("updates:available", (version) => callback(version)),
+  onUpdateNone: (callback) => subscribe("updates:none", (version) => callback(version)),
+  onUpdateProgress: (callback) => subscribe("updates:progress", (progress) => callback(progress)),
+  onUpdateDownloaded: (callback) => subscribe("updates:downloaded", () => callback()),
+  onUpdateError: (callback) => subscribe("updates:error", (message) => callback(message)),
   getMeasurementsDirectory: () => ipcRenderer.invoke("measurements:directory"),
   saveMeasurement: (record) => ipcRenderer.invoke("measurements:save", record),
   listMeasurements: () => ipcRenderer.invoke("measurements:list"),
