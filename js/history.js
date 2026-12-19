@@ -171,10 +171,12 @@
       }
       const fragment = document.createDocumentFragment();
       for (const item of items) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "history-item-wrap";
+        wrapper.setAttribute("role", "listitem");
         const button = document.createElement("button");
         button.type = "button";
         button.className = "history-item";
-        button.setAttribute("role", "listitem");
         const date = document.createElement("span");
         date.className = "history-item-date";
         date.textContent = formatHistoryDate(item.savedAt);
@@ -189,7 +191,8 @@
         badge.textContent = item.allOk ? "OK" : "NOK";
         button.append(date, serial, operator, badge);
         button.addEventListener("click", () => openMeasurementDetail(item));
-        fragment.append(button);
+        wrapper.append(button);
+        fragment.append(wrapper);
       }
       list.append(fragment);
     }
@@ -217,7 +220,7 @@
         detailRecord = record;
         detailSource = item;
         renderMeasurementDetail(record);
-        document.querySelector("#measurement-detail-modal").hidden = false;
+        openAppModal(document.querySelector("#measurement-detail-modal"), document.querySelector("#close-measurement-detail"));
       } catch (error) {
         status.className = "hint error";
         status.textContent = t("Měření se nepodařilo otevřít: {0}", error.message);
@@ -285,7 +288,7 @@
     }
 
     document.querySelector("#close-measurement-detail").addEventListener("click", () => {
-      document.querySelector("#measurement-detail-modal").hidden = true;
+      closeAppModal(document.querySelector("#measurement-detail-modal"));
     });
     document.querySelector("#create-pdf-from-history").addEventListener("click", async () => {
       const detailStatus = document.querySelector("#measurement-detail-status");
@@ -353,7 +356,7 @@
         } else {
           await window.electronAPI.deleteMeasurement(detailSource.file);
         }
-        document.querySelector("#measurement-detail-modal").hidden = true;
+        closeAppModal(document.querySelector("#measurement-detail-modal"));
         detailRecord = null;
         detailSource = null;
         await refreshHistoryPage();
@@ -709,8 +712,7 @@
     });
 
     document.querySelector("#close-about").addEventListener("click", () => {
-      document.querySelector("#about-modal").hidden = true;
-      document.querySelector("#show-about").focus();
+      closeAppModal(document.querySelector("#about-modal"));
     });
     document.querySelector("#toggle-theme").addEventListener("click", () => {
       applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");

@@ -648,12 +648,11 @@
     document.querySelector("#show-settings").addEventListener("click", () => setPage("settings"));
     document.querySelector("#show-history").addEventListener("click", () => setPage("history"));
     document.querySelector("#show-pdf-preview").addEventListener("click", () => {
-      document.querySelector("#pdf-preview-modal").hidden = false;
+      openAppModal(document.querySelector("#pdf-preview-modal"), document.querySelector("#close-pdf-preview"));
       refreshMainPdfPreview();
     });
     document.querySelectorAll("#show-about, #footer-about").forEach((button) => button.addEventListener("click", () => {
-      document.querySelector("#about-modal").hidden = false;
-      document.querySelector("#close-about").focus();
+      openAppModal(document.querySelector("#about-modal"), document.querySelector("#close-about"));
       const license = document.querySelector("#about-license");
       if (!license.textContent) {
         if (window.electronAPI?.readDocumentation) {
@@ -714,12 +713,18 @@
         if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?", result.version))) {
           updateStatus.textContent = t("Stahuji portable aktualizaci…");
           if (window.electronAPI?.onUpdateProgress) {
-            openUpdateModal(t("Stahování portable aktualizace {0}…", result.version));
+            openUpdateModal(t("Stahování portable aktualizace {0}…", result.version), { portable: true });
             setUpdateProgress({ percent: 0, transferred: 0, total: 0 });
-            downloadUpdateButton.hidden = true;
-            installUpdateButton.hidden = true;
           }
-          await window.electronAPI.downloadPortableUpdate(result.version);
+          try {
+            await window.electronAPI.downloadPortableUpdate(result.version);
+          } catch (downloadError) {
+            portableUpdateInProgress = false;
+            if (!updateModal.hidden) {
+              updateModalMessage.textContent = t("Aktualizaci se nepodařilo stáhnout: {0}", downloadError.message);
+            }
+            throw downloadError;
+          }
         }
       } catch (error) {
         updateStatus.className = "hint error";

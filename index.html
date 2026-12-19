@@ -155,22 +155,18 @@
     }
 
     .measurement-spec strong { color: #17212b; }
-    .tolerance-status { grid-column: 1 / -1; min-height: 1.3em; margin: 0; font-size: .85rem; font-weight: 700; }
-    .tolerance-status.pass { color: #176b3a; }
-    .tolerance-status.fail { color: #a32121; }
-    .tolerance-status.pass::before,
-    .tolerance-status.fail::before {
-      display: inline-block;
+    .tolerance-status { grid-column: 1 / -1; justify-self: start; min-height: 1.8em; margin: 0; font-size: .85rem; font-weight: 700; display: inline-flex; align-items: center; }
+    .tolerance-status.pass,
+    .tolerance-status.fail {
       min-width: 58px;
-      margin-right: 8px;
-      padding: 5px 10px;
+      padding: 4px 12px;
       border-radius: 999px;
-      text-align: center;
+      justify-content: center;
       color: #fff;
       letter-spacing: .04em;
     }
-    .tolerance-status.pass::before { content: "OK"; background: #176b3a; }
-    .tolerance-status.fail::before { content: "NOK"; background: #a32121; }
+    .tolerance-status.pass { background: #176b3a; }
+    .tolerance-status.fail { background: #a32121; }
     .required-field label::after { content: " *"; color: #a32121; }
     .required-hint { margin: 0; color: #526170; font-size: .82rem; }
 
@@ -1447,6 +1443,52 @@
       body[data-theme="dark"] .keypad-enter:active { background: #1c71d8; }
       body[data-theme="dark"] .toggle-field input.switch:checked { background: #3584e4; }
     }
+    /* Kontrast, tmavý režim, responzivita a přístupnost */
+    .hint, .intro, .measurement-spec, .current-part-label, .report-title p { color: #4a6176; }
+    .toolbar { flex-wrap: wrap; }
+    .pdf-guide-list { margin: 10px 0 4px; padding-left: 20px; display: grid; gap: 6px; }
+    .pdf-guide-list a { color: #164b78; font-weight: 600; text-decoration: none; }
+    .pdf-guide-list a:hover { text-decoration: underline; }
+    .tolerance-status.pass { color: #fff; background: #176b3a; }
+    .tolerance-status.fail { color: #fff; background: #a32121; }
+    .history-item-wrap { width: 100%; }
+    .history-item-wrap > .history-item { width: 100%; }
+    #measurement-page.keypad-open #measurement-form { padding-bottom: 320px; }
+    .keypad-sign { font-size: 1.25rem; font-weight: 600; }
+    .keypad-close { font-size: 1.15rem; font-weight: 600; }
+    body[data-theme="dark"] .header-section,
+    body[data-theme="dark"] details.header-section.dfq-fold { background: #203244; border-color: #466079; color: #f3f7fb; }
+    body[data-theme="dark"] .about-details strong,
+    body[data-theme="dark"] .report-title .hero-kicker,
+    body[data-theme="dark"] .link-button,
+    body[data-theme="dark"] .pdf-guide-list a { color: #8fc4ef; }
+    body[data-theme="dark"] .link-button:hover { color: #b8dcf8; background: rgba(143, 196, 239, 0.14); }
+    body[data-theme="dark"] .app-footer { color: #a9bccb; border-top-color: #314355; }
+    body[data-theme="dark"] .required-field label::after { color: #ff9aa3; }
+    body[data-theme="dark"] .kofi-donate-link:focus-visible { outline-color: #7eaddb; }
+    body[data-theme="dark"] .settings-note,
+    body[data-theme="dark"] .placeholder-table-wrap,
+    body[data-theme="dark"] .placeholder-table th,
+    body[data-theme="dark"] .placeholder-table td,
+    body[data-theme="dark"] .preview-dialog-header { border-color: #466079; }
+    body[data-theme="dark"] .pdf-preview-pages { background: #142230; border-color: #466079; }
+    body[data-theme="dark"] .tolerance-status.pass { color: #fff; background: #176b3a; }
+    body[data-theme="dark"] .tolerance-status.fail { color: #fff; background: #a32121; }
+    body[data-theme="dark"] .history-item { background: #203244; border-color: #466079; color: #f3f7fb; }
+    body[data-theme="dark"] .history-item:hover { background: #294056; border-color: #75a9d5; }
+    body[data-theme="dark"] .report-title p { color: #cbd6e0; }
+    @media (max-width: 980px) {
+      .setting-row,
+      .characteristic-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .history-item { grid-template-columns: 1fr auto; gap: 6px 12px; }
+    }
+    @media (max-height: 720px) {
+      .report-heading { min-height: 112px; padding: 14px 20px; }
+      .report-title h1 { font-size: 1.5rem; }
+      .hero-graphic { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -1652,22 +1694,24 @@
           <button type="submit">Potvrdit výsledky</button>
         </div>
       </form>
-      <div id="touch-keypad" class="touch-keypad" hidden>
+      <div id="touch-keypad" class="touch-keypad" role="group" aria-label="Numerická klávesnice" hidden>
         <div class="keypad-grid">
           <button type="button" class="keypad-key" data-key="1">1</button>
           <button type="button" class="keypad-key" data-key="2">2</button>
           <button type="button" class="keypad-key" data-key="3">3</button>
+          <button type="button" class="keypad-key keypad-backspace" data-key="backspace" aria-label="Smazat znak">⌫</button>
           <button type="button" class="keypad-key" data-key="4">4</button>
           <button type="button" class="keypad-key" data-key="5">5</button>
           <button type="button" class="keypad-key" data-key="6">6</button>
+          <button type="button" class="keypad-key keypad-clear" data-key="clear" aria-label="Vymazat hodnotu" style="grid-column: span 1;">C</button>
           <button type="button" class="keypad-key" data-key="7">7</button>
           <button type="button" class="keypad-key" data-key="8">8</button>
           <button type="button" class="keypad-key" data-key="9">9</button>
+          <button type="button" class="keypad-key keypad-sign" data-key="sign" aria-label="Změnit znaménko">±</button>
           <button type="button" class="keypad-key keypad-comma" data-key="," aria-label="Desetinná čárka">,</button>
           <button type="button" class="keypad-key" data-key="0">0</button>
-          <button type="button" class="keypad-key keypad-backspace" data-key="backspace" aria-label="Smazat znak">⌫</button>
-          <button type="button" class="keypad-key keypad-clear" data-key="clear" aria-label="Vymazat hodnotu">C</button>
-          <button type="button" class="keypad-key keypad-enter" data-key="enter" aria-label="Další charakteristika">↵ Další</button>
+          <button type="button" class="keypad-key keypad-close" data-key="close" aria-label="Skrýt klávesnici">✕</button>
+          <button type="button" class="keypad-key keypad-enter" data-key="enter" aria-label="Další charakteristika" style="grid-column: span 1;">↵ Další</button>
         </div>
       </div>
     </section>

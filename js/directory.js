@@ -249,8 +249,8 @@
         return;
       }
       statusElement.className = `tolerance-status ${passes ? "pass" : "fail"}`;
-      statusElement.textContent = "";
-      statusElement.setAttribute("aria-label", passes ? "OK" : "NOK");
+      statusElement.textContent = passes ? "OK" : "NOK";
+      statusElement.removeAttribute("aria-label");
     }
 
     function formatTimestamp(date) {

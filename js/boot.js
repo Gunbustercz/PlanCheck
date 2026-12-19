@@ -14,8 +14,18 @@
       button.title = label;
       button.setAttribute("aria-label", label);
       button.addEventListener("click", () => {
-        // Rozepsané měření se při přepnutí jazyka zachová.
+        const activePage = !document.querySelector("#settings-page").hidden
+          ? "settings"
+          : !document.querySelector("#history-page").hidden
+            ? "history"
+            : "measurement";
+        const activeSettingsTab = document.querySelector('[data-settings-tab][aria-pressed="true"]')?.dataset.settingsTab || "parts";
+        const activeHistoryTab = document.querySelector('[data-history-tab][aria-pressed="true"]')?.dataset.historyTab || "list";
+        // Rozepsané měření i aktuální stránka se při přepnutí jazyka zachovají.
         sessionStorage.setItem(LANGUAGE_DRAFT_KEY, JSON.stringify({
+          page: activePage,
+          settingsTab: activeSettingsTab,
+          historyTab: activeHistoryTab,
           operator: document.querySelector("#operator").value,
           serialNumber: document.querySelector("#serial-number").value,
           values: [...document.querySelectorAll('#measurements [name^="value-"]')].map((input) => input.value)
@@ -43,10 +53,88 @@
           input.dispatchEvent(new Event("input", { bubbles: true }));
         });
         document.querySelector("#serial-number").dispatchEvent(new Event("input", { bubbles: true }));
+        if (draft.page && typeof setPage === "function" && draft.page !== "measurement") {
+          setPage(draft.page);
+          if (draft.page === "settings" && draft.settingsTab && typeof showSettingsTab === "function") {
+            showSettingsTab(draft.settingsTab);
+          } else if (draft.page === "history" && draft.historyTab) {
+            document.querySelector(`[data-history-tab="${draft.historyTab}"]`)?.click();
+          }
+        }
       } catch {
         // Poškozený koncept se ignoruje.
       }
     }
+
+    const modalTriggerMap = new WeakMap();
+    const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+    function getOpenAppModals() {
+      return [...document.querySelectorAll(".preview-modal")].filter((modal) => !modal.hidden);
+    }
+
+    function openAppModal(modal, initialFocus = null) {
+      if (!modal) return;
+      if (modal.hidden && document.activeElement && document.activeElement !== document.body) {
+        modalTriggerMap.set(modal, document.activeElement);
+      }
+      modal.hidden = false;
+      const target = initialFocus || modal.querySelector(FOCUSABLE_SELECTOR);
+      if (target && typeof target.focus === "function") {
+        target.focus();
+      }
+    }
+
+    function closeAppModal(modal) {
+      if (!modal || modal.hidden) return;
+      modal.hidden = true;
+      const trigger = modalTriggerMap.get(modal);
+      modalTriggerMap.delete(modal);
+      if (trigger && trigger.isConnected && typeof trigger.focus === "function") {
+        trigger.focus();
+      }
+    }
+
+    document.addEventListener("keydown", (event) => {
+      const openModals = getOpenAppModals();
+      if (openModals.length === 0) return;
+      const activeModal = openModals[openModals.length - 1];
+      if (event.key === "Escape") {
+        event.preventDefault();
+        const closeButton = activeModal.querySelector(".preview-dialog-header button");
+        if (closeButton) {
+          closeButton.click();
+        } else {
+          closeAppModal(activeModal);
+        }
+        return;
+      }
+      if (event.key === "Tab") {
+        const focusable = [...activeModal.querySelectorAll(FOCUSABLE_SELECTOR)]
+          .filter((el) => !el.hidden && el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
+    document.addEventListener("click", (event) => {
+      if (event.target.classList?.contains("preview-modal") && !event.target.hidden) {
+        const closeButton = event.target.querySelector(".preview-dialog-header button");
+        if (closeButton) {
+          closeButton.click();
+        } else {
+          closeAppModal(event.target);
+        }
+      }
+    });
 
     const form = document.querySelector("#measurement-form");
     const measurements = document.querySelector("#measurements");
@@ -152,9 +240,11 @@
       if (!touchOn || !keypadTargetInput || !keypadTargetInput.isConnected) {
         touchKeypad.hidden = true;
         keypadTargetInput = null;
+        measurementPage.classList?.remove("keypad-open");
         return;
       }
       touchKeypad.hidden = false;
+      measurementPage.classList?.add("keypad-open");
     }
 
     function setTouchMode(enabled, persist = true) {
@@ -171,6 +261,11 @@
       measurementPage.dataset.touchMode = enabled ? "on" : "off";
       touchModeButton.setAttribute("aria-pressed", String(enabled));
       touchModeButton.querySelector("span").textContent = enabled ? t("Zapnuto") : t("Vypnuto");
+      if (typeof measurements !== "undefined" && measurements?.querySelectorAll) {
+        measurements.querySelectorAll('input[name^="value-"]').forEach((input) => {
+          input.inputMode = enabled ? "none" : "decimal";
+        });
+      }
       if (typeof updateKeypadVisibility === "function") {
         updateKeypadVisibility();
       }
@@ -184,23 +279,73 @@
       const currentPosition = valueInputs.indexOf(currentInput);
       if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
         valueInputs[currentPosition + 1].focus();
+        return true;
       }
+      return false;
     }
 
     function handleKeypadInput(key) {
       if (!keypadTargetInput) return;
-      if (key === "backspace") {
-        keypadTargetInput.value = keypadTargetInput.value.slice(0, -1);
-      } else if (key === "clear") {
-        keypadTargetInput.value = "";
-      } else if (key === "enter") {
-        moveToNextMeasurementField(keypadTargetInput);
+      if (key === "close") {
+        const input = keypadTargetInput;
+        keypadTargetInput = null;
+        updateKeypadVisibility();
+        input.blur();
         return;
-      } else {
-        keypadTargetInput.value += key;
       }
+      if (key === "enter") {
+        if (!moveToNextMeasurementField(keypadTargetInput)) {
+          keypadTargetInput = null;
+          updateKeypadVisibility();
+          form.querySelector('button[type="submit"]')?.focus();
+        }
+        return;
+      }
+      const value = keypadTargetInput.value;
+      const start = typeof keypadTargetInput.selectionStart === "number" ? keypadTargetInput.selectionStart : value.length;
+      const end = typeof keypadTargetInput.selectionEnd === "number" ? keypadTargetInput.selectionEnd : value.length;
+      let nextValue = value;
+      let nextCursor = end;
+      if (key === "backspace") {
+        if (start !== end) {
+          nextValue = value.slice(0, start) + value.slice(end);
+          nextCursor = start;
+        } else if (start > 0) {
+          nextValue = value.slice(0, start - 1) + value.slice(start);
+          nextCursor = start - 1;
+        }
+      } else if (key === "clear") {
+        nextValue = "";
+        nextCursor = 0;
+      } else if (key === "sign") {
+        if (value.startsWith("-")) {
+          nextValue = value.slice(1);
+          nextCursor = Math.max(0, start - 1);
+        } else {
+          nextValue = `-${value}`;
+          nextCursor = start + 1;
+        }
+      } else if (key === "," || key === ".") {
+        const decimalSep = PlanCheckI18n.language === "en" ? "." : ",";
+        const remaining = value.slice(0, start) + value.slice(end);
+        if (/[,.]/.test(remaining)) {
+          keypadTargetInput.focus();
+          return;
+        }
+        nextValue = value.slice(0, start) + decimalSep + value.slice(end);
+        nextCursor = start + 1;
+      } else {
+        nextValue = value.slice(0, start) + key + value.slice(end);
+        nextCursor = start + key.length;
+      }
+      keypadTargetInput.value = nextValue;
       keypadTargetInput.dispatchEvent(new Event("input", { bubbles: true }));
       keypadTargetInput.focus();
+      try {
+        keypadTargetInput.setSelectionRange(nextCursor, nextCursor);
+      } catch {
+        // Některé typy vstupů nepodporují setSelectionRange.
+      }
     }
 
     touchKeypad.addEventListener("click", (event) => {

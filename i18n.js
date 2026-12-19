@@ -595,7 +595,17 @@
     "Opravdu odebrat charakteristiku „{0}“?": "Really remove characteristic “{0}”?",
     "charakteristika {0}": "characteristic {0}",
     "Zadejte hodnotu.": "Enter a value.",
-    "Upravit obsluhu": "Edit operator"
+    "Upravit obsluhu": "Edit operator",
+    "Školicí příručky (PDF)": "Training guides (PDF)",
+    "↵ Další": "↵ Next",
+    "Každé potvrzené měření se ukládá jako JSON do této složky. Výchozí umístění je": "Every confirmed measurement is saved as JSON into this folder. The default location is",
+    "Dokumenty/PlanCheck/measurements": "Documents/PlanCheck/measurements",
+    "uživatele, který aplikaci nainstaloval — do složky aplikace (např. Program Files) nelze zapisovat.": "of the user who installed the application — the application folder (e.g. Program Files) is not writable.",
+    "Historie a analýza měření": "Measurement history and analysis",
+    "Numerická klávesnice": "Numeric keypad",
+    "Změnit znaménko": "Toggle sign",
+    "Skrýt klávesnici": "Hide keypad",
+    "Aktualizaci se nepodařilo spustit: {0}": "The update could not be started: {0}"
   };
 
   function getLanguage() {
@@ -614,6 +624,16 @@
       return base;
     }
     return base.replace(/\{(\d+)\}/g, (match, index) => (Number(index) < args.length ? String(args[index]) : match));
+  }
+
+  function plural(count, csForms, enForms) {
+    const locale = language === "en" ? "en-GB" : "cs-CZ";
+    const category = typeof Intl !== "undefined" && Intl.PluralRules
+      ? new Intl.PluralRules(locale).select(count)
+      : (count === 1 ? "one" : "other");
+    const forms = language === "en" ? enForms : csForms;
+    const template = forms[category] ?? forms.other;
+    return template.replace(/\{0\}/g, String(count));
   }
 
   const ATTRIBUTES = ["title", "aria-label", "placeholder", "alt"];
@@ -663,6 +683,7 @@
     language,
     locale: language === "en" ? "en-GB" : "cs-CZ",
     t: translate,
+    plural,
     translateDocument,
     setLanguage
   };

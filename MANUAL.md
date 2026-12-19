@@ -82,7 +82,6 @@ V horní liště jsou kromě běžných funkcí dostupné:
 - **O aplikaci:** název aplikace, verze, autor a účel, licence GNU GPL v3, odkazy na zabalené školicí PDF příručky (CS/EN) a kontrola aktualizací.
 - **Podpořit vývoj na Ko-fi:** otevře stránku podpory v prohlížeči.
 - **Manuál:** tento návod otevřený přímo v aplikaci.
-- **Licence:** úplné znění GNU GPL v3 otevřené přímo v aplikaci.
 
 ## 4.3 Jazyk aplikace
 
@@ -100,7 +99,7 @@ Každé potvrzené měření se automaticky ukládá jako JSON soubor do archivu
 
 V části **Záloha** klikněte na **Stáhnout zálohu** a bezpečně uložte vytvořený JSON soubor. Záloha obsahuje díly, hlavičky, charakteristiky, tolerance, obsluhu, konfiguraci DFQ, hlavičku PDF, šablony názvů, vzhled aplikace, výchozí složku DFQ a přepínače generování souborů DFQ/PDF. Neobsahuje vytvořené soubory DFQ/PDF ani výběr cílových složek; po importu je znovu nastavte.
 
-Výchozí složka záloh je složka, kde je spouštěcí soubor aplikace. Lze ji změnit tlačítkem **Vybrat složku záloh**. Zvolenou cestu lze vrátit tlačítkem **Použít složku aplikace**.
+Výchozí složka záloh je **Dokumenty/PlanCheck/backups** (v portable verzi složka se spouštěcím souborem aplikace). Lze ji změnit tlačítkem **Vybrat složku záloh** a vrátit na výchozí tlačítkem **Použít složku aplikace**.
 
 Pro obnovu použijte **Importovat zálohu**. Před importem zkontrolujte, že vybíráte správný soubor; úplná záloha nahradí odpovídající uložené nastavení. Po importu znovu vyberte cílové složky.
 
@@ -126,7 +125,7 @@ Ve Windows otevřete **O aplikaci → Zkontrolovat aktualizace** a dostupnou akt
 
 ## 7. Licence
 
-Aplikace je distribuována pod licencí GNU GPL verze 3. Úplné znění licence je dostupné přímo v aplikaci pod tlačítkem **Licence**.
+Aplikace je distribuována pod licencí GNU GPL verze 3. Úplné znění licence je dostupné přímo v aplikaci v okně **O aplikaci → Licence GNU GPL v3**.
 
 ## 8. Praktické upozornění
 

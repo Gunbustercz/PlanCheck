@@ -400,7 +400,7 @@
             valueInput.append(option);
           }
         } else {
-          valueInput.inputMode = "decimal";
+          valueInput.inputMode = measurementPage?.dataset?.touchMode === "on" ? "none" : "decimal";
           valueInput.autocomplete = "off";
         }
         valueInput.required = true;

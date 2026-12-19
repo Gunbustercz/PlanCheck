@@ -6,7 +6,7 @@
       const content = document.querySelector("#documentation-content");
       title.textContent = kind === "license" ? t("Licence GNU GPL v3") : t("Uživatelský manuál");
       content.textContent = t("Načítání dokumentu…");
-      modal.hidden = false;
+      openAppModal(modal, document.querySelector("#close-documentation"));
       try {
         if (window.electronAPI?.readDocumentation) {
           content.textContent = await window.electronAPI.readDocumentation(kind);
@@ -15,7 +15,6 @@
           if (!response.ok) throw new Error(t("Dokument se nepodařilo načíst ({0}).", response.status));
           content.textContent = await response.text();
         }
-        document.querySelector("#close-documentation").focus();
       } catch (error) {
         content.textContent = error.message;
       }
@@ -32,22 +31,11 @@
       }
     }));
     document.querySelector("#close-documentation").addEventListener("click", () => {
-      document.querySelector("#documentation-modal").hidden = true;
+      closeAppModal(document.querySelector("#documentation-modal"));
     });
     document.querySelector("#close-pdf-preview").addEventListener("click", () => {
-      document.querySelector("#pdf-preview-modal").hidden = true;
+      closeAppModal(document.querySelector("#pdf-preview-modal"));
       clearPdfPreview(document.querySelector("#main-pdf-preview-pages"));
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !document.querySelector("#pdf-preview-modal").hidden) {
-        document.querySelector("#close-pdf-preview").click();
-      }
-      if (event.key === "Escape" && !document.querySelector("#about-modal").hidden) {
-        document.querySelector("#close-about").click();
-      }
-      if (event.key === "Escape" && !document.querySelector("#documentation-modal").hidden) {
-        document.querySelector("#close-documentation").click();
-      }
     });
 
     document.querySelector("#save-dfq-parent-path").addEventListener("click", () => {

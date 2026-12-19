@@ -82,7 +82,6 @@ In addition to the regular functions, the top bar offers:
 - **About:** application name, version, author and purpose, GNU GPL v3 license, links to the bundled training PDF guides (CS/EN) and update check.
 - **Support development on Ko-fi:** opens the support page in the browser.
 - **Manual:** this guide opened directly in the application.
-- **License:** the full GNU GPL v3 text opened directly in the application.
 
 ## 4.3 Application language
 
@@ -100,7 +99,7 @@ Every confirmed measurement is automatically saved as a JSON file into the measu
 
 In the **Backup** section, click **Download backup** and store the created JSON file safely. The backup contains the parts, headers, characteristics, tolerances, operators, the DFQ configuration, the PDF header, name templates, the application theme, the default DFQ folder and the DFQ/PDF generation switches. It does not contain created DFQ/PDF files or the selected target folders; set those again after importing.
 
-The default backup folder is the folder containing the application's executable file. You can change it with the **Select backup folder** button. Return to the chosen path with the **Use application folder** button.
+The default backup folder is **Documents/PlanCheck/backups** (or the application executable folder in the portable edition). You can change it with the **Select backup folder** button and restore the default with **Use application folder**.
 
 To restore, use **Import backup**. Before importing, check that you are selecting the correct file; a full backup replaces the corresponding saved settings. After importing, select the target folders again.
 
@@ -126,7 +125,7 @@ On Windows, open **About → Check for updates** and, when an update is availabl
 
 ## 7. License
 
-The application is distributed under the GNU GPL version 3 license. The full license text is available directly in the application under the **License** button.
+The application is distributed under the GNU GPL version 3 license. The full license text is available directly in the application under **About → GNU GPL v3 License**.
 
 ## 8. Practical notice
 
