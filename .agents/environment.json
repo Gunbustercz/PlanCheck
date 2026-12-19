@@ -1,0 +1,3 @@
+{
+  "install": "npm ci --no-audit --no-fund && node -e \"require('./node_modules/electron')\" && (python3 -c \"import reportlab\" 2>/dev/null || python3 -m pip install --no-input --break-system-packages reportlab || python3 -m pip install --no-input reportlab)"
+}
