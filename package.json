@@ -4,6 +4,7 @@
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "author": "Gunbustercz",
   "main": "main.cjs",
+  "desktopName": "PlanCheck.desktop",
   "private": true,
   "license": "GPL-3.0-only",
   "scripts": {
@@ -33,6 +34,7 @@
     ],
     "files": [
       "index.html",
+      "styles.css",
       "main.cjs",
       "preload.cjs",
       "portable-update.cjs",
@@ -71,6 +73,7 @@
       "icon": "app-icon.png",
       "category": "Utility",
       "maintainer": "Gunbustercz",
+      "syncDesktopName": true,
       "artifactName": "plancheck-linux-${version}.${ext}",
       "desktop": {
         "entry": {

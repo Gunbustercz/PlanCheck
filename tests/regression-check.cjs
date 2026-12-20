@@ -8,6 +8,7 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
 const readText = (filePath) => fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
 const html = readText(path.join(root, "index.html"));
+const stylesCss = readText(path.join(root, "styles.css"));
 const main = readText(path.join(root, "main.cjs"));
 const preload = readText(path.join(root, "preload.cjs"));
 const pkg = JSON.parse(readText(path.join(root, "package.json")));
@@ -58,7 +59,13 @@ function extractFunction(source, name) {
 
 // 1. Security & UI hardening checks
 assert.match(html, /http-equiv="Content-Security-Policy"/, "index.html musí obsahovat CSP hlavičku.");
-assert.match(html, /\.settings-save-toast\.visible\s*\{[^}]*pointer-events:\s*auto/, "Viditelný Undo toast musí mít pointer-events: auto.");
+assert.ok(!html.includes("'unsafe-inline'"), "CSP nesmí používat 'unsafe-inline'.");
+assert.match(html, /<link rel="stylesheet" href="styles\.css">/, "index.html musí načítat externí styles.css.");
+assert.ok(!html.includes("<style>"), "index.html nesmí obsahovat inline blok <style>.");
+assert.ok(pkg.build.files.includes("styles.css"), "styles.css musí být součástí balíku.");
+assert.equal(pkg.desktopName, "PlanCheck.desktop", "package.json musí definovat desktopName.");
+assert.equal(pkg.build.linux.syncDesktopName, true, "package.json musí mít linux.syncDesktopName: true.");
+assert.match(stylesCss, /\.settings-save-toast\.visible\s*\{[^}]*pointer-events:\s*auto/, "Viditelný Undo toast musí mít pointer-events: auto.");
 assert.match(html, /data-key="sign"/, "Dotyková klávesnice musí mít klávesu pro znaménko (±).");
 assert.match(html, /data-key="close"/, "Dotyková klávesnice musí mít tlačítko pro skrytí.");
 assert.match(main, /on\("will-navigate",\s*\(event,\s*url\)\s*=>\s*\{\s*if\s*\(url !== APP_INDEX_URL\)\s*\{\s*event\.preventDefault\(\);/, "Electron musí blokovat nechtěnou navigaci okna mimo index.html.");

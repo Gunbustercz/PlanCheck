@@ -209,6 +209,27 @@
       }
     });
 
+    const THEME_STORAGE_KEY = "plancheck-theme";
+    const LEGACY_THEME_STORAGE_KEY = "schlote-theme";
+
+    function loadSavedTheme() {
+      try {
+        const current = localStorage.getItem(THEME_STORAGE_KEY);
+        if (current === "dark" || current === "light") {
+          return current;
+        }
+        const legacy = localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+        if (legacy === "dark" || legacy === "light") {
+          localStorage.setItem(THEME_STORAGE_KEY, legacy);
+          localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
+          return legacy;
+        }
+      } catch {
+        // Ignorujeme nedostupné úložiště.
+      }
+      return "light";
+    }
+
     function applyTheme(theme) {
       const dark = theme === "dark";
       document.body.dataset.theme = dark ? "dark" : "light";
@@ -219,13 +240,13 @@
       button.setAttribute("aria-label", label);
       button.title = label;
       try {
-        localStorage.setItem("schlote-theme", dark ? "dark" : "light");
+        localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light");
       } catch {
         // Uložení motivu může selhat při plném nebo blokovaném úložišti.
       }
     }
 
-    applyTheme(localStorage.getItem("schlote-theme") === "dark" ? "dark" : "light");
+    applyTheme(loadSavedTheme());
     const directoryStatus = document.querySelector("#directory-status");
     const pdfDirectoryStatus = document.querySelector("#pdf-directory-status");
     const measurementPage = document.querySelector("#measurement-page");
