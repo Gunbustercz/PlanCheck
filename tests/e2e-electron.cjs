@@ -1,0 +1,276 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+if (!process.versions.electron) {
+  const electronBinary = require("electron");
+  const args = ["--no-sandbox", "--disable-gpu", __filename];
+  const result = spawnSync(electronBinary, args, {
+    stdio: "inherit",
+    env: { ...process.env, ELECTRON_ENABLE_LOGGING: "0" }
+  });
+  process.exit(result.status ?? 1);
+}
+
+const { app } = require("electron");
+const repoRoot = path.resolve(__dirname, "..");
+const tempBase = fs.mkdtempSync(path.join(os.tmpdir(), "plancheck-e2e-"));
+const tempUserData = path.join(tempBase, "userdata");
+const tempDocs = path.join(tempBase, "documents");
+fs.mkdirSync(tempUserData, { recursive: true });
+fs.mkdirSync(tempDocs, { recursive: true });
+
+app.disableHardwareAcceleration();
+app.setPath("userData", tempUserData);
+app.setPath("documents", tempDocs);
+
+const consoleErrors = [];
+let loadCount = 0;
+
+function cleanupAndExit(code) {
+  try {
+    fs.rmSync(tempBase, { recursive: true, force: true });
+  } catch {
+    // Dočasný adresář uklidí OS.
+  }
+  app.exit(code);
+}
+
+const safetyTimer = setTimeout(() => {
+  console.error("E2E timeout exceeded (45s). Console errors:", consoleErrors);
+  cleanupAndExit(1);
+}, 45000);
+safetyTimer.unref();
+
+let attachedMainWin = false;
+
+app.on("browser-window-created", (_event, win) => {
+  if (attachedMainWin) {
+    return;
+  }
+  attachedMainWin = true;
+  win.webContents.on("console-message", (details) => {
+    if (details.level === "error" || details.level === "warning") {
+      consoleErrors.push(`[${details.level}] ${details.message} (${details.sourceId}:${details.lineNumber})`);
+    }
+  });
+  win.webContents.on("did-fail-load", (_e, code, desc) => {
+    consoleErrors.push(`[did-fail-load] ${code} ${desc}`);
+  });
+  win.webContents.on("render-process-gone", (_e, details) => {
+    consoleErrors.push(`[render-process-gone] ${JSON.stringify(details)}`);
+  });
+
+  win.webContents.on("did-finish-load", async () => {
+    loadCount += 1;
+    try {
+      await new Promise((r) => setTimeout(r, 700));
+      if (loadCount === 1) {
+        const result1 = await win.webContents.executeJavaScript(`(async () => {
+          // 1. Verify external CSS, strict CSP, and core bridges
+          const styleLink = Boolean(document.querySelector('link[rel="stylesheet"][href="styles.css"]'));
+          const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") || "";
+          const strictCsp = csp.includes("style-src 'self'") && !csp.includes("'unsafe-inline'");
+          const bodyBg = getComputedStyle(document.body).backgroundColor;
+          const hasCore = Boolean(window.PlanCheckCore && typeof window.PlanCheckCore.buildHistoryCsv === "function");
+          const hasVectorPdf = Boolean(window.electronAPI && typeof window.electronAPI.renderVectorPdf === "function");
+
+          // 2. Seed two parts + one operator so we can exercise full measurement, scanner, PIN, vector PDF & SPC
+          const seededParts = [
+            {
+              id: "part-e2e-1",
+              name: "Hřídel E2E",
+              header: {
+                partName: "Hřídel E2E",
+                articleNumber: "ART-100",
+                drawingNumber: "DRW-100",
+                drawingRevision: "A",
+                drawingStatus: "Uvolněno",
+                operationSequence: "OP-10",
+                firstIssueDate: "2026-01-01",
+                changeDate: "",
+                revisionStatus: "0",
+                reportNumber: "PROT-1",
+                machineNumber: "M-01",
+                machineName: "CNC 1",
+                program: "PRG-100",
+                operator: "Jan Novák"
+              },
+              characteristics: [
+                { number: "1", name: "Průměr Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00" },
+                { number: "2", name: "Vizuální kontrola", measuredQuantity: "Rozměr OK / NOK", characteristicType: "Rozměr OK / NOK", class: "B", unit: "", lowerLimit: "", upperLimit: "", nominalValue: "" }
+              ]
+            },
+            {
+              id: "part-e2e-2",
+              name: "Příruba E2E",
+              header: {
+                partName: "Příruba E2E",
+                articleNumber: "ART-200",
+                drawingNumber: "DRW-200",
+                drawingRevision: "B",
+                drawingStatus: "Uvolněno",
+                operationSequence: "OP-20",
+                firstIssueDate: "2026-01-01",
+                changeDate: "",
+                revisionStatus: "0",
+                reportNumber: "PROT-2",
+                machineNumber: "M-02",
+                machineName: "CNC 2",
+                program: "PRG-200",
+                operator: "Jan Novák"
+              },
+              characteristics: [
+                { number: "1", name: "Drsnost Ra", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "A", unit: "µm", lowerLimit: "0", upperLimit: "1.6", nominalValue: "0.8" }
+              ]
+            }
+          ];
+          localStorage.setItem("schlote-dfq-parts-v1", JSON.stringify(seededParts));
+          localStorage.setItem("schlote-dfq-parts-v1-selected", "part-e2e-1");
+          localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Jan Novák"]));
+          // Disable file-picker outputs so submit archives cleanly without browser downloads
+          localStorage.setItem("schlote-generate-dfq", "false");
+          localStorage.setItem("schlote-generate-pdf", "false");
+
+          // 3. Test Settings PIN lock flow
+          document.getElementById("show-settings").click();
+          document.querySelector('[data-settings-tab="backup"]').click();
+          document.getElementById("pin-new-input").value = "2580";
+          document.getElementById("pin-confirm-input").value = "2580";
+          document.getElementById("save-pin-lock").click();
+          await new Promise((r) => setTimeout(r, 150));
+          const pinStored = Boolean(localStorage.getItem("plancheck-settings-pin"));
+          const lockBtnVisible = !document.getElementById("lock-settings").hidden;
+          document.getElementById("lock-settings").click();
+          const returnedToMeasurementAfterLock = !document.getElementById("measurement-page").hidden;
+          document.getElementById("show-settings").click();
+          const pinModalOpened = !document.getElementById("pin-modal").hidden && document.getElementById("settings-page").hidden;
+          document.getElementById("pin-unlock-input").value = "0000";
+          document.getElementById("pin-unlock-form").dispatchEvent(new Event("submit", { cancelable: true }));
+          await new Promise((r) => setTimeout(r, 120));
+          const wrongPinRejected = !document.getElementById("pin-modal").hidden && document.getElementById("pin-unlock-status").textContent.length > 0;
+          document.getElementById("pin-unlock-input").value = "2580";
+          document.getElementById("pin-unlock-form").dispatchEvent(new Event("submit", { cancelable: true }));
+          await new Promise((r) => setTimeout(r, 150));
+          const rightPinUnlocked = document.getElementById("pin-modal").hidden && !document.getElementById("settings-page").hidden;
+          // Remove PIN cleanly
+          document.querySelector('[data-settings-tab="backup"]').click();
+          document.getElementById("pin-current-input").value = "2580";
+          document.getElementById("remove-pin-lock").click();
+          await new Promise((r) => setTimeout(r, 150));
+          const pinRemoved = localStorage.getItem("plancheck-settings-pin") === null;
+
+          // 4. Test real Electron vector PDF rendering IPC
+          const vectorBytes = await window.electronAPI.renderVectorPdf("<!doctype html><html><body><h1>PlanCheck E2E Vector PDF</h1><p>Test text 20.015 mm</p></body></html>");
+          const pdfHeader = new TextDecoder().decode(vectorBytes.slice(0, 5));
+          const vectorPdfValid = pdfHeader === "%PDF-" && vectorBytes.length > 1500;
+
+          // 5. Save 3 measurement records for SPC (s, Cp, Cpk) via real IPC
+          for (const [idx, val] of [["SN-01", "19.99"], ["SN-02", "20.01"], ["SN-03", "20.00"]].entries()) {
+            await window.electronAPI.saveMeasurement({
+              version: 1,
+              savedAt: new Date(Date.now() - (3 - idx) * 60000).toISOString(),
+              partId: "part-e2e-1",
+              partName: "Hřídel E2E",
+              header: seededParts[0].header,
+              operator: "Jan Novák",
+              serialNumber: val[0],
+              characteristics: seededParts[0].characteristics,
+              results: [
+                { index: 1, number: "1", name: "Průměr Ø20", value: Number(val[1]).toFixed(3), rawValue: val[1], ok: true },
+                { index: 2, number: "2", name: "Vizuální kontrola", value: "0", rawValue: "0", ok: true }
+              ]
+            });
+          }
+
+          // Reload once to pick up seeded parts cleanly and test scanner + draft + history + dark mode + language switch
+          document.getElementById("show-history").click();
+          await new Promise((r) => setTimeout(r, 250));
+          document.getElementById("toggle-theme").click();
+          const darkThemeKey = localStorage.getItem("plancheck-theme");
+
+          setTimeout(() => document.getElementById("toggle-language").click(), 20);
+          return {
+            styleLink, strictCsp, bodyBgNonEmpty: Boolean(bodyBg), hasCore, hasVectorPdf,
+            pinStored, lockBtnVisible, returnedToMeasurementAfterLock, pinModalOpened,
+            wrongPinRejected, rightPinUnlocked, pinRemoved, vectorPdfValid,
+            darkThemeKey
+          };
+        })()`);
+        for (const [k, v] of Object.entries(result1)) {
+          if (k === "darkThemeKey") {
+            assert.equal(v, "dark", "Motiv musí být uložen pod klíčem plancheck-theme.");
+          } else {
+            assert.equal(v, true, `E2E krok 1 selhal na: ${k}`);
+          }
+        }
+      } else if (loadCount === 2) {
+        const result2 = await win.webContents.executeJavaScript(`(async () => {
+          const langIsEn = document.documentElement.lang === "en";
+          const darkPersisted = document.body.dataset.theme === "dark";
+          const stayedOnHistory = !document.getElementById("history-page").hidden;
+
+          // Verify seeded measurements loaded in History & SPC Analysis computes Cp/Cpk
+          await new Promise((r) => setTimeout(r, 300));
+          const historyItemsCount = document.querySelectorAll("#history-measurement-list .history-item").length;
+          document.querySelector('[data-history-tab="analysis"]').click();
+          const analysisPartSelect = document.getElementById("analysis-part-select");
+          analysisPartSelect.value = "part-e2e-1";
+          analysisPartSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 350));
+          const spcText = document.getElementById("analysis-stats").textContent || "";
+          const hasSpcCpCpk = spcText.includes("Cp =") && spcText.includes("Cpk =");
+
+          // Verify Barcode scanner mode switches part & fills serial on Enter
+          document.getElementById("show-measurement").click();
+          await new Promise((r) => setTimeout(r, 150));
+          document.getElementById("toggle-scanner-mode").click();
+          const scannerOn = document.getElementById("measurement-page").dataset.scannerMode === "on";
+          const serialInput = document.getElementById("serial-number");
+          serialInput.value = "ART-200|SN-SCAN-77";
+          serialInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+          await new Promise((r) => setTimeout(r, 150));
+          const switchedPart = document.getElementById("part-select").value === "part-e2e-2";
+          const parsedSerial = document.getElementById("serial-number").value === "SN-SCAN-77";
+
+          // Verify Draft autosave stored in localStorage
+          const drafts = JSON.parse(localStorage.getItem("plancheck-measurement-drafts") || "{}");
+          const draftSaved = drafts["part-e2e-2"]?.serialNumber === "SN-SCAN-77";
+
+          // Verify About modal + Escape close
+          document.getElementById("show-about").click();
+          await new Promise((r) => setTimeout(r, 100));
+          const aboutOpened = !document.getElementById("about-modal").hidden;
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          await new Promise((r) => setTimeout(r, 100));
+          const aboutClosed = document.getElementById("about-modal").hidden;
+
+          return {
+            langIsEn, darkPersisted, stayedOnHistory,
+            historyItemsOk: historyItemsCount >= 3,
+            hasSpcCpCpk, scannerOn, switchedPart, parsedSerial,
+            draftSaved, aboutOpened, aboutClosed
+          };
+        })()`);
+        for (const [k, v] of Object.entries(result2)) {
+          assert.equal(v, true, `E2E krok 2 selhal na: ${k}`);
+        }
+        assert.deepEqual(consoleErrors, [], `E2E zaznamenal chyby/varování v konzoli: ${consoleErrors.join("; ")}`);
+        const savedFiles = fs.readdirSync(path.join(tempDocs, "PlanCheck", "measurements")).filter((f) => f.endsWith(".json"));
+        assert.ok(savedFiles.length >= 3, "V archivu musí být uloženy minimálně 3 JSON soubory.");
+        console.log("E2E kontrola Electron aplikace: OK");
+        cleanupAndExit(0);
+      }
+    } catch (error) {
+      console.error("E2E FAILED:", error);
+      console.error("Console errors:", consoleErrors);
+      cleanupAndExit(1);
+    }
+  });
+});
+
+require(path.join(repoRoot, "main.cjs"));

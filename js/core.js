@@ -87,7 +87,10 @@
         return false;
       }
       const candidates = [
+        part.header?.articleNumber,
         part.header?.partNumber,
+        part.header?.drawingNumber,
+        part.header?.partName,
         part.name,
         part.header?.program
       ];

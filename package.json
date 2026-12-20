@@ -13,6 +13,7 @@
     "dist:linux": "electron-builder --linux AppImage tar.gz --x64",
     "dist:flatpak": "electron-builder --linux flatpak --x64 -c.appId=io.github.gunbustercz.PlanCheck",
     "test": "node tests/app-check.cjs && node tests/portable-update-check.cjs && node tests/core-check.cjs && node tests/regression-check.cjs",
+    "test:e2e": "node tests/e2e-electron.cjs",
     "portable": "node scripts/package-portable.cjs"
   },
   "devDependencies": {

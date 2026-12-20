@@ -20,3 +20,6 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - name: Run Electron E2E test (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e

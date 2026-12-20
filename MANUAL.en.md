@@ -60,7 +60,11 @@ Open the settings with the **Settings** button. They are intended for managing l
 - **PDF settings:** edit the main title and subtitle of the report header, the PDF name template and the target folder. The header is shown above the part details; the results table includes the characteristic class. You can check changes in the PDF preview.
 - **Backup:** select the folder where backups are saved, or use the default folder next to the application's executable file.
 
-Configuration changes must be saved with the corresponding button in that section. Switching the selected part on the measurement page clears the current serial number and the entered values.
+Configuration changes must be saved with the corresponding button in that section. An unfinished measurement is automatically saved as a per-part draft and restored when returning to the part or reopening the app (clear it by confirming the measurement or clicking **Clear form**).
+
+For faster shop-floor workflows you can enable **Barcode scanner mode** (a USB scanner sends `PART_CODE|SERIAL` + Enter and automatically prepares the form for the next piece after saving) and use keyboard shortcuts: `Ctrl+Enter` save measurement, `Ctrl+P` PDF preview, `Alt+1` / `Alt+2` / `Alt+3` switch between Measurement, History, and Settings.
+
+Under **Settings → Backup → Settings lock (PIN)** you can configure an optional 4–12 digit PIN (stored locally as a SHA-256 hash) to protect Settings against accidental operator changes.
 
 Before removing a part, characteristic, operator or DFQ field, the application shows a confirmation prompt. After deletion, an **Undo** button is available for a few seconds and restores the original item.
 
@@ -89,7 +93,7 @@ The application is bilingual – Czech and English. Switch the language with the
 
 ## 4.4 Measurement history and analysis
 
-Every confirmed measurement is automatically saved to the measurement archive and shown on the **History** page — measurement list for the selected part, measurement detail and analysis. From the measurement detail you can directly **create a PDF report** (*Create PDF report* button) or delete the measurement. In the analysis chart, measured values are drawn over time with the tolerance band, nominal value and limits; the X axis shows the measurement number (1, 2, 3…) and the Y axis automatically adapts to the tolerance with rounded values.
+Every confirmed measurement is automatically saved to the measurement archive and shown on the **History** page — searchable measurement list with OK/NOK filters, measurement detail and analysis. You can export the filtered list to **CSV (UTF-8 BOM)** for Excel with one click. From the measurement detail you can directly **create a vector PDF report** (*Create PDF report* button) or delete the measurement. In the analysis chart, measured values are drawn over time with the tolerance band, nominal value, limits, and SPC statistics (`s`, `Cp`, `Cpk`); you can save the chart as **PNG** or export a summary **SPC PDF report**.
 
 ## 4.5 Measurement archive location
 
