@@ -717,7 +717,11 @@
     "Hlavní správce „{0}“ byl vytvořen a PIN nastaven.": "Main administrator “{0}” has been created and PIN set.",
     "Není vybrána cílová složka. Vyberte složku nebo se soubor při uložení nabídne ke stažení.": "No target folder selected. Choose a folder or the file will be offered for download on save.",
     "Nastavení názvu souboru PDF bylo uloženo.": "PDF filename settings have been saved.",
-    "Hlavička PDF byla uložena.": "PDF header has been saved."
+    "Hlavička PDF byla uložena.": "PDF header has been saved.",
+    "Otevřít aktualizaci": "Open update",
+    "Aktualizace Flatpak byla stažena. Otevřete ji ve správci aplikací.": "The Flatpak update was downloaded. Open it in your software manager.",
+    "Aktualizace Flatpak byla stažena do „{0}“. Otevřít ji nyní ve správci aplikací?": "The Flatpak update was downloaded to “{0}”. Open it in your software manager now?",
+    "Instalační balíček Flatpak byl otevřen ve správci aplikací ({0}).": "The Flatpak installer package was opened in your software manager ({0})."
   };
 
   function getLanguage() {

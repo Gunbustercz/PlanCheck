@@ -31,6 +31,7 @@
       updateProgressLabel.textContent = "";
       downloadUpdateButton.hidden = portable;
       installUpdateButton.hidden = true;
+      installUpdateButton.textContent = t("Restartovat a nainstalovat");
       openAppModal(updateModal, document.querySelector("#close-update-modal"));
     }
 
@@ -61,7 +62,12 @@
       });
     });
     installUpdateButton.addEventListener("click", () => {
-      Promise.resolve(window.electronAPI.installUpdate()).catch((error) => {
+      Promise.resolve(window.electronAPI.installUpdate()).then((result) => {
+        if (result && result.status === "opened") {
+          updateModalMessage.textContent = t("Instalační balíček Flatpak byl otevřen ve správci aplikací ({0}).", result.path);
+          installUpdateButton.hidden = true;
+        }
+      }).catch((error) => {
         updateModalMessage.textContent = t("Aktualizaci se nepodařilo spustit: {0}", error.message);
       });
     });
@@ -76,16 +82,22 @@
       window.electronAPI.onUpdateProgress((progress) => {
         setUpdateProgress(progress);
       });
-      window.electronAPI.onUpdateDownloaded(() => {
+      window.electronAPI.onUpdateDownloaded((info) => {
         const updateStatus = document.querySelector("#update-status");
         updateStatus.className = "hint success";
-        updateStatus.textContent = t("Aktualizace byla stažena. Aplikace se restartuje.");
-        updateModalMessage.textContent = t("Aktualizace je stažená. Restartovat aplikaci a nainstalovat ji nyní?");
+        const isFlatpak = Boolean(info && info.flatpakPath);
+        updateStatus.textContent = isFlatpak
+          ? t("Aktualizace Flatpak byla stažena. Otevřete ji ve správci aplikací.")
+          : t("Aktualizace byla stažena. Aplikace se restartuje.");
+        updateModalMessage.textContent = isFlatpak
+          ? t("Aktualizace Flatpak byla stažena do „{0}“. Otevřít ji nyní ve správci aplikací?", info.flatpakPath)
+          : t("Aktualizace je stažená. Restartovat aplikaci a nainstalovat ji nyní?");
         updateProgress.hidden = false;
         updateProgressBar.style.width = "100%";
         updateProgressbar.setAttribute("aria-valuenow", "100");
         updateProgressLabel.textContent = t("Staženo 100 %.");
         downloadUpdateButton.hidden = true;
+        installUpdateButton.textContent = isFlatpak ? t("Otevřít aktualizaci") : t("Restartovat a nainstalovat");
         installUpdateButton.hidden = false;
         openAppModal(updateModal, installUpdateButton);
       });

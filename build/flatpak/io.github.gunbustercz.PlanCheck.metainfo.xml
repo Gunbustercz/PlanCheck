@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.gunbustercz.PlanCheck</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+
+  <name>PlanCheck</name>
+  <summary>Measurement and quality control for production workshops</summary>
+  <summary xml:lang="cs">Kontrola měření a kvality pro výrobu a metrologii</summary>
+
+  <developer id="io.github.gunbustercz">
+    <name>Gunbustercz</name>
+  </developer>
+
+  <description>
+    <p>
+      PlanCheck is an offline desktop application for shop-floor quality control, measurement entry,
+      statistical process control (SPC), and automated generation of Q-DAS DFQ files and vector PDF reports.
+    </p>
+    <p xml:lang="cs">
+      PlanCheck je offline desktopová aplikace pro vstupní a mezioperační kontrolu kvality ve výrobě,
+      zadávání naměřených hodnot, statistickou analýzu SPC a automatické generování souborů DFQ (Q-DAS) a vektorových PDF protokolů.
+    </p>
+    <ul>
+      <li>Fast measurement entry with live OK/NOK tolerance evaluation, touch keypad mode, and barcode scanner support</li>
+      <li xml:lang="cs">Rychlé zadávání hodnot s okamžitým vyhodnocením OK/NOK, dotykovým režimem a podporou čtečky čárových kódů</li>
+      <li>Q-DAS DFQ export with customizable K-field mapping and automatic folder archiving</li>
+      <li xml:lang="cs">Export souborů DFQ (Q-DAS) s nastavitelným mapováním K-polí a automatickým ukládáním do složek</li>
+      <li>Interactive SPC charts with Cp/Cpk capability analysis, configurable target Cpk (1, 1.33, 1.67), and vector SPC PDF reports</li>
+      <li xml:lang="cs">Interaktivní SPC grafy s výpočtem způsobilosti Cp/Cpk, nastavitelným cílovým Cpk (1; 1,33; 1,67) a vektorovými SPC PDF protokoly</li>
+      <li>Administrator PIN lock for Settings, local measurement history archive, CSV export, and full Czech/English localization</li>
+      <li xml:lang="cs">Zámek nastavení na PIN správce, lokální archiv historie měření, export do CSV a kompletní česká i anglická lokalizace</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.gunbustercz.PlanCheck.desktop</launchable>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#d8f3ee</color>
+    <color type="primary" scheme_preference="dark">#1c2735</color>
+  </branding>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Main measurement entry screen with live OK/NOK tolerance evaluation</caption>
+      <caption xml:lang="cs">Hlavní obrazovka zadávání měření s okamžitým vyhodnocením OK/NOK</caption>
+      <image type="source" width="1280" height="1000">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-measure.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Interactive SPC trend chart with Cp/Cpk process capability analysis</caption>
+      <caption xml:lang="cs">Interaktivní SPC graf s analýzou způsobilosti procesu Cp/Cpk</caption>
+      <image type="source" width="1280" height="900">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-spc.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Part, tolerance, DFQ, PDF, and administrator PIN settings</caption>
+      <caption xml:lang="cs">Nastavení dílů, tolerancí, exportu DFQ/PDF a zámku nastavení PIN</caption>
+      <image type="source" width="1280" height="1000">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Dark mode designed for dimly lit production workshops</caption>
+      <caption xml:lang="cs">Tmavý režim vhodný pro výrobní provozy se sníženým osvětlením</caption>
+      <image type="source" width="1280" height="1000">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-dark.png</image>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://github.com/Gunbustercz/PlanCheck</url>
+  <url type="bugtracker">https://github.com/Gunbustercz/PlanCheck/issues</url>
+  <url type="vcs-browser">https://github.com/Gunbustercz/PlanCheck</url>
+  <url type="donation">https://ko-fi.com/gunbustercz</url>
+
+  <categories>
+    <category>Utility</category>
+    <category>Office</category>
+  </categories>
+
+  <keywords>
+    <keyword>DFQ</keyword>
+    <keyword>Q-DAS</keyword>
+    <keyword>SPC</keyword>
+    <keyword>Cpk</keyword>
+    <keyword>PDF</keyword>
+    <keyword>metrology</keyword>
+    <keyword>quality</keyword>
+    <keyword>measurement</keyword>
+  </keywords>
+
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </recommends>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="2.3.1" date="2026-12-20">
+      <description>
+        <p>Full Flatpak AppStream metadata (app name, multi-resolution icons, screenshots, GPL-3.0-only license, OARS age rating, and stable branch) plus built-in Flatpak update checking, SHA-256 verified downloads, and direct launch in GNOME Software / Discover.</p>
+        <p xml:lang="cs">Kompletní AppStream metadata pro Flatpak (správný název, ikony ve všech rozlišeních, screenshoty, licence GPL-3.0-only, hodnocení OARS a větev stable) a podpora kontroly, stažení (SHA-256) a otevření aktualizací přímo ve Flatpak aplikaci.</p>
+      </description>
+    </release>
+    <release version="2.3.0" date="2026-12-20">
+      <description>
+        <p>Redesigned SPC PDF report matching the in-app dashboard, configurable target Cpk (1, 1.33, 1.67), dedicated Admin &amp; PIN tab with first-run setup wizard, fixed DFQ/PDF toggle switches, and enlarged brand header.</p>
+        <p xml:lang="cs">Přepracovaný SPC PDF protokol podle obrazovky v aplikaci, nastavitelné cílové Cpk (1; 1,33; 1,67), samostatná záložka Správce a PIN s úvodním průvodcem, opravené přepínače DFQ/PDF a výraznější horní panel s logem.</p>
+      </description>
+    </release>
+    <release version="2.2.0" date="2026-12-20">
+      <description>
+        <p>Nordic Slate &amp; Teal visual palette, interactive 2-column SPC analysis dashboard, redesigned table-style history list, and upgraded Windows NSIS installer graphics.</p>
+      </description>
+    </release>
+    <release version="2.1.0" date="2026-12-20">
+      <description>
+        <p>Operator-focused UI refresh, vector PDF rendering, improved touch mode, and updated brand icon.</p>
+      </description>
+    </release>
+  </releases>
+</component>

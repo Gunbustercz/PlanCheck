@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 2.3.0
+Verze 2.3.1
 
 ## 1. K čemu aplikace slouží
 
@@ -125,7 +125,7 @@ V **O aplikaci** zvolte **Zkontrolovat aktualizace**. Pokud je dostupná nověj�
 
 ### Instalovaná verze a Flatpak
 
-Ve Windows otevřete **O aplikaci → Zkontrolovat aktualizace** a dostupnou aktualizaci případně potvrďte ke stažení a následně k instalaci s restartem. Při stahování nové verze instalátoru se zobrazuje okno s průběhem stahování. Flatpak aktualizujte podle postupu svého zdroje balíčku; nové samostatné balíčky jsou v [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
+Ve Windows, AppImage i Flatpaku otevřete **O aplikaci → Zkontrolovat aktualizace** a dostupnou aktualizaci potvrďte ke stažení. Při stahování se zobrazuje okno s průběhem stahování. Ve Windows a AppImage se po stažení nabídne instalace s restartem; ve Flatpaku se ověřený balíček `.flatpak` (SHA-256) uloží do `Dokumenty/PlanCheck/updates` a tlačítkem **Otevřít aktualizaci** se otevře přímo ve správci aplikací (GNOME Software / Discover). Nové samostatné balíčky jsou dostupné i v [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
 
 ## 7. Licence
 

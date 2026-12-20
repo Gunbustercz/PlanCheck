@@ -23,6 +23,9 @@ let mainWindow;
 let autoUpdater = null;
 let language = "cs";
 let portableUpdateInFlight = false;
+let flatpakUpdateInFlight = false;
+let pendingFlatpakVersion = null;
+let downloadedFlatpakPath = null;
 
 const MESSAGES_EN = {
   "Neplatný typ cílové složky.": "Invalid target folder type.",
@@ -59,6 +62,15 @@ const MESSAGES_EN = {
   "Portable aplikaci nelze z této složky aktualizovat.": "The portable application cannot be updated from this folder.",
   "Pomocný proces portable aktualizace se nepodařilo spustit.{0}": "The portable update helper could not start.{0}",
   "V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.": "In Flatpak, update the application through your software center or with flatpak update.",
+  "Je dostupná aktualizace {0}.": "Update {0} is available.",
+  "Neplatná verze aktualizace Flatpak.": "Invalid Flatpak update version.",
+  "Aktualizace Flatpak zatím není k dispozici. Stáhněte ji ručně ze stránky Releases.": "A Flatpak update package is not yet available. Download it manually from Releases.",
+  "Kontrolní součet aktualizace Flatpak je neplatný.": "The Flatpak update checksum is invalid.",
+  "Kontrola stažené aktualizace Flatpak selhala.": "The downloaded Flatpak update failed checksum verification.",
+  "Stahování aktualizace Flatpak již probíhá.": "A Flatpak update download is already in progress.",
+  "Nejprve zkontrolujte dostupnost aktualizace.": "Check for updates first.",
+  "Stažený balíček Flatpak nebyl nalezen.": "The downloaded Flatpak package was not found.",
+  "Balíček Flatpak se nepodařilo otevřít ({0}). Uložený soubor: {1}": "The Flatpak package could not be opened ({0}). Saved file: {1}",
   "V rozbalené linuxové verzi (tar.gz) stáhněte novou verzi ručně ze stránky Releases.": "In the unpacked Linux (tar.gz) edition, download the new version manually from Releases.",
   "Neplatná školicí příručka PDF.": "Invalid PDF guide.",
   "PDF příručku se nepodařilo otevřít: {0}": "The PDF guide could not be opened: {0}",
@@ -609,6 +621,135 @@ async function downloadPortableUpdate(latestVersion) {
   }
 }
 
+function flatpakUrl(version) {
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(L("Neplatná verze aktualizace Flatpak."));
+  }
+  return `https://github.com/Gunbustercz/PlanCheck-Updates/releases/download/v${version}/plancheck-linux-${version}.flatpak`;
+}
+
+async function checkFlatpakUpdates() {
+  try {
+    const latestUrl = "https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/latest-linux.yml";
+    const latestText = await fetchText(latestUrl);
+    const versionMatch = latestText.match(/^version:\s*(.+)$/m);
+    const latestVersion = versionMatch ? versionMatch[1].trim().replace(/^['"]|['"]$/g, "") : null;
+    if (!latestVersion) {
+      throw new Error(L("Metadata aktualizace neobsahují verzi."));
+    }
+    const currentVersion = app.getVersion();
+    flatpakUrl(latestVersion);
+    if (!isNewerSemver(latestVersion, currentVersion)) {
+      pendingFlatpakVersion = null;
+      sendToMainWindow("updates:none", currentVersion);
+      return { status: "none", message: L("Používaná verze je aktuální.") };
+    }
+    let checksum;
+    try {
+      checksum = (await fetchText(`${flatpakUrl(latestVersion)}.sha256`)).trim();
+    } catch {
+      throw new Error(L("Aktualizace Flatpak zatím není k dispozici. Stáhněte ji ručně ze stránky Releases."));
+    }
+    if (!/^[a-f0-9]{64}$/.test(checksum)) {
+      throw new Error(L("Kontrolní součet aktualizace Flatpak je neplatný."));
+    }
+    pendingFlatpakVersion = latestVersion;
+    downloadedFlatpakPath = null;
+    sendToMainWindow("updates:available", latestVersion);
+    return {
+      status: "checked",
+      version: latestVersion,
+      message: L("Je dostupná aktualizace {0}.", latestVersion)
+    };
+  } catch (error) {
+    return { status: "error", message: error.message };
+  }
+}
+
+async function downloadFlatpakUpdate() {
+  const version = pendingFlatpakVersion;
+  if (!version) {
+    throw new Error(L("Nejprve zkontrolujte dostupnost aktualizace."));
+  }
+  if (!isNewerSemver(version, app.getVersion())) {
+    throw new Error(L("Používaná verze je aktuální."));
+  }
+  if (flatpakUpdateInFlight) {
+    throw new Error(L("Stahování aktualizace Flatpak již probíhá."));
+  }
+  flatpakUpdateInFlight = true;
+  const bundleUrl = flatpakUrl(version);
+  const updatesDir = path.join(app.getPath("documents"), "PlanCheck", "updates");
+  await fs.mkdir(updatesDir, { recursive: true });
+  const tempPath = path.join(updatesDir, `.plancheck-flatpak-${crypto.randomUUID()}.tmp`);
+  const finalPath = path.join(updatesDir, `plancheck-linux-${version}.flatpak`);
+  try {
+    const checksum = (await fetchText(`${bundleUrl}.sha256`)).trim();
+    if (!/^[a-f0-9]{64}$/.test(checksum)) {
+      throw new Error(L("Kontrolní součet aktualizace Flatpak je neplatný."));
+    }
+    const response = await getResponse(bundleUrl);
+    const MAX_FLATPAK_BYTES = 500 * 1024 * 1024;
+    const total = Number(response.headers["content-length"]) || 0;
+    if (total > MAX_FLATPAK_BYTES) {
+      response.resume();
+      throw new Error(L("Balíček aktualizace překračuje maximální povolenou velikost."));
+    }
+    let transferred = 0;
+    sendToMainWindow("updates:progress", { percent: 0, transferred: 0, total, bytesPerSecond: 0 });
+    response.on("data", (chunk) => {
+      transferred += chunk.length;
+      if (transferred > MAX_FLATPAK_BYTES) {
+        response.destroy(new Error(L("Balíček aktualizace překračuje maximální povolenou velikost.")));
+        return;
+      }
+      sendToMainWindow("updates:progress", {
+        percent: total > 0 ? (transferred / total) * 100 : 0,
+        transferred,
+        total,
+        bytesPerSecond: 0
+      });
+    });
+    await pipeline(response, rawFs.createWriteStream(tempPath));
+    sendToMainWindow("updates:progress", { percent: 100, transferred, total: transferred, bytesPerSecond: 0 });
+    if (await hashFile(tempPath) !== checksum) {
+      throw new Error(L("Kontrola stažené aktualizace Flatpak selhala."));
+    }
+    await fs.rename(tempPath, finalPath);
+    // Uklidíme starší stažené Flatpak balíčky ve složce updates.
+    const existing = await fs.readdir(updatesDir).catch(() => []);
+    for (const entry of existing) {
+      if (entry.startsWith("plancheck-linux-") && entry.endsWith(".flatpak") && entry !== path.basename(finalPath)) {
+        await fs.rm(path.join(updatesDir, entry), { force: true }).catch(() => {});
+      }
+    }
+    downloadedFlatpakPath = finalPath;
+    sendToMainWindow("updates:downloaded", { flatpakPath: finalPath, version });
+    return { status: "downloaded", path: finalPath, version };
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  } finally {
+    flatpakUpdateInFlight = false;
+  }
+}
+
+async function installFlatpakUpdate() {
+  if (!downloadedFlatpakPath) {
+    throw new Error(L("Stažený balíček Flatpak nebyl nalezen."));
+  }
+  try {
+    await fs.access(downloadedFlatpakPath);
+  } catch {
+    throw new Error(L("Stažený balíček Flatpak nebyl nalezen."));
+  }
+  const openError = await shell.openPath(downloadedFlatpakPath);
+  if (openError) {
+    throw new Error(L("Balíček Flatpak se nepodařilo otevřít ({0}). Uložený soubor: {1}", openError, downloadedFlatpakPath));
+  }
+  return { status: "opened", path: downloadedFlatpakPath };
+}
+
 async function checkForUpdates() {
   if (!app.isPackaged) {
     return { status: "development", message: L("Automatická kontrola je v instalované aplikaci dostupná.") };
@@ -650,7 +791,7 @@ async function checkForUpdates() {
     }
   }
   if (process.env && process.env.FLATPAK_ID) {
-    return { status: "unsupported", message: L("V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.") };
+    return checkFlatpakUpdates();
   }
   if (process.platform === "linux" && !(process.env && process.env.APPIMAGE)) {
     return { status: "unsupported", message: L("V rozbalené linuxové verzi (tar.gz) stáhněte novou verzi ručně ze stránky Releases.") };
@@ -969,8 +1110,8 @@ handleIpc("docs:openPdf", async (_event, name) => {
 });
 handleIpc("settings:getDefault", () => readDefaultSettings());
 handleIpc("updates:check", () => checkForUpdates());
-handleIpc("updates:download", () => autoUpdater?.downloadUpdate());
-handleIpc("updates:install", () => autoUpdater?.quitAndInstall());
+handleIpc("updates:download", () => (process.env && process.env.FLATPAK_ID ? downloadFlatpakUpdate() : autoUpdater?.downloadUpdate()));
+handleIpc("updates:install", () => (process.env && process.env.FLATPAK_ID ? installFlatpakUpdate() : autoUpdater?.quitAndInstall()));
 handleIpc("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
 const EXPORT_KIND_FILTERS = {
   csv: { ext: ".csv", name: "CSV", extensions: ["csv"] },

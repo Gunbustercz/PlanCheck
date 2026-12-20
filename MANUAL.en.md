@@ -1,6 +1,6 @@
 # User Guide – PlanCheck
 
-Version 2.3.0
+Version 2.3.1
 
 ## 1. What the application is for
 
@@ -125,7 +125,7 @@ Open **About** and click **Check for updates**. If a newer version with a safe p
 
 ### Installed version and Flatpak
 
-On Windows, open **About → Check for updates** and, when an update is available, confirm the download and then installation with restart. While a new installer version is being downloaded, a window with a download progress bar is shown. Update Flatpak using the procedure for your package source; new standalone bundles are available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
+On Windows, AppImage, and Flatpak, open **About → Check for updates** and confirm the download when a newer version is available. A window with a download progress bar is shown. On Windows and AppImage, you can install and restart directly; on Flatpak, the SHA-256 verified `.flatpak` bundle is saved to `Documents/PlanCheck/updates` and clicking **Open update** opens it directly in your software center (GNOME Software / Discover). Standalone bundles are also available in [Releases](https://github.com/Gunbustercz/PlanCheck/releases).
 
 ## 7. License
 

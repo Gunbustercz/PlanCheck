@@ -229,11 +229,30 @@ async function checkPdfBlob() {
   );
 }
 
-// 10. Flatpak sandbox & icon asset checks
+// 10. Flatpak sandbox, AppStream metadata, icons & updater checks
+assert.equal(pkg.build.flatpak.branch, "stable", "Flatpak musí používat větev stable.");
 assert.ok(pkg.build.flatpak.finishArgs.includes("--socket=fallback-x11"), "Flatpak musí používat --socket=fallback-x11.");
 assert.ok(!pkg.build.flatpak.finishArgs.includes("--socket=x11"), "Flatpak nesmí používat neomezený --socket=x11.");
 assert.ok(pkg.build.flatpak.finishArgs.includes("--filesystem=xdg-documents/PlanCheck:create"), "Flatpak má mít zúžený přístup k Dokumenty/PlanCheck.");
 {
+  const metainfo = fs.readFileSync(path.join(root, "build/flatpak/io.github.gunbustercz.PlanCheck.metainfo.xml"), "utf8");
+  assert.ok(metainfo.includes("<id>io.github.gunbustercz.PlanCheck</id>"), "AppStream metainfo musí obsahovat ID aplikace.");
+  assert.ok(metainfo.includes("<name>PlanCheck</name>"), "AppStream metainfo musí obsahovat název PlanCheck.");
+  assert.ok(metainfo.includes("<project_license>GPL-3.0-only</project_license>"), "AppStream metainfo musí obsahovat licenci GPL-3.0-only.");
+  assert.ok(metainfo.includes("<screenshots>"), "AppStream metainfo musí obsahovat screenshoty.");
+  assert.ok(metainfo.includes('type="oars-1.1"'), "AppStream metainfo musí obsahovat hodnocení věku OARS 1.1.");
+  assert.ok(metainfo.includes(`<release version="${pkg.version}"`), `AppStream metainfo musí obsahovat release pro verzi ${pkg.version}.`);
+  for (const size of [64, 128, 256, 512]) {
+    const iconBuf = fs.readFileSync(path.join(root, `build/flatpak/icons/${size}x${size}/io.github.gunbustercz.PlanCheck.png`));
+    assert.equal(iconBuf.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", `Flatpak ikona ${size}x${size} musí být PNG.`);
+    assert.equal(iconBuf.readUInt32BE(16), size, `Flatpak ikona ${size}x${size} musí mít šířku ${size} px.`);
+    assert.equal(iconBuf.readUInt32BE(20), size, `Flatpak ikona ${size}x${size} musí mít výšku ${size} px.`);
+  }
+  const mainCode = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
+  assert.ok(mainCode.includes("async function checkFlatpakUpdates()"), "main.cjs musí podporovat kontrolu aktualizací pro Flatpak.");
+  assert.ok(mainCode.includes("async function downloadFlatpakUpdate()"), "main.cjs musí podporovat stahování a SHA-256 ověření aktualizací Flatpak.");
+  assert.ok(mainCode.includes("async function installFlatpakUpdate()"), "main.cjs musí umět otevřít stažený balíček Flatpak.");
+
   const png = fs.readFileSync(path.join(root, "app-icon.png"));
   assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", "app-icon.png musí mít platnou PNG hlavičku.");
   assert.equal(png.readUInt32BE(16), 512, "app-icon.png musí mít šířku 512 px.");

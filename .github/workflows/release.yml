@@ -68,7 +68,7 @@ jobs:
       - name: Install Flatpak build tools and runtimes
         run: |
           sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends flatpak flatpak-builder elfutils appstream
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub \
             org.freedesktop.Platform//25.08 \
@@ -76,7 +76,7 @@ jobs:
             org.electronjs.Electron2.BaseApp//25.08
       - run: npm ci --no-audit --no-fund
       - run: npm run dist:linux -- --publish never
-      - run: npm run dist:flatpak -- --publish never
+      - run: npm run dist:flatpak
       - uses: actions/upload-artifact@v7
         with:
           name: linux-artifacts
@@ -84,6 +84,7 @@ jobs:
             dist/plancheck-linux-*.AppImage
             dist/plancheck-linux-*.tar.gz
             dist/plancheck-linux-*.flatpak
+            dist/plancheck-linux-*.flatpak.sha256
             dist/latest-linux.yml
 
   publish:

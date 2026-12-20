@@ -128,6 +128,36 @@ app.on("browser-window-created", (_event, win) => {
         })()`);
         await capturePng(win, "cs-settings.png", 1280, 1000);
 
+        // SPC Analysis screenshot (CS)
+        await win.webContents.executeJavaScript(`(async () => {
+          const vals = [20.002, 19.996, 20.008, 20.001, 19.992, 20.011, 20.004, 19.998, 20.014, 19.995, 20.003, 20.007];
+          const part = ${JSON.stringify(sampleParts[0])};
+          for (let i = 0; i < vals.length; i++) {
+            const v = vals[i];
+            await window.electronAPI.saveMeasurement({
+              version: 1,
+              savedAt: new Date(Date.now() - (vals.length - i) * 3600000).toISOString(),
+              partId: part.id,
+              partName: part.name,
+              header: part.header,
+              operator: i % 2 === 0 ? "Jan Novák" : "Eva Svobodová",
+              serialNumber: "SN-" + String(101 + i),
+              characteristics: part.characteristics,
+              results: [
+                { index: 1, number: "1", name: "Průměr otvoru Ø20", value: v.toFixed(3), rawValue: String(v), ok: true },
+                { index: 2, number: "2", name: "Drsnost povrchu", value: "0.820", rawValue: "0.82", ok: true },
+                { index: 3, number: "3", name: "Vizuální kontrola", value: "0", rawValue: "0", ok: true }
+              ]
+            });
+          }
+          document.getElementById("show-history").click();
+          await new Promise((r) => setTimeout(r, 300));
+          document.querySelector('[data-history-tab="analysis"]').click();
+          await new Promise((r) => setTimeout(r, 350));
+          window.scrollTo(0, 0);
+        })()`);
+        await capturePng(win, "cs-spc.png", 1280, 900);
+
         // PDF preview screenshot (CS)
         await win.webContents.executeJavaScript(`(async () => {
           document.getElementById("show-measurement").click();
