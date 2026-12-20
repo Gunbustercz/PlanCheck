@@ -36,5 +36,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   saveMeasurement: (record) => ipcRenderer.invoke("measurements:save", record),
   listMeasurements: () => ipcRenderer.invoke("measurements:list"),
   loadMeasurement: (filename) => ipcRenderer.invoke("measurements:load", filename),
-  deleteMeasurement: (filename) => ipcRenderer.invoke("measurements:delete", filename)
+  deleteMeasurement: (filename) => ipcRenderer.invoke("measurements:delete", filename),
+  renderVectorPdf: (html) => ipcRenderer.invoke("pdf:renderHtml", html),
+  saveExportFile: (defaultName, data, kind) => ipcRenderer.invoke("export:saveFile", defaultName, data, kind)
 });

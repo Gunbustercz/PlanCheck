@@ -645,7 +645,27 @@
     "Obnoven rozpracovaný koncept měření.": "Restored an unfinished measurement draft.",
     "Rozpracované měření pro předchozí díl zůstalo uloženo jako koncept.": "The unfinished measurement for the previous part was kept as a draft.",
     "Vybrán díl „{0}“ podle čtečky. Naskenujte sériové číslo.": "Selected part “{0}” from scanner. Scan the serial number.",
-    "Vybrán díl „{0}“ a načteno sériové číslo ze čtečky.": "Selected part “{0}” and loaded serial number from scanner."
+    "Vybrán díl „{0}“ a načteno sériové číslo ze čtečky.": "Selected part “{0}” and loaded serial number from scanner.",
+    "Exportovat do CSV": "Export to CSV",
+    "Uložit graf jako PNG": "Save chart as PNG",
+    "Vytvořit SPC protokol PDF": "Create SPC PDF report",
+    "SPC protokol analýzy měření": "SPC Measurement Analysis Report",
+    "Datum a čas": "Date and time",
+    "Průměr": "Average",
+    "Pro aktuální filtr nejsou žádná měření k exportu.": "No measurements match the current filter to export.",
+    "Připravuji export CSV...": "Preparing CSV export...",
+    "Export CSV byl uložen ({0} měření).": "CSV export was saved ({0} measurements).",
+    "Export byl zrušen.": "Export was cancelled.",
+    "Export CSV se nepodařil: {0}": "CSV export failed: {0}",
+    "Nejsou dostupná žádná data pro export grafu.": "No data is available to export the chart.",
+    "Graf se nepodařilo převést do PNG.": "The chart could not be converted to PNG.",
+    "Graf analýzy byl uložen jako PNG.": "Analysis chart was saved as PNG.",
+    "Export grafu se nepodařil: {0}": "Chart export failed: {0}",
+    "Nejsou dostupná žádná data pro SPC protokol.": "No data is available for the SPC report.",
+    "Vytvářím SPC protokol PDF...": "Creating SPC PDF report...",
+    "SPC protokol se nepodařilo vytvořit.": "The SPC report could not be created.",
+    "SPC protokol PDF byl uložen.": "SPC PDF report was saved.",
+    "SPC protokol PDF se nepodařilo vytvořit: {0}": "SPC PDF report could not be created: {0}"
   };
 
   function getLanguage() {

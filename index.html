@@ -555,6 +555,7 @@
         </div>
         <div id="history-measurement-list" class="history-measurement-list" role="list"></div>
         <div class="settings-toolbar">
+          <button id="export-history-csv" class="secondary" type="button">Exportovat do CSV</button>
           <button id="history-load-more" class="secondary" type="button" hidden>Zobrazit další</button>
         </div>
         <p id="history-status" class="hint" role="status" aria-live="polite"></p>
@@ -573,6 +574,10 @@
         <div id="analysis-stats" class="analysis-stats" role="status" aria-live="polite"></div>
         <div class="analysis-chart-wrap">
           <canvas id="analysis-chart" role="img" aria-label="Graf měřených hodnot s tolerancemi"></canvas>
+        </div>
+        <div class="settings-toolbar">
+          <button id="export-analysis-png" class="secondary" type="button">Uložit graf jako PNG</button>
+          <button id="export-analysis-pdf" class="secondary" type="button">Vytvořit SPC protokol PDF</button>
         </div>
         <p id="analysis-status" class="hint" role="status" aria-live="polite"></p>
       </section>

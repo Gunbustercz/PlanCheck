@@ -28,8 +28,247 @@
       return lines;
     }
 
+    function escapeHtmlText(text) {
+      return String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function buildMeasurementPdfHtml(rows, createdAt, header) {
+      const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
+        dateStyle: "long",
+        timeStyle: "medium"
+      }).format(createdAt);
+      const details = [
+        [t("Označení výrobku"), header.partName],
+        [t("Číslo výrobku"), header.articleNumber],
+        [t("Číslo výkresu"), header.drawingNumber],
+        [t("Revize výkresu"), header.drawingRevision],
+        [t("Stav výkresu"), header.drawingStatus],
+        [t("Sériové číslo"), header.serialNumber],
+        [t("Číslo protokolu"), header.reportNumber],
+        [t("Datum vytvoření protokolu"), dateText],
+        [t("Obsluha"), header.operator],
+        [t("Číslo stroje"), header.machineNumber],
+        [t("Označení stroje"), header.machineName],
+        [t("Měřicí program"), header.program]
+      ];
+      const resolveHeader = (text) => (typeof displayPdfHeaderText === "function" ? displayPdfHeaderText(text) : t(text));
+      const titleText = resolveHeader(pdfHeaderTitle);
+      const subtitleText = pdfHeaderSubtitle ? resolveHeader(pdfHeaderSubtitle) : "";
+      const detailHtml = details.map(([label, value]) =>
+        `<div class="meta-item"><span class="meta-label">${escapeHtmlText(label)}:</span> <span class="meta-val">${escapeHtmlText(value || "—")}</span></div>`
+      ).join("");
+      const tableRowsHtml = rows.map((row) => {
+        const binary = row.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const passes = measurementPasses(row, row.rawValue ?? row.value);
+        const toleranceText = binary ? "—" : `${row.lowerLimit}–${row.upperLimit} ${row.unit || ""}`.trim();
+        const measuredText = binary
+          ? (row.value === "0" ? "OK" : row.value === "1" ? "NOK" : "—")
+          : (row.value === "—" || row.value === "" ? "—" : `${row.value} ${row.unit || ""}`.trim());
+        const resultLabel = passes === null ? "—" : (passes ? "OK" : "NOK");
+        const resultClass = passes === null ? "" : (passes ? "cell-ok" : "cell-nok");
+        return `<tr>
+          <td>${escapeHtmlText(row.number || "—")}</td>
+          <td>${escapeHtmlText(row.name || "—")}</td>
+          <td>${escapeHtmlText(translateCharacteristicType(row.characteristicType) || "—")}</td>
+          <td>${escapeHtmlText(row.class || "—")}</td>
+          <td>${escapeHtmlText(toleranceText)}</td>
+          <td>${escapeHtmlText(measuredText)}</td>
+          <td class="result-cell ${resultClass}">${escapeHtmlText(resultLabel)}</td>
+        </tr>`;
+      }).join("");
+      return `<!doctype html>
+<html lang="${escapeHtmlText(PlanCheckI18n.language)}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4 portrait; margin: 14mm 13mm 15mm 13mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, "Segoe UI", system-ui, sans-serif; color: #17212b; font-size: 9.5pt; line-height: 1.35; }
+  .banner { display: flex; align-items: stretch; border: 1.5px solid #aeb8c2; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-right: 1.5px solid #aeb8c2; width: 34%; background: #f8fbff; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: #dceafb; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .brand-name { font-size: 16pt; font-weight: 700; color: #17324d; line-height: 1.1; }
+  .brand-sub { font-size: 7.5pt; color: #526170; margin-top: 2px; }
+  .banner-title { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 10px 14px; }
+  .banner-title h1 { margin: 0; font-size: 15pt; color: #164b78; }
+  .banner-title p { margin: 4px 0 0; font-size: 9.5pt; color: #526170; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 10px 12px; border: 1px solid #d8e0e8; border-radius: 4px; background: #fbfcfe; margin-bottom: 14px; }
+  .meta-item { font-size: 8.8pt; word-break: break-word; }
+  .meta-label { font-weight: 700; color: #2d4356; }
+  .meta-val { color: #17212b; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th { background: #245c91; color: #fff; font-weight: 700; text-align: left; padding: 6px 6px; border: 1px solid #5783ac; font-size: 8.5pt; }
+  td { padding: 6px 6px; border: 1px solid #d8e0e8; font-size: 8.5pt; vertical-align: top; word-break: break-word; }
+  tbody tr:nth-child(even) td { background: #f7f9fc; }
+  .result-cell { font-weight: 700; text-align: center; }
+  .cell-ok { background: #e8f5ec !important; color: #176b3a; }
+  .cell-nok { background: #fbeaea !important; color: #a32121; }
+  .footer { margin-top: 12px; font-size: 8pt; color: #526170; display: flex; justify-content: space-between; border-top: 1px solid #d8e0e8; padding-top: 6px; }
+</style>
+</head>
+<body>
+  <div class="banner">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#245c91" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M7.5 12.5l3 3 6-7"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">PlanCheck</div>
+        <div class="brand-sub">${escapeHtmlText(t("Kontrola měření a kvality"))}</div>
+      </div>
+    </div>
+    <div class="banner-title">
+      <h1>${escapeHtmlText(titleText || "PlanCheck")}</h1>
+      ${subtitleText ? `<p>${escapeHtmlText(subtitleText)}</p>` : ""}
+    </div>
+  </div>
+  <div class="meta-grid">${detailHtml}</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 8%">${escapeHtmlText(t("Číslo"))}</th>
+        <th style="width: 21%">${escapeHtmlText(t("Charakteristika"))}</th>
+        <th style="width: 17%">${escapeHtmlText(t("Typ charakteristiky"))}</th>
+        <th style="width: 8%">${escapeHtmlText(t("Třída"))}</th>
+        <th style="width: 17%">${escapeHtmlText(t("Toleranční meze"))}</th>
+        <th style="width: 17%">${escapeHtmlText(t("Naměřeno"))}</th>
+        <th style="width: 12%">${escapeHtmlText(t("Výsledek"))}</th>
+      </tr>
+    </thead>
+    <tbody>${tableRowsHtml}</tbody>
+  </table>
+  <div class="footer">
+    <span>${escapeHtmlText(t("Protokol vytvořen {0}", dateText))}</span>
+    <span>PlanCheck</span>
+  </div>
+</body>
+</html>`;
+    }
+
+    function buildSpcReportPdfHtml({ partName, characteristic, limits, metrics, points, chartDataUrl, createdAt }) {
+      const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
+        dateStyle: "long",
+        timeStyle: "medium"
+      }).format(createdAt);
+      const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+      const unit = characteristic.unit || "";
+      const fmtNum = (val) => (typeof formatHistoryNumber === "function" ? formatHistoryNumber(val) : String(val));
+      const statCards = binary
+        ? [
+            [t("Měření"), String(points.length)],
+            ["OK", String(points.filter((p) => p.ok).length)],
+            ["NOK", String(points.filter((p) => !p.ok).length)]
+          ]
+        : [
+            [t("Měření"), String(metrics.n)],
+            ["Min", `${fmtNum(metrics.min)} ${unit}`.trim()],
+            ["Max", `${fmtNum(metrics.max)} ${unit}`.trim()],
+            [t("Průměr"), `${fmtNum(metrics.average)} ${unit}`.trim()],
+            ["s", metrics.stdDev !== null ? fmtNum(metrics.stdDev) : "—"],
+            ["Cp", metrics.cp !== null ? metrics.cp.toFixed(2) : "—"],
+            ["Cpk", metrics.cpk !== null ? metrics.cpk.toFixed(2) : "—"]
+          ];
+      const statsHtml = statCards.map(([label, val]) =>
+        `<div class="stat-box"><div class="stat-label">${escapeHtmlText(label)}</div><div class="stat-val">${escapeHtmlText(val)}</div></div>`
+      ).join("");
+      const limitSummary = binary
+        ? "OK / NOK"
+        : `${Number.isFinite(limits.lower) ? fmtNum(limits.lower) : "—"} .. ${Number.isFinite(limits.upper) ? fmtNum(limits.upper) : "—"} ${unit}`.trim();
+      const rowsHtml = points.map((point, index) => {
+        const valText = binary ? (point.ok ? "OK" : "NOK") : `${fmtNum(point.value)} ${unit}`.trim();
+        return `<tr>
+          <td>${index + 1}</td>
+          <td>${escapeHtmlText(formatHistoryDate(point.savedAt))}</td>
+          <td>${escapeHtmlText(point.serialNumber || "—")}</td>
+          <td>${escapeHtmlText(point.operator || "—")}</td>
+          <td>${escapeHtmlText(valText)}</td>
+          <td class="result-cell ${point.ok ? "cell-ok" : "cell-nok"}">${point.ok ? "OK" : "NOK"}</td>
+        </tr>`;
+      }).join("");
+      return `<!doctype html>
+<html lang="${escapeHtmlText(PlanCheckI18n.language)}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4 portrait; margin: 14mm 13mm 15mm 13mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, "Segoe UI", system-ui, sans-serif; color: #17212b; font-size: 9.5pt; line-height: 1.35; }
+  h1 { margin: 0 0 4px; font-size: 15pt; color: #164b78; }
+  .sub { margin: 0 0 12px; color: #526170; font-size: 9pt; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 10px 12px; border: 1px solid #d8e0e8; border-radius: 4px; background: #fbfcfe; margin-bottom: 12px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .stat-box { border: 1px solid #c5d5e6; border-radius: 4px; padding: 6px 8px; background: #f4f8fc; text-align: center; }
+  .stat-label { font-size: 7.5pt; color: #526170; font-weight: 700; text-transform: uppercase; }
+  .stat-val { font-size: 11pt; font-weight: 700; color: #164b78; margin-top: 2px; }
+  .chart-wrap { border: 1px solid #d8e0e8; border-radius: 4px; padding: 8px; background: #fff; margin-bottom: 14px; text-align: center; }
+  .chart-wrap img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th { background: #245c91; color: #fff; font-weight: 700; text-align: left; padding: 5px 6px; border: 1px solid #5783ac; font-size: 8.5pt; }
+  td { padding: 5px 6px; border: 1px solid #d8e0e8; font-size: 8.5pt; }
+  tbody tr:nth-child(even) td { background: #f7f9fc; }
+  .result-cell { font-weight: 700; text-align: center; }
+  .cell-ok { background: #e8f5ec !important; color: #176b3a; }
+  .cell-nok { background: #fbeaea !important; color: #a32121; }
+  .footer { margin-top: 12px; font-size: 8pt; color: #526170; display: flex; justify-content: space-between; border-top: 1px solid #d8e0e8; padding-top: 6px; }
+</style>
+</head>
+<body>
+  <h1>${escapeHtmlText(t("SPC protokol analýzy měření"))}</h1>
+  <p class="sub">${escapeHtmlText(t("Protokol vytvořen {0}", dateText))}</p>
+  <div class="meta-grid">
+    <div><strong>${escapeHtmlText(t("Díl"))}:</strong> ${escapeHtmlText(partName || "—")}</div>
+    <div><strong>${escapeHtmlText(t("Charakteristika"))}:</strong> ${escapeHtmlText([characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—")}</div>
+    <div><strong>${escapeHtmlText(t("Typ charakteristiky"))}:</strong> ${escapeHtmlText(translateCharacteristicType(characteristic.characteristicType) || "—")}</div>
+    <div><strong>${escapeHtmlText(t("Toleranční meze"))}:</strong> ${escapeHtmlText(limitSummary)}</div>
+  </div>
+  <div class="stats-grid">${statsHtml}</div>
+  ${chartDataUrl ? `<div class="chart-wrap"><img src="${chartDataUrl}" alt="SPC Chart"></div>` : ""}
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 7%">#</th>
+        <th style="width: 24%">${escapeHtmlText(t("Datum a čas"))}</th>
+        <th style="width: 24%">${escapeHtmlText(t("Sériové číslo"))}</th>
+        <th style="width: 19%">${escapeHtmlText(t("Obsluha"))}</th>
+        <th style="width: 16%">${escapeHtmlText(t("Naměřeno"))}</th>
+        <th style="width: 10%">${escapeHtmlText(t("Výsledek"))}</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="footer">
+    <span>PlanCheck</span>
+    <span>${escapeHtmlText(dateText)}</span>
+  </div>
+</body>
+</html>`;
+    }
+
     async function createPdf(rows, createdAt, headerOverride = null, previewContainer = null) {
       const header = headerOverride || readHeaderValues();
+      if (!previewContainer && typeof window !== "undefined" && window.electronAPI?.renderVectorPdf) {
+        try {
+          const vectorHtml = buildMeasurementPdfHtml(rows, createdAt, header);
+          const bytes = await window.electronAPI.renderVectorPdf(vectorHtml);
+          if (bytes && bytes.length > 0) {
+            return new Blob([bytes], { type: "application/pdf" });
+          }
+        } catch (error) {
+          console.warn("Vector PDF fallback to canvas:", error);
+        }
+      }
       const details = [
         [t("Označení výrobku"), header.partName],
         [t("Číslo výrobku"), header.articleNumber],
