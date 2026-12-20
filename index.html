@@ -9,74 +9,44 @@
 </head>
 <body>
   <main>
-    <header class="report-heading">
+    <header class="app-topbar">
       <div class="company">
-        <span class="company-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" fill="none"/>
-            <path d="M7.5 12.5l3 3 6-7"/>
-          </svg>
-        </span>
+        <img class="company-logo" src="app-icon.png" alt="" width="40" height="40">
         <span>PlanCheck<small>Kontrola měření a kvality</small></span>
       </div>
-      <div class="report-title">
-        <p class="hero-kicker">PŘESNOST V KAŽDÉM KROKU</p>
-        <h1>Měření pod kontrolou</h1>
-        <p>Zadávejte výsledky, vyhodnocujte tolerance a připravujte přehledné protokoly.</p>
-      </div>
-      <div class="hero-graphic" aria-hidden="true">
-        <svg viewBox="0 0 280 170" fill="none">
-          <defs>
-            <pattern id="hero-grid" width="14" height="14" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="1" fill="#8db7df" opacity=".55"/>
-            </pattern>
-            <linearGradient id="hero-gauge" x1="120" y1="30" x2="220" y2="135" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#fff"/>
-              <stop offset="1" stop-color="#d8eafa"/>
-            </linearGradient>
-          </defs>
-          <path d="M0 0h280v170H0z" fill="url(#hero-grid)"/>
-          <path d="M20 124h83" stroke="#8db7df" stroke-width="2" stroke-linecap="round"/>
-          <path d="M28 115v18m15-12v12m15-18v18m15-12v12m15-18v18" stroke="#6b9bc8" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="185" cy="78" r="53" fill="url(#hero-gauge)" stroke="#b5d1eb" stroke-width="2"/>
-          <circle cx="185" cy="78" r="40" stroke="#9fc2e2" stroke-width="8" stroke-dasharray="195 57" transform="rotate(135 185 78)"/>
-          <path d="m185 78 23-25" stroke="#3478bd" stroke-width="4" stroke-linecap="round"/>
-          <circle cx="185" cy="78" r="6" fill="#245c91"/>
-          <path d="m115 58 12 12 21-25" stroke="#35875b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M120 133h25m-12-12v24" stroke="#6b9bc8" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <span class="hero-graphic-caption">PŘESNÉ • PŘEHLEDNÉ • SPOLEHLIVÉ</span>
-      </div>
-    </header>
 
-    <nav class="toolbar" aria-label="Navigace">
-      <button id="show-measurement" class="secondary" type="button" aria-pressed="true">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="measurement">Měření</span>
-      </button>
-      <button id="show-pdf-preview" class="secondary" type="button">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8.5 12h7m-7 3h7"/></svg><span data-i18n="previewPdf">Náhled PDF</span>
-      </button>
-      <button id="show-history" class="secondary" type="button" aria-pressed="false">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">Historie</span>
-      </button>
-      <button id="show-settings" class="secondary" type="button" aria-pressed="false">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span data-i18n="settings">Nastavení</span>
-      </button>
-      <div class="toolbar-utility-actions" role="group" aria-label="Informace a vzhled">
-        <button id="show-about" class="secondary" type="button">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-10h.01"/></svg>O aplikaci
-        </button>
-        <button id="show-manual" class="secondary" type="button" title="Manuál" aria-label="Manuál">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5zm16 0A2.5 2.5 0 0 0 17.5 3H13v16h4.5A2.5 2.5 0 0 1 20 21.5z"/></svg><span>Manuál</span>
-        </button>
-        <button id="toggle-language" class="secondary" type="button" title="Přepnout jazyk na angličtinu" aria-label="Přepnout jazyk na angličtinu">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9z"/></svg><span>EN</span>
-        </button>
-        <button id="toggle-theme" class="secondary" type="button" aria-pressed="false" title="Tmavý režim" aria-label="Tmavý režim">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Tmavý režim</span>
-        </button>
-      </div>
-    </nav>
+      <nav class="toolbar" aria-label="Navigace">
+        <div class="toolbar-primary" role="group" aria-label="Hlavní sekce">
+          <button id="show-measurement" class="secondary" type="button" aria-pressed="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="measurement">Měření</span>
+          </button>
+          <button id="show-history" class="secondary" type="button" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">Historie</span>
+          </button>
+          <button id="show-settings" class="secondary" type="button" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg><span data-i18n="settings">Nastavení</span>
+          </button>
+        </div>
+
+        <div class="toolbar-utility-actions" role="group" aria-label="Informace a vzhled">
+          <button id="show-pdf-preview" class="secondary" type="button" title="Náhled PDF (Ctrl+P)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8.5 12h7m-7 3h7"/></svg><span data-i18n="previewPdf">Náhled PDF</span>
+          </button>
+          <button id="show-manual" class="secondary" type="button" title="Manuál" aria-label="Manuál">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5zm16 0A2.5 2.5 0 0 0 17.5 3H13v16h4.5A2.5 2.5 0 0 1 20 21.5z"/></svg><span>Manuál</span>
+          </button>
+          <button id="toggle-language" class="secondary" type="button" title="Přepnout jazyk na angličtinu" aria-label="Přepnout jazyk na angličtinu">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9z"/></svg><span>EN</span>
+          </button>
+          <button id="toggle-theme" class="secondary" type="button" aria-pressed="false" title="Tmavý režim" aria-label="Tmavý režim">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Tmavý režim</span>
+          </button>
+          <button id="show-about" class="secondary" type="button" title="O aplikaci" aria-label="O aplikaci">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-10h.01"/></svg><span>O aplikaci</span>
+          </button>
+        </div>
+      </nav>
+    </header>
 
     <dialog id="text-prompt-dialog" aria-labelledby="text-prompt-title">
       <form id="text-prompt-form">
@@ -169,26 +139,21 @@
     </section>
 
     <section id="measurement-page">
-      <p class="intro" data-i18n="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
-      <div class="measurement-display-options">
-        <button id="toggle-touch-mode" class="secondary" type="button" aria-pressed="false">Dotykový režim <span>Vypnuto</span></button>
-        <button id="toggle-scanner-mode" class="secondary" type="button" aria-pressed="false">Režim čtečky kódů <span>Vypnuto</span></button>
+      <div class="measurement-page-head">
+        <p class="intro" data-i18n="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
+        <div class="measurement-display-options">
+          <button id="toggle-touch-mode" class="secondary mode-toggle-btn" type="button" aria-pressed="false">Dotykový režim <span>Vypnuto</span></button>
+          <button id="toggle-scanner-mode" class="secondary mode-toggle-btn" type="button" aria-pressed="false">Režim čtečky kódů <span>Vypnuto</span></button>
+        </div>
       </div>
       <p id="touch-mode-status" class="hint error" role="status" aria-live="polite" hidden></p>
       <form id="measurement-form" novalidate>
-        <section class="header-section">
-          <h2 data-i18n="product">Výrobek</h2>
-          <div class="variant-grid">
+        <section class="header-section measurement-context-card">
+          <div class="measurement-context-grid">
             <div class="field">
               <label for="part-select" data-i18n="productName">Označení výrobku</label>
               <select id="part-select" name="partId"></select>
             </div>
-          </div>
-        </section>
-
-        <section class="header-section">
-          <h2 data-i18n="measurementData">Údaje měření</h2>
-          <div class="header-grid">
             <div class="field required-field">
               <label for="operator" data-i18n="operator">Obsluha</label>
               <select id="operator" name="operator" required></select>
@@ -202,8 +167,10 @@
           </div>
         </section>
 
-        <h2>Naměřené hodnoty</h2>
-        <p id="measurement-hint" class="hint"></p>
+        <div class="measurement-section-head">
+          <h2>Naměřené hodnoty</h2>
+          <p id="measurement-hint" class="hint"></p>
+        </div>
         <div id="measurements" class="measurements"></div>
         <p id="status" role="status" aria-live="polite"></p>
         <div class="actions">
@@ -254,25 +221,27 @@
           <select id="settings-part-select"></select>
         </div>
       </section>
-      <div class="settings-tab-groups">
-        <div class="settings-tab-group">
-          <span class="settings-tab-group-title">Data dílu</span>
-          <nav class="settings-tabs" aria-label="Nastavení dat dílu">
-            <button type="button" class="secondary" data-settings-tab="parts" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5-8 4.5zM4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg>Díly</button>
-            <button type="button" class="secondary" data-settings-tab="header" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM8 9h8m-8 4h5"/></svg>Hlavička</button>
-            <button type="button" class="secondary" data-settings-tab="characteristics" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>Charakteristiky</button>
-          </nav>
+      <div class="settings-layout">
+        <div class="settings-tab-groups">
+          <div class="settings-tab-group">
+            <span class="settings-tab-group-title">Data dílu</span>
+            <nav class="settings-tabs" aria-label="Nastavení dat dílu">
+              <button type="button" class="secondary" data-settings-tab="parts" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5-8 4.5zM4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"/></svg>Díly</button>
+              <button type="button" class="secondary" data-settings-tab="header" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM8 9h8m-8 4h5"/></svg>Hlavička</button>
+              <button type="button" class="secondary" data-settings-tab="characteristics" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>Charakteristiky</button>
+            </nav>
+          </div>
+          <div class="settings-tab-group">
+            <span class="settings-tab-group-title">Systém / Export</span>
+            <nav class="settings-tabs" aria-label="Systémová a exportní nastavení">
+              <button type="button" class="secondary" data-settings-tab="operators" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0m3-12a3 3 0 0 1 0 6m1 2a4 4 0 0 1 2 4"/></svg>Obsluha</button>
+              <button type="button" class="secondary" data-settings-tab="dfq" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/></svg>Nastavení DFQ</button>
+              <button type="button" class="secondary" data-settings-tab="pdf" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8 15h2a1.5 1.5 0 0 0 0-3H8v5m5 0v-5h1.5a2.5 2.5 0 0 1 0 5H13"/></svg>Nastavení PDF</button>
+              <button type="button" class="secondary" data-settings-tab="backup" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>Záloha</button>
+            </nav>
+          </div>
         </div>
-        <div class="settings-tab-group">
-          <span class="settings-tab-group-title">Systém / Export</span>
-          <nav class="settings-tabs" aria-label="Systémová a exportní nastavení">
-            <button type="button" class="secondary" data-settings-tab="operators" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0m3-12a3 3 0 0 1 0 6m1 2a4 4 0 0 1 2 4"/></svg>Obsluha</button>
-            <button type="button" class="secondary" data-settings-tab="dfq" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/></svg>Nastavení DFQ</button>
-            <button type="button" class="secondary" data-settings-tab="pdf" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8 15h2a1.5 1.5 0 0 0 0-3H8v5m5 0v-5h1.5a2.5 2.5 0 0 1 0 5H13"/></svg>Nastavení PDF</button>
-            <button type="button" class="secondary" data-settings-tab="backup" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>Záloha</button>
-          </nav>
-        </div>
-      </div>
+        <div class="settings-panels">
       <section id="parts-panel" class="settings-panel">
         <h2>Správa dílů</h2>
         <div class="part-actions">
@@ -521,6 +490,8 @@
         </section>
         <p id="pdf-settings-status" role="status" aria-live="polite"></p>
       </section>
+        </div>
+      </div>
     </section>
 
     <section id="history-page" hidden>

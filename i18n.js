@@ -665,7 +665,9 @@
     "Vytvářím SPC protokol PDF...": "Creating SPC PDF report...",
     "SPC protokol se nepodařilo vytvořit.": "The SPC report could not be created.",
     "SPC protokol PDF byl uložen.": "SPC PDF report was saved.",
-    "SPC protokol PDF se nepodařilo vytvořit: {0}": "SPC PDF report could not be created: {0}"
+    "SPC protokol PDF se nepodařilo vytvořit: {0}": "SPC PDF report could not be created: {0}",
+    "Hlavní sekce": "Main sections",
+    "Náhled PDF (Ctrl+P)": "PDF preview (Ctrl+P)"
   };
 
   function getLanguage() {
