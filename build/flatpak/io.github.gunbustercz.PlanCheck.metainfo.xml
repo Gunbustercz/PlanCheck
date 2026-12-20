@@ -7,6 +7,7 @@
   <name>PlanCheck</name>
   <summary>Measurement and quality control for production workshops</summary>
   <summary xml:lang="cs">Kontrola měření a kvality pro výrobu a metrologii</summary>
+  <summary xml:lang="de">Mess- und Qualitätskontrolle für Fertigung und Messtechnik</summary>
 
   <developer id="io.github.gunbustercz">
     <name>Gunbustercz</name>
@@ -21,15 +22,23 @@
       PlanCheck je offline desktopová aplikace pro vstupní a mezioperační kontrolu kvality ve výrobě,
       zadávání naměřených hodnot, statistickou analýzu SPC a automatické generování souborů DFQ (Q-DAS) a vektorových PDF protokolů.
     </p>
+    <p xml:lang="de">
+      PlanCheck ist eine Offline-Desktop-Anwendung für die werkstattnahe Qualitätskontrolle, Messwerterfassung,
+      statistische Prozessregelung (SPC) sowie die automatische Erstellung von Q-DAS-DFQ-Dateien und vektorbasierten PDF-Protokollen.
+    </p>
     <ul>
       <li>Fast measurement entry with live OK/NOK tolerance evaluation, touch keypad mode, and barcode scanner support</li>
       <li xml:lang="cs">Rychlé zadávání hodnot s okamžitým vyhodnocením OK/NOK, dotykovým režimem a podporou čtečky čárových kódů</li>
+      <li xml:lang="de">Schnelle Messwerterfassung mit sofortiger OK/NOK-Toleranzprüfung, Touch-Modus und Barcodescanner-/DMC-Unterstützung</li>
       <li>Q-DAS DFQ export with customizable K-field mapping and automatic folder archiving</li>
       <li xml:lang="cs">Export souborů DFQ (Q-DAS) s nastavitelným mapováním K-polí a automatickým ukládáním do složek</li>
+      <li xml:lang="de">Q-DAS-DFQ-Export mit konfigurierbarer K-Feld-Zuordnung und automatischer Ordnerarchivierung</li>
       <li>Interactive SPC charts with Cp/Cpk capability analysis, configurable target Cpk (1, 1.33, 1.67), and vector SPC PDF reports</li>
       <li xml:lang="cs">Interaktivní SPC grafy s výpočtem způsobilosti Cp/Cpk, nastavitelným cílovým Cpk (1; 1,33; 1,67) a vektorovými SPC PDF protokoly</li>
-      <li>Administrator PIN lock for Settings, local measurement history archive, CSV export, and full Czech/English localization</li>
-      <li xml:lang="cs">Zámek nastavení na PIN správce, lokální archiv historie měření, export do CSV a kompletní česká i anglická lokalizace</li>
+      <li xml:lang="de">Interaktive SPC-Diagramme mit Cp/Cpk-Fähigkeitsanalyse, wählbarem Ziel-Cpk (1; 1,33; 1,67) und SPC-PDF-Protokollen</li>
+      <li>Administrator PIN lock for Settings, local measurement history archive, CSV export, and full Czech/English/German localization</li>
+      <li xml:lang="cs">Zámek nastavení na PIN správce, lokální archiv historie měření, export do CSV a kompletní česká, anglická i německá lokalizace</li>
+      <li xml:lang="de">Administrator-PIN-Sperre für Einstellungen, lokales Messarchiv, CSV-Export sowie vollständige tschechische, englische und deutsche Lokalisierung</li>
     </ul>
   </description>
 
@@ -97,6 +106,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="2.4.0" date="2026-12-20">
+      <description>
+        <p>Sample DMC code part auto-recognition in barcode scanner mode with manual override carry-over, and full German (DE) localization across the UI, manual, and installers.</p>
+        <p xml:lang="cs">Vzorový DMC kód u dílu s automatickým přepnutím dílu v režimu čtečky (včetně ručního přepnutí se zachováním kódu) a kompletní německý překlad rozhraní, manuálu i instalátorů.</p>
+        <p xml:lang="de">Referenz-DMC-Code für automatische Teileerkennung im Barcodescanner-Modus mit Übernahme bei manuellem Wechsel sowie vollständige deutsche Übersetzung von Oberfläche, Handbuch und Installern.</p>
+      </description>
+    </release>
     <release version="2.3.1" date="2026-12-20">
       <description>
         <p>Full Flatpak AppStream metadata (app name, multi-resolution icons, screenshots, GPL-3.0-only license, OARS age rating, and stable branch) plus built-in Flatpak update checking, SHA-256 verified downloads, and direct launch in GNOME Software / Discover.</p>

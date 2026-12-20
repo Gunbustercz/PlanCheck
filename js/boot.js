@@ -8,10 +8,17 @@
     const LANGUAGE_DRAFT_KEY = "plancheck-language-draft";
     let isSwitchingLanguage = false;
     {
-      const english = PlanCheckI18n.language === "en";
+      const cycle = ["cs", "en", "de"];
+      const currentIdx = Math.max(0, cycle.indexOf(PlanCheckI18n.language));
+      const nextLang = cycle[(currentIdx + 1) % cycle.length];
       const button = document.querySelector("#toggle-language");
-      const label = t(english ? "Přepnout jazyk na češtinu" : "Přepnout jazyk na angličtinu");
-      button.querySelector("span").textContent = english ? "CS" : "EN";
+      const labelKey = nextLang === "en"
+        ? "Přepnout jazyk na angličtinu"
+        : nextLang === "de"
+          ? "Přepnout jazyk na němčinu"
+          : "Přepnout jazyk na češtinu";
+      const label = t(labelKey);
+      button.querySelector("span").textContent = nextLang.toUpperCase();
       button.title = label;
       button.setAttribute("aria-label", label);
       button.addEventListener("click", () => {
@@ -32,7 +39,7 @@
           serialNumber: document.querySelector("#serial-number").value,
           values: [...document.querySelectorAll('#measurements [name^="value-"]')].map((input) => input.value)
         }));
-        PlanCheckI18n.setLanguage(english ? "cs" : "en");
+        PlanCheckI18n.setLanguage(nextLang);
         isSwitchingLanguage = true;
         window.location.reload();
       });
@@ -154,7 +161,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "2.3.1";
+    const APP_VERSION = "2.4.0";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;

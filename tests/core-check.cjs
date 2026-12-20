@@ -22,40 +22,75 @@ async function runCoreChecks() {
   assert.equal(await core.verifyPinRecord("2580", { salt: salt2, hash }), false);
   assert.equal(await core.verifyPinRecord("abcd", { salt: salt1, hash }), false);
 
-  // 2. Barcode / QR scanner payload parsing
+  // 2. Barcode / QR / DMC scanner payload parsing
   const parts = [
-    { id: "p-1", name: "Hřídel A1", header: { partNumber: "DIL-100", program: "PRG-01" } },
-    { id: "p-2", name: "Příruba B2", header: { partNumber: "DIL-200", program: "PRG-02" } }
+    { id: "p-1", name: "Hřídel A1", dmcSample: "04E103063R  260415000123A", header: { partNumber: "DIL-100", program: "PRG-01" } },
+    { id: "p-2", name: "Příruba B2", dmcSample: "04E103064K  260415000991B", header: { partNumber: "DIL-200", program: "PRG-02" } },
+    { id: "p-3", name: "Skříň C3", dmcSample: "P884120;L261220;S00045", header: { partNumber: "DIL-300", program: "PRG-03" } }
   ];
   assert.deepEqual(core.parseBarcodePayload("DIL-200|SN-9981", parts), {
     matchedPartId: "p-2",
     matchedPartName: "Příruba B2",
     serialNumber: "SN-9981",
-    partMatchedOnly: false
+    partMatchedOnly: false,
+    matchedByDmc: false
   });
   assert.deepEqual(core.parseBarcodePayload("dil-100;SN-001", parts), {
     matchedPartId: "p-1",
     matchedPartName: "Hřídel A1",
     serialNumber: "SN-001",
-    partMatchedOnly: false
+    partMatchedOnly: false,
+    matchedByDmc: false
   });
   assert.deepEqual(core.parseBarcodePayload("PRG-02\tSN-555", parts), {
     matchedPartId: "p-2",
     matchedPartName: "Příruba B2",
     serialNumber: "SN-555",
-    partMatchedOnly: false
+    partMatchedOnly: false,
+    matchedByDmc: false
   });
   assert.deepEqual(core.parseBarcodePayload("DIL-100", parts), {
     matchedPartId: "p-1",
     matchedPartName: "Hřídel A1",
     serialNumber: "",
-    partMatchedOnly: true
+    partMatchedOnly: true,
+    matchedByDmc: false
   });
   assert.deepEqual(core.parseBarcodePayload("SN-ONLY-42", parts), {
     matchedPartId: null,
     matchedPartName: "",
     serialNumber: "SN-ONLY-42",
-    partMatchedOnly: false
+    partMatchedOnly: false,
+    matchedByDmc: false
+  });
+  // 2b. Sample DMC similarity matching (fixed-width automotive DMC, delimited DMC, substring, allowDmcMatch=false)
+  assert.deepEqual(core.parseBarcodePayload("04E103063R  260418000567A", parts, { allowDmcMatch: true }), {
+    matchedPartId: "p-1",
+    matchedPartName: "Hřídel A1",
+    serialNumber: "04E103063R  260418000567A",
+    partMatchedOnly: false,
+    matchedByDmc: true
+  });
+  assert.deepEqual(core.parseBarcodePayload("04E103064K  260419000777B", parts, { allowDmcMatch: true }), {
+    matchedPartId: "p-2",
+    matchedPartName: "Příruba B2",
+    serialNumber: "04E103064K  260419000777B",
+    partMatchedOnly: false,
+    matchedByDmc: true
+  });
+  assert.deepEqual(core.parseBarcodePayload("P884120;L261221;S00099", parts, { allowDmcMatch: true }), {
+    matchedPartId: "p-3",
+    matchedPartName: "Skříň C3",
+    serialNumber: "P884120;L261221;S00099",
+    partMatchedOnly: false,
+    matchedByDmc: true
+  });
+  assert.deepEqual(core.parseBarcodePayload("04E103063R  260418000567A", parts, { allowDmcMatch: false }), {
+    matchedPartId: null,
+    matchedPartName: "",
+    serialNumber: "04E103063R  260418000567A",
+    partMatchedOnly: false,
+    matchedByDmc: false
   });
 
   // 3. History CSV export (UTF-8 BOM, quoting, Excel formula injection defense)

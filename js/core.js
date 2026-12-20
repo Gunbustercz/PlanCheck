@@ -98,10 +98,126 @@
     }) || null;
   }
 
-  function parseBarcodePayload(rawInput, parts) {
+  function normalizeDmcText(value) {
+    return String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 200);
+  }
+
+  function longestCommonSubstringLength(a, b) {
+    if (!a || !b) return 0;
+    const prev = new Uint16Array(b.length + 1);
+    const curr = new Uint16Array(b.length + 1);
+    let best = 0;
+    for (let i = 1; i <= a.length; i++) {
+      const chA = a.charCodeAt(i - 1);
+      for (let j = 1; j <= b.length; j++) {
+        if (chA === b.charCodeAt(j - 1)) {
+          const val = prev[j - 1] + 1;
+          curr[j] = val;
+          if (val > best) best = val;
+        } else {
+          curr[j] = 0;
+        }
+      }
+      prev.set(curr);
+      curr.fill(0);
+    }
+    return best;
+  }
+
+  function scoreDmcMatch(scannedRaw, sampleRaw) {
+    const a = normalizeDmcText(scannedRaw);
+    const b = normalizeDmcText(sampleRaw);
+    if (!a || !b) {
+      return 0;
+    }
+    if (a === b) {
+      return 10000;
+    }
+    if (b.length >= 3 && a.includes(b)) {
+      return 5000 + b.length * 20;
+    }
+    if (a.length >= 3 && b.includes(a)) {
+      return 4000 + a.length * 20;
+    }
+
+    let prefixLen = 0;
+    const minLen = Math.min(a.length, b.length);
+    while (prefixLen < minLen && a.charCodeAt(prefixLen) === b.charCodeAt(prefixLen)) {
+      prefixLen += 1;
+    }
+
+    const lcsLen = longestCommonSubstringLength(a, b);
+
+    const tokensA = new Set(a.split(/[\s|;/,:_+-]+/).filter((tok) => tok.length >= 3));
+    const tokensB = b.split(/[\s|;/,:_+-]+/).filter((tok) => tok.length >= 3);
+    let sharedTokenScore = 0;
+    let hasStrongToken = false;
+    const seen = new Set();
+    for (const tok of tokensB) {
+      if (seen.has(tok) || !tokensA.has(tok)) continue;
+      seen.add(tok);
+      const hasAlpha = /[a-z]/.test(tok);
+      if (tok.length >= 4 || (tok.length >= 3 && hasAlpha)) {
+        hasStrongToken = true;
+      }
+      sharedTokenScore += tok.length * (hasAlpha ? 18 : 12);
+    }
+
+    let posMatches = 0;
+    const maxLen = Math.max(a.length, b.length);
+    if (Math.abs(a.length - b.length) <= 3) {
+      for (let i = 0; i < minLen; i++) {
+        if (a.charCodeAt(i) === b.charCodeAt(i)) {
+          posMatches += 1;
+        }
+      }
+    }
+    const posRatio = maxLen > 0 ? posMatches / maxLen : 0;
+    const qualifies = prefixLen >= 4 || lcsLen >= 4 || hasStrongToken || (posMatches >= 4 && posRatio >= 0.45);
+    if (!qualifies) {
+      return 0;
+    }
+    return prefixLen * 12 + lcsLen * 10 + sharedTokenScore + posMatches * 6;
+  }
+
+  function matchPartByDmcSample(scannedRaw, parts, currentPartId = "") {
+    if (!Array.isArray(parts) || !String(scannedRaw ?? "").trim()) {
+      return null;
+    }
+    let bestPart = null;
+    let bestScore = 0;
+    let tied = false;
+    for (const part of parts) {
+      if (!part || typeof part !== "object") continue;
+      const sample = typeof part.dmcSample === "string"
+        ? part.dmcSample
+        : (typeof part.header?.dmcSample === "string" ? part.header.dmcSample : "");
+      if (!sample.trim()) continue;
+      const score = scoreDmcMatch(scannedRaw, sample);
+      if (score <= 0) continue;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPart = part;
+        tied = false;
+      } else if (score === bestScore) {
+        if (part.id === currentPartId) {
+          bestPart = part;
+          tied = false;
+        } else if (bestPart?.id !== currentPartId) {
+          tied = true;
+        }
+      }
+    }
+    if (!bestPart || tied) {
+      return null;
+    }
+    return { part: bestPart, score: bestScore };
+  }
+
+  function parseBarcodePayload(rawInput, parts, options = {}) {
     const trimmed = String(rawInput ?? "").trim();
     if (!trimmed) {
-      return { matchedPartId: null, matchedPartName: "", serialNumber: "", partMatchedOnly: false };
+      return { matchedPartId: null, matchedPartName: "", serialNumber: "", partMatchedOnly: false, matchedByDmc: false };
     }
     const delimiterMatch = trimmed.match(/^([^|;\t]+)[|;\t]+(.+)$/);
     if (delimiterMatch) {
@@ -113,7 +229,8 @@
           matchedPartId: matched.id,
           matchedPartName: matched.name || partToken,
           serialNumber: serialToken,
-          partMatchedOnly: false
+          partMatchedOnly: false,
+          matchedByDmc: false
         };
       }
     }
@@ -123,14 +240,28 @@
         matchedPartId: exactPart.id,
         matchedPartName: exactPart.name || trimmed,
         serialNumber: "",
-        partMatchedOnly: true
+        partMatchedOnly: true,
+        matchedByDmc: false
       };
+    }
+    if (options.allowDmcMatch !== false) {
+      const dmcMatch = matchPartByDmcSample(trimmed, parts, options.currentPartId || "");
+      if (dmcMatch) {
+        return {
+          matchedPartId: dmcMatch.part.id,
+          matchedPartName: dmcMatch.part.name || "",
+          serialNumber: trimmed,
+          partMatchedOnly: false,
+          matchedByDmc: true
+        };
+      }
     }
     return {
       matchedPartId: null,
       matchedPartName: "",
       serialNumber: trimmed,
-      partMatchedOnly: false
+      partMatchedOnly: false,
+      matchedByDmc: false
     };
   }
 
@@ -261,6 +392,8 @@
     hashPinWithSalt,
     verifyPinRecord,
     findPartByCode,
+    scoreDmcMatch,
+    matchPartByDmcSample,
     parseBarcodePayload,
     computeSpcMetrics,
     escapeCsvCell,

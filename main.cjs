@@ -84,8 +84,66 @@ const MESSAGES_EN = {
   "Uložit exportovaný soubor": "Save exported file"
 };
 
+const MESSAGES_DE = {
+  "Neplatný typ cílové složky.": "Ungültiger Zielordnertyp.",
+  "Vyberte cílovou složku pro DFQ": "DFQ-Zielordner auswählen",
+  "Vyberte složku pro PDF": "PDF-Ordner auswählen",
+  "Neplatný název výstupního souboru.": "Ungültiger Ausgabedateiname.",
+  "Neplatný název podsložky DFQ.": "Ungültiger DFQ-Unterordnername.",
+  "Obsah souboru má neplatný formát.": "Der Dateiinhalt hat ein ungültiges Format.",
+  "Cílová složka není vybraná. Vyberte ji v nastavení aplikace.": "Kein Zielordner ausgewählt. Wählen Sie ihn in den Einstellungen aus.",
+  "Vybraná cílová cesta DFQ není složka.": "Der gewählte DFQ-Zielpfad ist kein Ordner.",
+  "Vyberte složku pro zálohy": "Sicherungsordner auswählen",
+  "Neplatný název zálohy.": "Ungültiger Sicherungsname.",
+  "Neplatný typ dokumentace.": "Ungültiger Dokumentationstyp.",
+  "Aktualizace obsahuje neplatnou položku ZIP archivu.": "Das Update enthält einen ungültigen ZIP-Archiveintrag.",
+  "Stažení aktualizace skončilo kódem {0}.": "Download des Updates endete mit Statuscode {0}.",
+  "Automatická kontrola je v instalované aplikaci dostupná.": "Die automatische Update-Prüfung ist in der installierten Anwendung verfügbar.",
+  "Metadata aktualizace neobsahují verzi.": "Die Update-Metadaten enthalten keine Version.",
+  "Bezpečná portable aktualizace není k dispozici. Aktualizujte aplikaci ručně podle návodu.": "Ein sicheres Portable-Update ist nicht verfügbar. Aktualisieren Sie die Anwendung manuell gemäß Handbuch.",
+  "Kontrolní součet portable aktualizace je neplatný.": "Die Prüfsumme des Portable-Updates ist ungültig.",
+  "Kontrola stažené portable aktualizace selhala.": "Die Überprüfung des heruntergeladenen Portable-Updates ist fehlgeschlagen.",
+  "Neplatná verze portable aktualizace.": "Ungültige Version des Portable-Updates.",
+  "Portable aktualizaci nelze bezpečně provést. Zálohujte data a aktualizujte aplikaci ručně podle návodu.": "Das Portable-Update kann nicht sicher durchgeführt werden. Sichern Sie Ihre Daten und aktualisieren Sie manuell gemäß Handbuch.",
+  "Používaná verze je aktuální.": "Die verwendete Version ist aktuell.",
+  "Kontrola aktualizace byla zahájena.": "Update-Prüfung wurde gestartet.",
+  "Záznam měření má neplatný formát.": "Der Messdatensatz hat ein ungültiges Format.",
+  "Neplatný název záznamu měření.": "Ungültiger Name des Messdatensatzes.",
+  "Vyberte složku pro archiv měření": "Ordner für das Messarchiv auswählen",
+  "Neplatné přesměrování při stahování aktualizace.": "Ungültige Weiterleitung beim Update-Download.",
+  "Stahování aktualizace vypršelo.": "Zeitüberschreitung beim Update-Download.",
+  "Metadata aktualizace jsou příliš velká.": "Die Update-Metadaten sind zu groß.",
+  "Balíček aktualizace překračuje maximální povolenou velikost.": "Das Update-Paket überschreitet die maximal zulässige Größe.",
+  "Portable aktualizaci lze spustit pouze z portable verze aplikace.": "Ein Portable-Update kann nur aus der Portable-Version gestartet werden.",
+  "Portable aktualizace již probíhá.": "Ein Portable-Update läuft bereits.",
+  "Portable aplikaci nelze z této složky aktualizovat.": "Die Portable-Anwendung kann aus diesem Ordner nicht aktualisiert werden.",
+  "Pomocný proces portable aktualizace se nepodařilo spustit.{0}": "Der Hilfsprozess für das Portable-Update konnte nicht gestartet werden.{0}",
+  "V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.": "Aktualisieren Sie Flatpak über die Softwareverwaltung oder mit flatpak update.",
+  "Je dostupná aktualizace {0}.": "Update {0} ist verfügbar.",
+  "Neplatná verze aktualizace Flatpak.": "Ungültige Version des Flatpak-Updates.",
+  "Aktualizace Flatpak zatím není k dispozici. Stáhněte ji ručně ze stránky Releases.": "Ein Flatpak-Updatepaket ist noch nicht verfügbar. Laden Sie es manuell von der Releases-Seite herunter.",
+  "Kontrolní součet aktualizace Flatpak je neplatný.": "Die Prüfsumme des Flatpak-Updates ist ungültig.",
+  "Kontrola stažené aktualizace Flatpak selhala.": "Die Prüfsummenprüfung des heruntergeladenen Flatpak-Updates ist fehlgeschlagen.",
+  "Stahování aktualizace Flatpak již probíhá.": "Ein Flatpak-Update-Download läuft bereits.",
+  "Nejprve zkontrolujte dostupnost aktualizace.": "Prüfen Sie zuerst auf verfügbare Updates.",
+  "Stažený balíček Flatpak nebyl nalezen.": "Das heruntergeladene Flatpak-Paket wurde nicht gefunden.",
+  "Balíček Flatpak se nepodařilo otevřít ({0}). Uložený soubor: {1}": "Das Flatpak-Paket konnte nicht geöffnet werden ({0}). Gespeicherte Datei: {1}",
+  "V rozbalené linuxové verzi (tar.gz) stáhněte novou verzi ručně ze stránky Releases.": "Laden Sie bei der entpackten Linux-Version (tar.gz) die neue Version manuell von der Releases-Seite herunter.",
+  "Neplatná školicí příručka PDF.": "Ungültiges PDF-Schulungshandbuch.",
+  "PDF příručku se nepodařilo otevřít: {0}": "PDF-Handbuch konnte nicht geöffnet werden: {0}",
+  "Potvrzení spuštění portable aktualizace selhalo: {0}": "Startbestätigung des Portable-Updates fehlgeschlagen: {0}",
+  "Neplatné parametry čištění portable aktualizace.": "Ungültige Bereinigungsparameter für das Portable-Update.",
+  "Pomocný proces aktualizace stále běží. Dočasné soubory: {0}": "Der Update-Hilfsprozess läuft noch. Temporäre Dateien: {0}",
+  "Neplatné potvrzení spuštění portable aktualizace.": "Ungültige Startbestätigung für das Portable-Update.",
+  "Úklid dočasných souborů portable aktualizace selhal: {0}": "Bereinigung temporärer Dateien des Portable-Updates fehlgeschlagen: {0}",
+  "Neplatný obsah pro vytvoření PDF.": "Ungültiger Inhalt für die PDF-Erstellung.",
+  "Neplatný typ exportovaného souboru.": "Ungültiger Exportdateityp.",
+  "Uložit exportovaný soubor": "Exportdatei speichern"
+};
+
 function L(text, ...args) {
-  const base = language === "en" && Object.hasOwn(MESSAGES_EN, text) ? MESSAGES_EN[text] : text;
+  const dict = language === "de" ? MESSAGES_DE : language === "en" ? MESSAGES_EN : null;
+  const base = dict && Object.hasOwn(dict, text) ? dict[text] : text;
   return base.replace(/\{(\d+)\}/g, (match, index) => (Number(index) < args.length ? String(args[index]) : match));
 }
 
@@ -378,7 +436,13 @@ async function readDocumentation(kind) {
   if (!["license", "manual"].includes(kind)) {
     throw new Error(L("Neplatný typ dokumentace."));
   }
-  const filename = kind === "license" ? "LICENSE.txt" : language === "en" ? "MANUAL.en.md" : "MANUAL.md";
+  const filename = kind === "license"
+    ? "LICENSE.txt"
+    : language === "en"
+      ? "MANUAL.en.md"
+      : language === "de"
+        ? "MANUAL.de.md"
+        : "MANUAL.md";
   return fs.readFile(path.join(__dirname, filename), "utf8");
 }
 
@@ -1082,7 +1146,7 @@ handleIpc("backup:selectDirectory", (_event, defaultPath) => selectBackupDirecto
 handleIpc("backup:save", (_event, filename, content) => saveBackupFile(filename, content));
 handleIpc("backup:resetDirectory", () => resetBackupDirectory());
 handleIpc("app:setLanguage", (_event, nextLanguage) => {
-  language = nextLanguage === "en" ? "en" : "cs";
+  language = nextLanguage === "en" ? "en" : nextLanguage === "de" ? "de" : "cs";
 });
 handleIpc("documentation:read", (_event, kind) => readDocumentation(kind));
 const PDF_GUIDES = [

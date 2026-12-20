@@ -11,7 +11,8 @@
         if (window.electronAPI?.readDocumentation) {
           content.textContent = await window.electronAPI.readDocumentation(kind);
         } else {
-          const response = await fetch(kind === "license" ? "./LICENSE.txt" : PlanCheckI18n.language === "en" ? "./MANUAL.en.md" : "./MANUAL.md");
+          const manualFile = PlanCheckI18n.language === "en" ? "./MANUAL.en.md" : PlanCheckI18n.language === "de" ? "./MANUAL.de.md" : "./MANUAL.md";
+          const response = await fetch(kind === "license" ? "./LICENSE.txt" : manualFile);
           if (!response.ok) throw new Error(t("Dokument se nepodařilo načíst ({0}).", response.status));
           content.textContent = await response.text();
         }
@@ -564,6 +565,7 @@
             throw new Error(t("Předpříprava dílu neobsahuje všechna požadovaná pole."));
           }
           draftPart.name = safeLine(draftPart.name, t("Označení dílu"));
+          draftPart.dmcSample = typeof draftPart.dmcSample === "string" ? safeLine(draftPart.dmcSample, t("Vzorový DMC kód")) : "";
           for (const [key, label] of headerFields) {
             draftPart.header[key] = safeLine(draftPart.header[key], label);
           }
@@ -657,9 +659,14 @@
       event.preventDefault();
       const serialInput = event.currentTarget;
       const rawValue = serialInput.value;
+      lastAutoSwitchedDmcSerial = "";
       if (isScannerModeEnabled() || /[|;\t]/.test(rawValue)) {
-        const parsed = PlanCheckCore.parseBarcodePayload(rawValue, parts);
-        if (parsed.matchedPartId && parsed.matchedPartId !== selectedPartId) {
+        const parsed = PlanCheckCore.parseBarcodePayload(rawValue, parts, {
+          allowDmcMatch: isScannerModeEnabled(),
+          currentPartId: selectedPartId
+        });
+        const switchedPart = Boolean(parsed.matchedPartId && parsed.matchedPartId !== selectedPartId);
+        if (switchedPart) {
           saveMeasurementDraft(selectedPartId);
           selectedPartId = parsed.matchedPartId;
           editedPartId = selectedPartId;
@@ -680,9 +687,14 @@
         }
         if (parsed.matchedPartId) {
           serialInput.value = parsed.serialNumber;
+          if (parsed.matchedByDmc) {
+            lastAutoSwitchedDmcSerial = parsed.serialNumber;
+          }
           saveMeasurementDraft(selectedPartId);
           status.className = "hint";
-          status.textContent = t("Vybrán díl „{0}“ a načteno sériové číslo ze čtečky.", parsed.matchedPartName);
+          status.textContent = parsed.matchedByDmc
+            ? t("Díl „{0}“ byl automaticky vybrán podle vzorového DMC kódu. V případě potřeby můžete díl přepnout ručně.", parsed.matchedPartName)
+            : t("Vybrán díl „{0}“ a načteno sériové číslo ze čtečky.", parsed.matchedPartName);
           schedulePdfPreviewRefresh();
         }
       }
@@ -792,6 +804,7 @@
           resultMessages.push(t("Historii se nepodařilo uložit: {0}", archiveError.message));
         }
         clearMeasurementDraft(part.id);
+        lastAutoSwitchedDmcSerial = "";
         if (isScannerModeEnabled()) {
           form.elements.serialNumber.value = "";
           for (const input of measurements.querySelectorAll('[name^="value-"]')) {

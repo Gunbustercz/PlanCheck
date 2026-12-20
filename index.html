@@ -282,6 +282,14 @@
       <section id="header-panel" class="settings-panel" hidden>
         <h2>Údaje hlavičky dílu: <span id="header-part-name"></span></h2>
         <div id="part-header-fields" class="header-grid"></div>
+        <section class="header-section">
+          <h3>Rozpoznání dílu podle čtečky (DMC)</h3>
+          <p class="hint">Zadejte nebo naskenujte jeden vzorový DMC kód tohoto dílu. Při zapnutém režimu čtečky aplikace porovná naskenovaný kód se vzory dílů a při shodě díl automaticky přepne. Díl lze kdykoliv přepnout i ručně.</p>
+          <div class="field">
+            <label for="part-dmc-sample">Vzorový DMC kód</label>
+            <input id="part-dmc-sample" autocomplete="off" placeholder="Např. 04E103063R 26122000123">
+          </div>
+        </section>
         <div class="settings-toolbar">
           <button id="save-part-header" type="button">Uložit hlavičku</button>
           <p id="header-save-feedback" class="save-feedback" role="status" aria-live="polite"></p>

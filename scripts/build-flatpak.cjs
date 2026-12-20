@@ -43,6 +43,7 @@ function buildDesktopEntry() {
     `Name=${entry.Name || pkg.build?.productName || "PlanCheck"}`,
     `Comment=${entry.Comment || pkg.description}`,
     ...(entry["Comment[en]"] ? [`Comment[en]=${entry["Comment[en]"]}`] : []),
+    ...(entry["Comment[de]"] ? [`Comment[de]=${entry["Comment[de]"]}`] : []),
     "Exec=electron-wrapper %U",
     `Icon=${APP_ID}`,
     "Type=Application",

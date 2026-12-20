@@ -4,8 +4,13 @@
       const container = document.querySelector("#part-header-fields");
       container.replaceChildren();
       const part = editedPart();
+      const dmcInput = document.querySelector("#part-dmc-sample");
       if (!part) {
+        if (dmcInput) dmcInput.value = "";
         return;
+      }
+      if (dmcInput) {
+        dmcInput.value = typeof part.dmcSample === "string" ? part.dmcSample : "";
       }
       for (const [key, labelText] of headerFields) {
         const wrapper = document.createElement("div");
@@ -297,9 +302,22 @@
 
     document.querySelector("#part-select").addEventListener("change", (event) => {
       const previousPartId = selectedPartId;
-      const hadUnsaved = hasUnsavedMeasurementData();
+      const currentSerial = (form.elements.serialNumber.value || "").trim();
+      const hasTypedValues = [...measurements.querySelectorAll('[name^="value-"]')].some((input) => input.value.trim() !== "");
+      const carryOverDmcSerial = Boolean(
+        lastAutoSwitchedDmcSerial &&
+        currentSerial === lastAutoSwitchedDmcSerial &&
+        !hasTypedValues &&
+        previousPartId !== event.target.value
+      );
+      lastAutoSwitchedDmcSerial = "";
+      const hadUnsaved = !carryOverDmcSerial && hasUnsavedMeasurementData();
       if (previousPartId && previousPartId !== event.target.value) {
-        saveMeasurementDraft(previousPartId);
+        if (carryOverDmcSerial) {
+          clearMeasurementDraft(previousPartId);
+        } else {
+          saveMeasurementDraft(previousPartId);
+        }
       }
       selectedPartId = event.target.value;
       editedPartId = selectedPartId;
@@ -312,7 +330,10 @@
       status.textContent = "";
       status.className = "";
       const restored = restoreMeasurementDraft(selectedPartId);
-      if (!restored && hadUnsaved && previousPartId !== selectedPartId) {
+      if (carryOverDmcSerial && !restored) {
+        form.elements.serialNumber.value = currentSerial;
+        saveMeasurementDraft(selectedPartId);
+      } else if (!restored && hadUnsaved && previousPartId !== selectedPartId) {
         status.className = "hint";
         status.textContent = t("Rozpracované měření pro předchozí díl zůstalo uloženo jako koncept.");
       }
@@ -544,6 +565,7 @@
         const part = {
           id,
           name: cleanName,
+          dmcSample: "",
           header: {
             ...Object.fromEntries(headerFields.map(([key]) => [key, ""])),
             ...(source?.header || {}),
@@ -592,8 +614,12 @@
         if (!header.partName) {
           throw new Error(t("Vyplňte označení dílu."));
         }
+        const dmcInput = document.querySelector("#part-dmc-sample");
+        const dmcSample = dmcInput ? safeLine(dmcInput.value, t("Vzorový DMC kód")) : (part.dmcSample || "");
         part.header = header;
         part.name = header.partName;
+        part.dmcSample = dmcSample;
+        if (dmcInput) dmcInput.value = dmcSample;
         persistParts();
         renderPartOptions();
         if (selectedPartId === part.id) {
@@ -684,6 +710,7 @@
 
     document.querySelector("#clear-measurement-form").addEventListener("click", () => {
       window.clearTimeout(statusTimeout);
+      lastAutoSwitchedDmcSerial = "";
       form.elements.serialNumber.value = "";
       for (const input of measurements.querySelectorAll('[name^="value-"]')) {
         input.value = "";

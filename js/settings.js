@@ -362,6 +362,7 @@
         }
         ids.add(part.id);
         part.name = safeLine(part.name, t("Název dílu {0}", index + 1));
+        part.dmcSample = typeof part.dmcSample === "string" ? safeLine(part.dmcSample, t("Vzorový DMC kód")) : "";
         for (const [key, label] of headerFields) {
           part.header[key] = safeLine(part.header[key], label);
         }

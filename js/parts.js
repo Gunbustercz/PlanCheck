@@ -59,6 +59,7 @@
           delete part.header.preparedBy;
           delete part.header.checkedBy;
           delete part.header.characteristicType;
+          part.dmcSample = typeof part.dmcSample === "string" ? part.dmcSample.trim() : "";
           migrateCharacteristicUnits(part);
           migrateCharacteristicNominal(part.characteristics);
           for (const characteristic of part.characteristics) {
@@ -265,7 +266,11 @@
         const count = part.characteristics.length;
         const countLabel = document.createElement("span");
         countLabel.className = "part-row-count";
-        countLabel.textContent = t(count === 1 ? "{0} charakteristika" : count >= 2 && count <= 4 ? "{0} charakteristiky" : "{0} charakteristik", count);
+        const countText = t(count === 1 ? "{0} charakteristika" : count >= 2 && count <= 4 ? "{0} charakteristiky" : "{0} charakteristik", count);
+        const dmcPreview = typeof part.dmcSample === "string" && part.dmcSample.trim()
+          ? ` · DMC: ${part.dmcSample.trim().length > 26 ? `${part.dmcSample.trim().slice(0, 26)}…` : part.dmcSample.trim()}`
+          : "";
+        countLabel.textContent = `${countText}${dmcPreview}`;
         info.append(name, countLabel);
 
         const actions = document.createElement("div");

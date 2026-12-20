@@ -279,6 +279,32 @@ app.on("browser-window-created", (_event, win) => {
           const drafts = JSON.parse(localStorage.getItem("plancheck-measurement-drafts") || "{}");
           const draftSaved = drafts["part-e2e-2"]?.serialNumber === "SN-SCAN-77";
 
+          // Verify sample DMC save in Settings -> Header + auto-switch on similar DMC scan + manual override carry-over
+          document.getElementById("show-settings").click();
+          document.querySelector('[data-settings-tab="header"]').click();
+          document.getElementById("part-dmc-sample").value = "04E103064K 260415000100B";
+          document.getElementById("save-part-header").click();
+          await new Promise((r) => setTimeout(r, 100));
+          const dmcSampleSaved = JSON.parse(localStorage.getItem("schlote-dfq-parts-v1") || "[]")
+            .find((p) => p.id === "part-e2e-2")?.dmcSample === "04E103064K 260415000100B";
+
+          document.getElementById("show-measurement").click();
+          const partSelect = document.getElementById("part-select");
+          partSelect.value = "part-e2e-1";
+          partSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 100));
+          serialInput.value = "04E103064K 261220000999B";
+          serialInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+          await new Promise((r) => setTimeout(r, 150));
+          const dmcAutoSwitched = document.getElementById("part-select").value === "part-e2e-2";
+          const dmcKeptSerial = document.getElementById("serial-number").value === "04E103064K 261220000999B";
+          // Manual override right after auto-switch preserves the scanned DMC
+          partSelect.value = "part-e2e-1";
+          partSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 100));
+          const dmcManualOverrideKeptSerial = document.getElementById("part-select").value === "part-e2e-1" &&
+            document.getElementById("serial-number").value === "04E103064K 261220000999B";
+
           // Verify About modal + Escape close
           document.getElementById("show-about").click();
           await new Promise((r) => setTimeout(r, 100));
@@ -287,16 +313,31 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 100));
           const aboutClosed = document.getElementById("about-modal").hidden;
 
+          setTimeout(() => document.getElementById("toggle-language").click(), 20);
           return {
             langIsEn, darkPersisted, stayedOnHistory,
             historyItemsOk: historyItemsCount >= 3,
             hasSpcCpCpk, spcPdfStatusOk, spcPngStatusOk,
             scannerOn, switchedPart, parsedSerial,
-            draftSaved, aboutOpened, aboutClosed
+            draftSaved, dmcSampleSaved, dmcAutoSwitched, dmcKeptSerial, dmcManualOverrideKeptSerial,
+            aboutOpened, aboutClosed
           };
         })()`);
         for (const [k, v] of Object.entries(result2)) {
           assert.equal(v, true, `E2E krok 2 selhal na: ${k}`);
+        }
+      } else if (loadCount === 3) {
+        const result3 = await win.webContents.executeJavaScript(`(async () => {
+          const langIsDe = document.documentElement.lang === "de";
+          const measureBtnDe = (document.getElementById("show-measurement").textContent || "").includes("Messung");
+          const settingsBtnDe = (document.getElementById("show-settings").textContent || "").includes("Einstellungen");
+          const nextToggleIsCs = (document.querySelector("#toggle-language span")?.textContent || "").trim() === "CS";
+          const manualDe = await window.electronAPI.readDocumentation("manual");
+          const manualDeLoaded = manualDe.includes("Benutzerhandbuch");
+          return { langIsDe, measureBtnDe, settingsBtnDe, nextToggleIsCs, manualDeLoaded };
+        })()`);
+        for (const [k, v] of Object.entries(result3)) {
+          assert.equal(v, true, `E2E krok 3 (DE) selhal na: ${k}`);
         }
         const exportedPdfPath = exportedFiles.find((filePath) => filePath.endsWith(".pdf"));
         const exportedPngPath = exportedFiles.find((filePath) => filePath.endsWith(".png"));

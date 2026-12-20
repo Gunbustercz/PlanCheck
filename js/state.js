@@ -4,6 +4,7 @@
     const historyPage = document.querySelector("#history-page");
     const pdfPreviewUrls = new WeakMap();
     let pdfPreviewRefreshTimer = null;
+    let lastAutoSwitchedDmcSerial = "";
     const STORAGE_KEY = "schlote-dfq-settings-v5";
     const DFQ_SHARED_SETTINGS_STORAGE_KEY = "plancheck-dfq-settings-v6";
     const DFQ_TYPE_SETTINGS_STORAGE_KEY = "plancheck-dfq-type-settings-v1";

@@ -31,7 +31,9 @@ async function run() {
   } catch (error) {
     const message = config.language === "en"
       ? `The portable update could not be completed. ${error.message}`
-      : `Portable aktualizaci se nepodařilo dokončit. ${error.message}`;
+      : config.language === "de"
+        ? `Das Portable-Update konnte nicht abgeschlossen werden. ${error.message}`
+        : `Portable aktualizaci se nepodařilo dokončit. ${error.message}`;
     await fs.writeFile(path.join(config.cleanupDirectory, "update-error.txt"), message, "utf8");
     notify(message);
     const executable = path.join(config.root, config.executableName);
