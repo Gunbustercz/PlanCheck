@@ -92,10 +92,12 @@
         const row = document.createElement("div");
         row.className = "characteristic-row";
         const fieldLabels = new Map(characteristicFields);
+        const identityGrid = document.createElement("div");
+        identityGrid.className = "characteristic-identity-grid";
         const identityFields = ["number", "name", "measuredQuantity", "characteristicType", "class"];
         for (const field of identityFields) {
           const wrapper = document.createElement("div");
-          wrapper.className = "field";
+          wrapper.className = `field field-${field}`;
           if (field === "name") wrapper.classList.add("name-field");
           const label = document.createElement("label");
           const input = document.createElement(field === "characteristicType" ? "select" : "input");
@@ -107,12 +109,16 @@
             input.value = characteristic[field] ?? "";
             input.autocomplete = "off";
           }
-          label.textContent = fieldLabels.get(field);
+          label.textContent = field === "name" ? t("Název / popis") : (field === "number" ? t("Číslo") : fieldLabels.get(field));
+          label.title = fieldLabels.get(field) || "";
           label.htmlFor = `characteristic-${index}-${field}`;
           input.id = label.htmlFor;
           wrapper.append(label, input);
-          row.append(wrapper);
+          identityGrid.append(wrapper);
         }
+        row.append(identityGrid);
+        const bottomBar = document.createElement("div");
+        bottomBar.className = "characteristic-bottom-bar";
         const toleranceBlock = document.createElement("div");
         toleranceBlock.className = "tolerance-block";
         for (const field of ["unit", "lowerLimit", "upperLimit", "nominalValue"]) {
@@ -135,10 +141,9 @@
         };
         typeSelect.addEventListener("change", updateToleranceFields);
         updateToleranceFields();
-        row.append(toleranceBlock);
         const removeButton = document.createElement("button");
         removeButton.type = "button";
-        removeButton.className = "danger";
+        removeButton.className = "danger characteristic-remove-btn";
         removeButton.textContent = t("Odebrat");
         removeButton.addEventListener("click", () => {
           const targetPartId = part.id;
@@ -178,7 +183,8 @@
             characteristicsStatus.className = "hint success";
           });
         });
-        row.append(removeButton);
+        bottomBar.append(toleranceBlock, removeButton);
+        row.append(bottomBar);
         list.append(row);
       }
       renderPartList();

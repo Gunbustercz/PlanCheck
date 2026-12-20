@@ -74,7 +74,7 @@
         return `<tr>
           <td>${escapeHtmlText(row.number || "—")}</td>
           <td>${escapeHtmlText(row.name || "—")}</td>
-          <td>${escapeHtmlText(translateCharacteristicType(row.characteristicType) || "—")}</td>
+          <td>${escapeHtmlText(displayCharacteristicType(row.characteristicType) || "—")}</td>
           <td>${escapeHtmlText(row.class || "—")}</td>
           <td>${escapeHtmlText(toleranceText)}</td>
           <td>${escapeHtmlText(measuredText)}</td>
@@ -169,7 +169,12 @@
       }).format(createdAt);
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
       const unit = characteristic.unit || "";
-      const fmtNum = (val) => (typeof formatHistoryNumber === "function" ? formatHistoryNumber(val) : String(val));
+      const fmtNum = (val) => {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+        return typeof formatHistoryNumber === "function" ? formatHistoryNumber(val) : String(val);
+      };
+      const fmtDate = (iso) => (typeof formatHistoryDate === "function" ? formatHistoryDate(iso) : String(iso || "—"));
+      const safeMetrics = metrics || { n: points.length, min: null, max: null, average: null, stdDev: null, cp: null, cpk: null };
       const statCards = binary
         ? [
             [t("Měření"), String(points.length)],
@@ -177,25 +182,25 @@
             ["NOK", String(points.filter((p) => !p.ok).length)]
           ]
         : [
-            [t("Měření"), String(metrics.n)],
-            ["Min", `${fmtNum(metrics.min)} ${unit}`.trim()],
-            ["Max", `${fmtNum(metrics.max)} ${unit}`.trim()],
-            [t("Průměr"), `${fmtNum(metrics.average)} ${unit}`.trim()],
-            ["s", metrics.stdDev !== null ? fmtNum(metrics.stdDev) : "—"],
-            ["Cp", metrics.cp !== null ? metrics.cp.toFixed(2) : "—"],
-            ["Cpk", metrics.cpk !== null ? metrics.cpk.toFixed(2) : "—"]
+            [t("Měření"), String(safeMetrics.n)],
+            ["Min", safeMetrics.min !== null ? `${fmtNum(safeMetrics.min)} ${unit}`.trim() : "—"],
+            ["Max", safeMetrics.max !== null ? `${fmtNum(safeMetrics.max)} ${unit}`.trim() : "—"],
+            [t("Průměr"), safeMetrics.average !== null ? `${fmtNum(safeMetrics.average)} ${unit}`.trim() : "—"],
+            ["s", safeMetrics.stdDev !== null ? fmtNum(Number(safeMetrics.stdDev.toFixed(4))) : "—"],
+            ["Cp", safeMetrics.cp !== null ? safeMetrics.cp.toFixed(2) : "—"],
+            ["Cpk", safeMetrics.cpk !== null ? safeMetrics.cpk.toFixed(2) : "—"]
           ];
       const statsHtml = statCards.map(([label, val]) =>
         `<div class="stat-box"><div class="stat-label">${escapeHtmlText(label)}</div><div class="stat-val">${escapeHtmlText(val)}</div></div>`
       ).join("");
       const limitSummary = binary
         ? "OK / NOK"
-        : `${Number.isFinite(limits.lower) ? fmtNum(limits.lower) : "—"} .. ${Number.isFinite(limits.upper) ? fmtNum(limits.upper) : "—"} ${unit}`.trim();
+        : `${Number.isFinite(limits?.lower) ? fmtNum(limits.lower) : "—"} .. ${Number.isFinite(limits?.upper) ? fmtNum(limits.upper) : "—"} ${unit}`.trim();
       const rowsHtml = points.map((point, index) => {
         const valText = binary ? (point.ok ? "OK" : "NOK") : `${fmtNum(point.value)} ${unit}`.trim();
         return `<tr>
           <td>${index + 1}</td>
-          <td>${escapeHtmlText(formatHistoryDate(point.savedAt))}</td>
+          <td>${escapeHtmlText(fmtDate(point.savedAt))}</td>
           <td>${escapeHtmlText(point.serialNumber || "—")}</td>
           <td>${escapeHtmlText(point.operator || "—")}</td>
           <td>${escapeHtmlText(valText)}</td>
@@ -237,7 +242,7 @@
   <div class="meta-grid">
     <div><strong>${escapeHtmlText(t("Díl"))}:</strong> ${escapeHtmlText(partName || "—")}</div>
     <div><strong>${escapeHtmlText(t("Charakteristika"))}:</strong> ${escapeHtmlText([characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—")}</div>
-    <div><strong>${escapeHtmlText(t("Typ charakteristiky"))}:</strong> ${escapeHtmlText(translateCharacteristicType(characteristic.characteristicType) || "—")}</div>
+    <div><strong>${escapeHtmlText(t("Typ charakteristiky"))}:</strong> ${escapeHtmlText(displayCharacteristicType(characteristic.characteristicType) || "—")}</div>
     <div><strong>${escapeHtmlText(t("Toleranční meze"))}:</strong> ${escapeHtmlText(limitSummary)}</div>
   </div>
   <div class="stats-grid">${statsHtml}</div>

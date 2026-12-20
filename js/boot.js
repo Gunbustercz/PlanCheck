@@ -154,7 +154,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "2.1.0";
+    const APP_VERSION = "2.1.1";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
@@ -240,7 +240,11 @@
 
     function applyTheme(theme) {
       const dark = theme === "dark";
-      document.body.dataset.theme = dark ? "dark" : "light";
+      const mode = dark ? "dark" : "light";
+      document.body.dataset.theme = mode;
+      if (document.documentElement?.dataset) {
+        document.documentElement.dataset.theme = mode;
+      }
       const button = document.querySelector("#toggle-theme");
       button.setAttribute("aria-pressed", String(dark));
       const label = dark ? t("Světlý režim") : t("Tmavý režim");
@@ -248,7 +252,7 @@
       button.setAttribute("aria-label", label);
       button.title = label;
       try {
-        localStorage.setItem(THEME_STORAGE_KEY, dark ? "dark" : "light");
+        localStorage.setItem(THEME_STORAGE_KEY, mode);
       } catch {
         // Uložení motivu může selhat při plném nebo blokovaném úložišti.
       }
@@ -262,10 +266,43 @@
     const touchModeStatus = document.querySelector("#touch-mode-status");
     const TOUCH_MODE_STORAGE_KEY = "plancheck-touch-mode";
     const touchKeypad = document.querySelector("#touch-keypad");
+    const keypadFieldTitle = document.querySelector("#keypad-field-title");
+    const keypadFieldTolerance = document.querySelector("#keypad-field-tolerance");
+    const keypadFieldValue = document.querySelector("#keypad-field-value");
+    const keypadFieldBadge = document.querySelector("#keypad-field-badge");
     let keypadTargetInput = null;
+
+    function syncKeypadHeader() {
+      if (!keypadTargetInput || !keypadTargetInput.isConnected) return;
+      const card = keypadTargetInput.closest?.(".measurement");
+      const titleEl = card?.querySelector(".measurement-title");
+      const tolEl = card?.querySelector(".measurement-tolerance-pill");
+      const statusEl = card?.querySelector(".tolerance-status");
+      if (keypadFieldTitle) {
+        const idx = titleEl?.querySelector(".measurement-index")?.textContent?.trim() || "";
+        const rawText = titleEl ? titleEl.textContent.trim() : "";
+        const namePart = idx && rawText.startsWith(idx) ? rawText.slice(idx.length).trim() : rawText;
+        keypadFieldTitle.textContent = idx && namePart ? `${idx} – ${namePart}` : rawText;
+      }
+      if (keypadFieldTolerance) {
+        keypadFieldTolerance.textContent = tolEl ? tolEl.textContent.trim() : "";
+      }
+      if (keypadFieldValue) {
+        keypadFieldValue.textContent = keypadTargetInput.value || "—";
+      }
+      if (keypadFieldBadge) {
+        const isPass = statusEl?.classList.contains("pass");
+        const isFail = statusEl?.classList.contains("fail");
+        keypadFieldBadge.textContent = isPass ? "✓ OK" : (isFail ? "✕ NOK" : "");
+        keypadFieldBadge.className = `keypad-live-badge${isPass ? " pass" : (isFail ? " fail" : "")}`;
+      }
+    }
 
     function updateKeypadVisibility() {
       const touchOn = measurementPage.dataset.touchMode === "on";
+      if (typeof measurements !== "undefined" && measurements?.querySelectorAll) {
+        measurements.querySelectorAll(".measurement.is-keypad-active").forEach((el) => el.classList.remove("is-keypad-active"));
+      }
       if (!touchOn || !keypadTargetInput || !keypadTargetInput.isConnected) {
         touchKeypad.hidden = true;
         keypadTargetInput = null;
@@ -274,6 +311,14 @@
       }
       touchKeypad.hidden = false;
       measurementPage.classList?.add("keypad-open");
+      const activeCard = keypadTargetInput.closest?.(".measurement");
+      if (activeCard) {
+        activeCard.classList.add("is-keypad-active");
+        if (typeof activeCard.scrollIntoView === "function") {
+          activeCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }
+      syncKeypadHeader();
     }
 
     function setTouchMode(enabled, persist = true) {
@@ -288,6 +333,9 @@
       }
       touchModeStatus.hidden = true;
       measurementPage.dataset.touchMode = enabled ? "on" : "off";
+      if (typeof document !== "undefined" && document.body?.dataset) {
+        document.body.dataset.touchMode = enabled ? "on" : "off";
+      }
       touchModeButton.setAttribute("aria-pressed", String(enabled));
       touchModeButton.querySelector("span").textContent = enabled ? t("Zapnuto") : t("Vypnuto");
       if (typeof measurements !== "undefined" && measurements?.querySelectorAll) {
@@ -303,11 +351,24 @@
     setTouchMode(localStorage.getItem(TOUCH_MODE_STORAGE_KEY) === "on", false);
     touchModeButton.addEventListener("click", () => setTouchMode(measurementPage.dataset.touchMode !== "on"));
 
-    function moveToNextMeasurementField(currentInput) {
+    function moveMeasurementField(currentInput, delta) {
       const valueInputs = Array.from(measurements.querySelectorAll('[name^="value-"]'));
       const currentPosition = valueInputs.indexOf(currentInput);
-      if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
-        valueInputs[currentPosition + 1].focus();
+      const nextPosition = currentPosition + delta;
+      if (currentPosition >= 0 && nextPosition >= 0 && nextPosition < valueInputs.length) {
+        const nextField = valueInputs[nextPosition];
+        if (nextField.tagName === "SELECT") {
+          keypadTargetInput = null;
+          updateKeypadVisibility();
+          const card = nextField.closest?.(".measurement");
+          const okBtn = card?.querySelector(".binary-choice-ok");
+          if (typeof card?.scrollIntoView === "function") {
+            card.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+          okBtn?.focus();
+          return true;
+        }
+        nextField.focus();
         return true;
       }
       return false;
@@ -322,8 +383,12 @@
         input.blur();
         return;
       }
+      if (key === "prev") {
+        moveMeasurementField(keypadTargetInput, -1);
+        return;
+      }
       if (key === "enter") {
-        if (!moveToNextMeasurementField(keypadTargetInput)) {
+        if (!moveMeasurementField(keypadTargetInput, 1)) {
           keypadTargetInput = null;
           updateKeypadVisibility();
           form.querySelector('button[type="submit"]')?.focus();
@@ -369,6 +434,7 @@
       }
       keypadTargetInput.value = nextValue;
       keypadTargetInput.dispatchEvent(new Event("input", { bubbles: true }));
+      syncKeypadHeader();
       keypadTargetInput.focus();
       try {
         keypadTargetInput.setSelectionRange(nextCursor, nextCursor);
@@ -382,6 +448,12 @@
       if (!keyButton) return;
       event.preventDefault();
       handleKeypadInput(keyButton.dataset.key);
+    });
+
+    measurements.addEventListener("input", (event) => {
+      if (event.target === keypadTargetInput) {
+        syncKeypadHeader();
+      }
     });
 
     measurements.addEventListener("focusin", (event) => {

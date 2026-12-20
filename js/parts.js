@@ -379,7 +379,14 @@
         head.className = "measurement-head";
         const title = document.createElement("h3");
         title.className = "measurement-title";
-        title.textContent = `${characteristic.number} – ${characteristic.name}`;
+        if (characteristic.number) {
+          const numBadge = document.createElement("span");
+          numBadge.className = "measurement-index";
+          numBadge.textContent = characteristic.number;
+          title.append(numBadge, document.createTextNode(characteristic.name || ""));
+        } else {
+          title.textContent = characteristic.name || "";
+        }
         head.append(title);
 
         if (!binary && (characteristic.lowerLimit || characteristic.upperLimit)) {

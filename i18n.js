@@ -667,7 +667,15 @@
     "SPC protokol PDF byl uložen.": "SPC PDF report was saved.",
     "SPC protokol PDF se nepodařilo vytvořit: {0}": "SPC PDF report could not be created: {0}",
     "Hlavní sekce": "Main sections",
-    "Náhled PDF (Ctrl+P)": "PDF preview (Ctrl+P)"
+    "Náhled PDF (Ctrl+P)": "PDF preview (Ctrl+P)",
+    "Vyberte díl": "Select part",
+    "Vyhovuje": "Pass",
+    "Název / popis": "Name / description",
+    "Zkontrolovat novou verzi aplikace": "Check for a new version of the app",
+    "Předchozí charakteristika": "Previous characteristic",
+    "↑ Zpět": "↑ Prev",
+    "↓ Další": "↓ Next",
+    "Díly, hlavičky, charakteristiky, seznam obsluh a nastavení DFQ se ukládají lokálně. Pravidelně je zálohujte v záložce Záloha.": "Parts, headers, characteristics, operators, and DFQ settings are saved locally. Back them up regularly in the Backup tab."
   };
 
   function getLanguage() {

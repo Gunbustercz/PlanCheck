@@ -173,7 +173,7 @@
         select.replaceChildren();
         const allOption = document.createElement("option");
         allOption.value = "";
-        allOption.textContent = t("Všechny díly");
+        allOption.textContent = select === analysisSelect ? t("Vyberte díl") : t("Všechny díly");
         select.append(allOption);
         for (const part of partEntries) {
           const option = document.createElement("option");
@@ -182,6 +182,15 @@
           select.append(option);
         }
         select.value = partEntries.some((part) => part.id === previous) ? previous : "";
+      }
+      if (!analysisSelect.value && partEntries.length > 0) {
+        const partIdsWithHistory = new Set(historyMeasurements.map((item) => item.partId).filter(Boolean));
+        const preferred = (selectedPartId && partIdsWithHistory.has(selectedPartId) && partEntries.some((p) => p.id === selectedPartId))
+          ? selectedPartId
+          : (partEntries.find((p) => partIdsWithHistory.has(p.id))?.id || selectedPartId || partEntries[0].id);
+        if (partEntries.some((p) => p.id === preferred)) {
+          analysisSelect.value = preferred;
+        }
       }
       historyPartFilter = historySelect.value;
       analysisPartFilter = analysisSelect.value;
@@ -623,9 +632,31 @@
         upper: toNumberOrNull(characteristic.upperLimit),
         nominal: toNumberOrNull(characteristic.nominalValue)
       };
+      const renderStatTiles = (tiles) => {
+        stats.replaceChildren();
+        for (const tile of tiles) {
+          const card = document.createElement("div");
+          card.className = `spc-kpi${tile.tone ? ` is-${tile.tone}` : ""}`;
+          const label = document.createElement("span");
+          label.className = "spc-kpi-label";
+          label.textContent = tile.label;
+          const value = document.createElement("strong");
+          value.className = "spc-kpi-value";
+          value.textContent = tile.value;
+          card.append(label, value);
+          stats.append(card);
+        }
+      };
       if (binary) {
         const okCount = points.filter((point) => point.ok).length;
-        stats.textContent = t("Binární charakteristika: vyhovuje {0} z {1} měření.", okCount, points.length);
+        const nokCount = points.length - okCount;
+        const rate = points.length ? `${Math.round((okCount / points.length) * 100)} %` : "—";
+        renderStatTiles([
+          { label: t("Měření"), value: String(points.length) },
+          { label: "OK", value: String(okCount), tone: okCount > 0 ? "ok" : "" },
+          { label: "NOK", value: String(nokCount), tone: nokCount > 0 ? "nok" : "" },
+          { label: t("Vyhovuje"), value: rate, tone: nokCount === 0 && points.length > 0 ? "ok" : "" }
+        ]);
         status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
         lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics: null };
         drawAnalysisChart(canvas, characteristic, points, limits);
@@ -640,27 +671,18 @@
       const values = points.map((point) => point.value);
       const metrics = computeSpcMetrics(values, limits.lower, limits.upper);
       const okCount = points.filter((point) => point.ok).length;
-      const summaryParts = [
-        t(
-          "Počet měření {0}: minimum {1}, maximum {2}, průměr {3}, vyhovuje {4} z {5}.",
-          metrics.n,
-          formatHistoryNumber(metrics.min),
-          formatHistoryNumber(metrics.max),
-          formatHistoryNumber(metrics.average),
-          okCount,
-          metrics.n
-        )
-      ];
-      if (metrics.stdDev !== null) {
-        summaryParts.push(t("Sm. odchylka s = {0}", formatHistoryNumber(Number(metrics.stdDev.toFixed(4)))));
-      }
-      if (metrics.cp !== null) {
-        summaryParts.push(`Cp = ${formatHistoryNumber(Number(metrics.cp.toFixed(2)))}`);
-      }
-      if (metrics.cpk !== null) {
-        summaryParts.push(`Cpk = ${formatHistoryNumber(Number(metrics.cpk.toFixed(2)))}`);
-      }
-      stats.textContent = summaryParts.join(" · ");
+      const unitSuffix = characteristic.unit ? ` ${characteristic.unit}` : "";
+      const capTone = (val) => (val === null ? "" : (val >= 1.33 ? "ok" : (val < 1 ? "nok" : "warn")));
+      renderStatTiles([
+        { label: t("Měření"), value: String(metrics.n) },
+        { label: t("Vyhovuje"), value: `${okCount} / ${metrics.n}`, tone: okCount === metrics.n ? "ok" : "nok" },
+        { label: "Min", value: `${formatHistoryNumber(metrics.min)}${unitSuffix}` },
+        { label: "Max", value: `${formatHistoryNumber(metrics.max)}${unitSuffix}` },
+        { label: t("Průměr"), value: `${formatHistoryNumber(metrics.average)}${unitSuffix}` },
+        { label: "s", value: metrics.stdDev !== null ? formatHistoryNumber(Number(metrics.stdDev.toFixed(4))) : "—" },
+        { label: "Cp", value: metrics.cp !== null ? formatHistoryNumber(Number(metrics.cp.toFixed(2))) : "—", tone: capTone(metrics.cp) },
+        { label: "Cpk", value: metrics.cpk !== null ? formatHistoryNumber(Number(metrics.cpk.toFixed(2))) : "—", tone: capTone(metrics.cpk) }
+      ]);
       status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
       lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics };
       drawAnalysisChart(canvas, characteristic, points, limits);
@@ -935,6 +957,16 @@
       }
     });
 
+    function sanitizeExportSegment(value) {
+      const cleaned = String(value || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9._-]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 40);
+      return cleaned || "plancheck";
+    }
+
     document.querySelector("#export-analysis-png")?.addEventListener("click", async () => {
       const statusEl = document.querySelector("#analysis-status");
       if (!lastAnalysisRender?.characteristic || !lastAnalysisRender.points?.length) {
@@ -953,7 +985,7 @@
             else reject(new Error(t("Graf se nepodařilo převést do PNG.")));
           }, "image/png");
         });
-        const safePart = sanitizeFilename(lastAnalysisRender.partName || "plancheck").slice(0, 40) || "plancheck";
+        const safePart = sanitizeExportSegment(lastAnalysisRender.partName);
         const filename = `plancheck-spc-${safePart}-${buildExportDateStamp()}.png`;
         const outcome = await saveExportedArtifact(filename, blob, "png");
         if (statusEl) {
@@ -1011,7 +1043,7 @@
           });
           pdfBlob = createPdfBlob([new Uint8Array(await jpegBlob.arrayBuffer())], exportCanvas.width, exportCanvas.height);
         }
-        const safePart = sanitizeFilename(lastAnalysisRender.partName || "plancheck").slice(0, 40) || "plancheck";
+        const safePart = sanitizeExportSegment(lastAnalysisRender.partName);
         const filename = `plancheck-spc-${safePart}-${buildExportDateStamp(createdAt)}.pdf`;
         const outcome = await saveExportedArtifact(filename, pdfBlob, "pdf");
         if (statusEl) {

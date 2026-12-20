@@ -64,34 +64,48 @@
 
     <section id="about-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
       <div class="preview-dialog about-dialog">
-        <div class="preview-dialog-header">
-          <h2 id="about-title">O aplikaci</h2>
-          <button id="close-about" class="secondary" type="button">Zavřít</button>
+        <div class="about-top-bar">
+          <h2 id="about-title" class="sr-only-text">O aplikaci</h2>
+          <button id="close-about" class="about-close-btn secondary" type="button" aria-label="Zavřít" title="Zavřít">✕</button>
         </div>
-        <div class="about-details">
-          <p><strong>Aplikace:</strong> PlanCheck</p>
-          <p><strong>Verze:</strong> <span id="about-version"></span></p>
-          <p><strong>Autor:</strong> Štěpán Koranda</p>
-          <p><strong>Určení:</strong> Zadávání výsledků měření a tvorba souborů DFQ a protokolů PDF.</p>
+        <div class="about-hero">
+          <img class="about-hero-logo" src="app-icon.png" alt="PlanCheck" width="68" height="68">
+          <h3 class="about-hero-name">PlanCheck</h3>
+          <p class="about-hero-subtitle">Zadávání výsledků měření a tvorba souborů DFQ a protokolů PDF.</p>
+          <div class="about-badges">
+            <span class="about-badge about-badge-accent">v<span id="about-version"></span></span>
+            <span class="about-badge">GNU GPL v3</span>
+            <span class="about-badge">Štěpán Koranda</span>
+          </div>
         </div>
-        <a id="support-ko-fi" class="kofi-donate-link" href="https://ko-fi.com/V1A12C5ZHD" target="_blank" rel="noopener noreferrer" aria-label="Podpořit vývoj PlanCheck na Ko-fi (otevře se v prohlížeči)">Podpořit vývoj PlanCheck na Ko-fi</a>
-        <details>
-          <summary>Licence GNU GPL v3</summary>
-          <pre id="about-license" class="documentation-content"></pre>
-        </details>
-        <details>
-          <summary>Školicí příručky (PDF)</summary>
-          <ul class="pdf-guide-list">
-            <li><a href="./docs/PlanCheck-skoleni-obsluhy-CS.pdf" data-pdf-guide="PlanCheck-skoleni-obsluhy-CS.pdf">Obsluha – česky (PDF)</a></li>
-            <li><a href="./docs/PlanCheck-skoleni-serizovace-a-spravce-CS.pdf" data-pdf-guide="PlanCheck-skoleni-serizovace-a-spravce-CS.pdf">Seřizovač a správce – česky (PDF)</a></li>
-            <li><a href="./docs/PlanCheck-operator-training-EN.pdf" data-pdf-guide="PlanCheck-operator-training-EN.pdf">Operator – English (PDF)</a></li>
-            <li><a href="./docs/PlanCheck-setup-admin-training-EN.pdf" data-pdf-guide="PlanCheck-setup-admin-training-EN.pdf">Setup technician and administrator – English (PDF)</a></li>
-          </ul>
-        </details>
-        <div class="settings-toolbar">
-          <button id="check-for-updates" class="secondary" type="button">Zkontrolovat aktualizace</button>
+        <div class="about-group">
+          <div class="about-row about-row-action">
+            <div class="about-row-text">
+              <strong>Aktualizace aplikace</strong>
+              <span>Zkontrolovat novou verzi aplikace</span>
+            </div>
+            <button id="check-for-updates" class="secondary" type="button">Zkontrolovat aktualizace</button>
+          </div>
+          <p id="update-status" class="hint about-update-status" role="status" aria-live="polite"></p>
         </div>
-        <p id="update-status" class="hint" role="status" aria-live="polite"></p>
+        <div class="about-group">
+          <details class="about-fold">
+            <summary>Školicí příručky (PDF)</summary>
+            <ul class="pdf-guide-list">
+              <li><a href="./docs/PlanCheck-skoleni-obsluhy-CS.pdf" data-pdf-guide="PlanCheck-skoleni-obsluhy-CS.pdf">Obsluha – česky (PDF)</a></li>
+              <li><a href="./docs/PlanCheck-skoleni-serizovace-a-spravce-CS.pdf" data-pdf-guide="PlanCheck-skoleni-serizovace-a-spravce-CS.pdf">Seřizovač a správce – česky (PDF)</a></li>
+              <li><a href="./docs/PlanCheck-operator-training-EN.pdf" data-pdf-guide="PlanCheck-operator-training-EN.pdf">Operator – English (PDF)</a></li>
+              <li><a href="./docs/PlanCheck-setup-admin-training-EN.pdf" data-pdf-guide="PlanCheck-setup-admin-training-EN.pdf">Setup technician and administrator – English (PDF)</a></li>
+            </ul>
+          </details>
+          <details class="about-fold">
+            <summary>Licence GNU GPL v3</summary>
+            <pre id="about-license" class="documentation-content"></pre>
+          </details>
+        </div>
+        <div class="about-support-bar">
+          <a id="support-ko-fi" class="kofi-donate-link" href="https://ko-fi.com/V1A12C5ZHD" target="_blank" rel="noopener noreferrer" aria-label="Podpořit vývoj PlanCheck na Ko-fi (otevře se v prohlížeči)">Podpořit vývoj PlanCheck na Ko-fi</a>
+        </div>
       </div>
     </section>
 
@@ -174,11 +188,24 @@
         <div id="measurements" class="measurements"></div>
         <p id="status" role="status" aria-live="polite"></p>
         <div class="actions">
-          <button id="clear-measurement-form" class="danger" type="button">Vyčistit formulář</button>
-          <button type="submit">Potvrdit výsledky</button>
+          <div class="actions-inner">
+            <button id="clear-measurement-form" class="danger" type="button">Vyčistit formulář</button>
+            <button type="submit">Potvrdit výsledky</button>
+          </div>
         </div>
       </form>
       <div id="touch-keypad" class="touch-keypad" role="group" aria-label="Numerická klávesnice" hidden>
+        <div class="keypad-header">
+          <div class="keypad-field-meta">
+            <strong id="keypad-field-title"></strong>
+            <span id="keypad-field-tolerance"></span>
+          </div>
+          <div class="keypad-header-right">
+            <span id="keypad-field-value" class="keypad-live-value"></span>
+            <span id="keypad-field-badge" class="keypad-live-badge"></span>
+            <button type="button" class="keypad-key keypad-header-close" data-key="close" aria-label="Skrýt klávesnici">✕</button>
+          </div>
+        </div>
         <div class="keypad-grid">
           <button type="button" class="keypad-key" data-key="1">1</button>
           <button type="button" class="keypad-key" data-key="2">2</button>
@@ -191,36 +218,36 @@
           <button type="button" class="keypad-key" data-key="7">7</button>
           <button type="button" class="keypad-key" data-key="8">8</button>
           <button type="button" class="keypad-key" data-key="9">9</button>
+          <button type="button" class="keypad-key keypad-nav" data-key="prev" aria-label="Předchozí charakteristika">↑ Zpět</button>
           <button type="button" class="keypad-key keypad-sign" data-key="sign" aria-label="Změnit znaménko">±</button>
-          <button type="button" class="keypad-key keypad-comma" data-key="," aria-label="Desetinná čárka">,</button>
           <button type="button" class="keypad-key" data-key="0">0</button>
-          <button type="button" class="keypad-key keypad-close" data-key="close" aria-label="Skrýt klávesnici">✕</button>
-          <button type="button" class="keypad-key keypad-enter" data-key="enter" aria-label="Další charakteristika">↵ Další</button>
+          <button type="button" class="keypad-key keypad-comma" data-key="," aria-label="Desetinná čárka">,</button>
+          <button type="button" class="keypad-key keypad-enter" data-key="enter" aria-label="Další charakteristika">↓ Další</button>
         </div>
       </div>
     </section>
 
     <section id="settings-page" hidden>
-      <div class="settings-page-header">
-        <h1>Nastavení</h1>
-        <button id="lock-settings" class="secondary" type="button" hidden>Zamknout nastavení</button>
+      <div class="settings-top-bar">
+        <div class="settings-top-left">
+          <h1>Nastavení</h1>
+          <span class="settings-part-chip" aria-label="Aktuálně upravovaný díl">
+            <span id="settings-current-part-name" class="current-part-name"></span>
+          </span>
+        </div>
+        <div class="settings-top-right">
+          <div class="settings-part-picker">
+            <label for="settings-part-select">Vybrat díl k nastavení</label>
+            <select id="settings-part-select"></select>
+          </div>
+          <button id="lock-settings" class="secondary" type="button" hidden>Zamknout nastavení</button>
+        </div>
       </div>
       <div id="settings-save-toast" class="settings-save-toast" role="status" aria-live="polite">
         <span id="settings-save-toast-message"></span>
         <button id="settings-save-toast-undo" type="button" hidden>Vrátit zpět</button>
       </div>
-      <p class="settings-note">Díly, hlavičky, charakteristiky, seznam obsluh a nastavení DFQ se ukládají v tomto prohlížeči. Je potřeba je pravidelně zálohovat v záložce Záloha.</p>
-      <section class="current-part-context" aria-label="Aktuálně upravovaný díl">
-        <div>
-          <p class="current-part-label">Hlavička a charakteristiky pro díl</p>
-          <h2 id="settings-current-part-name" class="current-part-name"></h2>
-          <p class="current-part-description">Vybraný díl se používá také při měření. Seznam obsluh, nastavení DFQ a záloha platí společně pro všechny díly.</p>
-        </div>
-        <div class="field">
-          <label for="settings-part-select">Vybrat díl k nastavení</label>
-          <select id="settings-part-select"></select>
-        </div>
-      </section>
+      <p class="settings-note">Díly, hlavičky, charakteristiky, seznam obsluh a nastavení DFQ se ukládají lokálně. Pravidelně je zálohujte v záložce Záloha.</p>
       <div class="settings-layout">
         <div class="settings-tab-groups">
           <div class="settings-tab-group">
@@ -495,14 +522,18 @@
     </section>
 
     <section id="history-page" hidden>
-      <h1 data-i18n="history">Historie</h1>
-      <p id="history-archive-info" class="hint"></p>
-      <div class="settings-tab-groups">
-        <div class="settings-tab-group">
-          <nav class="settings-tabs" aria-label="Historie a analýza měření">
-            <button type="button" class="secondary" data-history-tab="list" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="measurementList">Seznam měření</span></button>
-            <button type="button" class="secondary" data-history-tab="analysis" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="analysis">Analýza</span></button>
-          </nav>
+      <div class="history-page-head">
+        <div>
+          <h1 data-i18n="history">Historie</h1>
+          <p id="history-archive-info" class="hint"></p>
+        </div>
+        <div class="settings-tab-groups">
+          <div class="settings-tab-group">
+            <nav class="settings-tabs" aria-label="Historie a analýza měření">
+              <button type="button" class="secondary" data-history-tab="list" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="measurementList">Seznam měření</span></button>
+              <button type="button" class="secondary" data-history-tab="analysis" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="analysis">Analýza</span></button>
+            </nav>
+          </div>
         </div>
       </div>
       <section id="history-list-panel" class="settings-panel">
@@ -547,8 +578,8 @@
           <canvas id="analysis-chart" role="img" aria-label="Graf měřených hodnot s tolerancemi"></canvas>
         </div>
         <div class="settings-toolbar">
+          <button id="export-analysis-pdf" type="button">Vytvořit SPC protokol PDF</button>
           <button id="export-analysis-png" class="secondary" type="button">Uložit graf jako PNG</button>
-          <button id="export-analysis-pdf" class="secondary" type="button">Vytvořit SPC protokol PDF</button>
         </div>
         <p id="analysis-status" class="hint" role="status" aria-live="polite"></p>
       </section>

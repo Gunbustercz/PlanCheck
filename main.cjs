@@ -982,6 +982,8 @@ async function renderVectorPdfFromHtml(html) {
   if (typeof html !== "string" || !html.trim() || Buffer.byteLength(html, "utf8") > 10 * 1024 * 1024) {
     throw new Error(L("Neplatný obsah pro vytvoření PDF."));
   }
+  const tempHtmlPath = path.join(os.tmpdir(), `plancheck-pdf-${crypto.randomBytes(8).toString("hex")}.html`);
+  await fs.writeFile(tempHtmlPath, html, "utf8");
   const printWin = new BrowserWindow({
     show: false,
     width: 794,
@@ -997,7 +999,7 @@ async function renderVectorPdfFromHtml(html) {
   try {
     printWin.webContents.on("will-navigate", (event) => event.preventDefault());
     printWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    await printWin.loadFile(tempHtmlPath);
     const pdfBuffer = await printWin.webContents.printToPDF({
       printBackground: true,
       pageSize: "A4",
@@ -1009,6 +1011,7 @@ async function renderVectorPdfFromHtml(html) {
     if (!printWin.isDestroyed()) {
       printWin.destroy();
     }
+    await fs.unlink(tempHtmlPath).catch(() => {});
   }
 }
 

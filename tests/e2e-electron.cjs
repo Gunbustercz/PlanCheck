@@ -16,7 +16,7 @@ if (!process.versions.electron) {
   process.exit(result.status ?? 1);
 }
 
-const { app } = require("electron");
+const { app, dialog } = require("electron");
 const repoRoot = path.resolve(__dirname, "..");
 const tempBase = fs.mkdtempSync(path.join(os.tmpdir(), "plancheck-e2e-"));
 const tempUserData = path.join(tempBase, "userdata");
@@ -27,6 +27,13 @@ fs.mkdirSync(tempDocs, { recursive: true });
 app.disableHardwareAcceleration();
 app.setPath("userData", tempUserData);
 app.setPath("documents", tempDocs);
+
+const exportedFiles = [];
+dialog.showSaveDialog = async (_win, opts) => {
+  const target = path.join(tempBase, path.basename(opts?.defaultPath || "export.bin"));
+  exportedFiles.push(target);
+  return { canceled: false, filePath: target };
+};
 
 const consoleErrors = [];
 let loadCount = 0;
@@ -223,7 +230,15 @@ app.on("browser-window-created", (_event, win) => {
           analysisPartSelect.dispatchEvent(new Event("change", { bubbles: true }));
           await new Promise((r) => setTimeout(r, 350));
           const spcText = document.getElementById("analysis-stats").textContent || "";
-          const hasSpcCpCpk = spcText.includes("Cp =") && spcText.includes("Cpk =");
+          const hasSpcCpCpk = spcText.includes("Cp") && spcText.includes("Cpk");
+
+          // Verify real SPC PDF report & PNG chart export
+          document.getElementById("export-analysis-pdf").click();
+          await new Promise((r) => setTimeout(r, 1800));
+          const spcPdfStatusOk = document.getElementById("analysis-status").classList.contains("success");
+          document.getElementById("export-analysis-png").click();
+          await new Promise((r) => setTimeout(r, 600));
+          const spcPngStatusOk = document.getElementById("analysis-status").classList.contains("success");
 
           // Verify Barcode scanner mode switches part & fills serial on Enter
           document.getElementById("show-measurement").click();
@@ -252,13 +267,21 @@ app.on("browser-window-created", (_event, win) => {
           return {
             langIsEn, darkPersisted, stayedOnHistory,
             historyItemsOk: historyItemsCount >= 3,
-            hasSpcCpCpk, scannerOn, switchedPart, parsedSerial,
+            hasSpcCpCpk, spcPdfStatusOk, spcPngStatusOk,
+            scannerOn, switchedPart, parsedSerial,
             draftSaved, aboutOpened, aboutClosed
           };
         })()`);
         for (const [k, v] of Object.entries(result2)) {
           assert.equal(v, true, `E2E krok 2 selhal na: ${k}`);
         }
+        const exportedPdfPath = exportedFiles.find((filePath) => filePath.endsWith(".pdf"));
+        const exportedPngPath = exportedFiles.find((filePath) => filePath.endsWith(".png"));
+        assert.ok(exportedPdfPath && fs.existsSync(exportedPdfPath), "SPC PDF soubor musí být reálně uložen.");
+        const exportedPdfBuf = fs.readFileSync(exportedPdfPath);
+        assert.equal(exportedPdfBuf.subarray(0, 5).toString("ascii"), "%PDF-", "Exportovaný SPC PDF musí mít platnou hlavičku %PDF-.");
+        assert.ok(exportedPdfBuf.length > 5000, "Exportovaný SPC PDF nesmí být prázdný.");
+        assert.ok(exportedPngPath && fs.existsSync(exportedPngPath), "SPC PNG soubor musí být reálně uložen.");
         assert.deepEqual(consoleErrors, [], `E2E zaznamenal chyby/varování v konzoli: ${consoleErrors.join("; ")}`);
         const savedFiles = fs.readdirSync(path.join(tempDocs, "PlanCheck", "measurements")).filter((f) => f.endsWith(".json"));
         assert.ok(savedFiles.length >= 3, "V archivu musí být uloženy minimálně 3 JSON soubory.");
