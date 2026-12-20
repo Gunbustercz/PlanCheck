@@ -72,10 +72,8 @@
       ["firstIssueDate", t("Datum 1. vydání")],
       ["changeDate", t("Datum změny")],
       ["revisionStatus", t("Revizní stav")],
-      ["reportNumber", t("Číslo protokolu")],
       ["machineNumber", t("Číslo stroje")],
       ["machineName", t("Označení stroje")],
-      ["program", t("Měřicí program")],
       ["operator", t("Výchozí obsluha")]
     ];
 
@@ -104,10 +102,10 @@
       ["K2302/0", "", "header"],
       ["K2303/0", "", "header"],
       ["K2306/0", "", "header"],
-      ["K2342/0", "{{program}}", "header"],
+      ["K2342/0", "", "header"],
       ["K2343/0", "{{timestamp}}", "header"],
       ["K2344/0", "{{operator}}", "header"],
-      ["K2401/0", "{{reportNumber}}", "header"],
+      ["K2401/0", "", "header"],
       ["K2402/0", "{{machineName}}", "header"],
       ["K2406/0", "Carl Zeiss", "header"],
       ["K8500/0", "3", "header"],
@@ -204,7 +202,6 @@
       {
         title: t("Díl a zkušební plán"),
         variables: [
-          ["reportNumber", t("Hlavička vybraného dílu → Číslo protokolu")],
           ["partName", t("Hlavička vybraného dílu → Název dílu pro DFQ")],
           ["variantName", t("Označení vybraného dílu")],
           ["articleNumber", t("Hlavička vybraného dílu → Číslo výrobku")],
@@ -220,7 +217,6 @@
       {
         title: t("Stroj a měření"),
         variables: [
-          ["program", t("Hlavička vybraného dílu → Měřicí program")],
           ["operator", t("Údaje aktuálního měření → Obsluha")],
           ["serialNumber", t("Údaje aktuálního měření → Sériové číslo")],
           ["machineNumber", t("Hlavička vybraného dílu → Číslo stroje")],

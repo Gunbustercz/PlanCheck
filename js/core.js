@@ -124,11 +124,26 @@
     return best;
   }
 
+  function wildcardMatches(text, pattern) {
+    const escaped = pattern
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\?/g, ".");
+    return new RegExp(`^${escaped}$`).test(text);
+  }
+
   function scoreDmcMatch(scannedRaw, sampleRaw) {
     const a = normalizeDmcText(scannedRaw);
     const b = normalizeDmcText(sampleRaw);
     if (!a || !b) {
       return 0;
+    }
+    // Optional explicit wildcard master pattern (* or ?)
+    if (/[*?]/.test(b)) {
+      const fixedChars = b.replace(/[*?\s]/g, "");
+      if (fixedChars.length >= 2 && wildcardMatches(a, b)) {
+        return 8000 + fixedChars.length * 30;
+      }
     }
     if (a === b) {
       return 10000;
@@ -140,14 +155,28 @@
       return 4000 + a.length * 20;
     }
 
-    let prefixLen = 0;
     const minLen = Math.min(a.length, b.length);
+    const maxLen = Math.max(a.length, b.length);
+
+    // 1. Fixed beginning (common prefix)
+    let prefixLen = 0;
     while (prefixLen < minLen && a.charCodeAt(prefixLen) === b.charCodeAt(prefixLen)) {
       prefixLen += 1;
     }
 
+    // 2. Fixed end (common suffix)
+    let suffixLen = 0;
+    while (
+      suffixLen < minLen - prefixLen &&
+      a.charCodeAt(a.length - 1 - suffixLen) === b.charCodeAt(b.length - 1 - suffixLen)
+    ) {
+      suffixLen += 1;
+    }
+
+    // 3. Longest common contiguous substring (fixed middle / anywhere)
     const lcsLen = longestCommonSubstringLength(a, b);
 
+    // 4. Shared non-trivial delimiter-separated tokens
     const tokensA = new Set(a.split(/[\s|;/,:_+-]+/).filter((tok) => tok.length >= 3));
     const tokensB = b.split(/[\s|;/,:_+-]+/).filter((tok) => tok.length >= 3);
     let sharedTokenScore = 0;
@@ -163,21 +192,47 @@
       sharedTokenScore += tok.length * (hasAlpha ? 18 : 12);
     }
 
-    let posMatches = 0;
-    const maxLen = Math.max(a.length, b.length);
-    if (Math.abs(a.length - b.length) <= 3) {
+    // 5. Left-aligned and right-aligned positional matches (handles fixed-width DMC with variable serial in middle/start/end)
+    let leftPosMatches = 0;
+    let rightPosMatches = 0;
+    if (Math.abs(a.length - b.length) <= 4) {
       for (let i = 0; i < minLen; i++) {
         if (a.charCodeAt(i) === b.charCodeAt(i)) {
-          posMatches += 1;
+          leftPosMatches += 1;
+        }
+        if (a.charCodeAt(a.length - 1 - i) === b.charCodeAt(b.length - 1 - i)) {
+          rightPosMatches += 1;
         }
       }
     }
+    const posMatches = Math.max(leftPosMatches, rightPosMatches);
     const posRatio = maxLen > 0 ? posMatches / maxLen : 0;
-    const qualifies = prefixLen >= 4 || lcsLen >= 4 || hasStrongToken || (posMatches >= 4 && posRatio >= 0.45);
+
+    // Bonus for letters in prefix/suffix (distinguishes fixed part IDs from generic numeric counters)
+    const prefixHasAlpha = prefixLen >= 3 && /[a-z]/.test(a.slice(0, prefixLen));
+    const suffixHasAlpha = suffixLen >= 3 && /[a-z]/.test(a.slice(a.length - suffixLen));
+    const edgeFixedLen = prefixLen + suffixLen;
+
+    const qualifies =
+      prefixLen >= 4 ||
+      suffixLen >= 4 ||
+      prefixHasAlpha ||
+      suffixHasAlpha ||
+      edgeFixedLen >= 5 ||
+      lcsLen >= 4 ||
+      hasStrongToken ||
+      (posMatches >= 4 && posRatio >= 0.45);
     if (!qualifies) {
       return 0;
     }
-    return prefixLen * 12 + lcsLen * 10 + sharedTokenScore + posMatches * 6;
+    return (
+      prefixLen * (prefixHasAlpha ? 18 : 13) +
+      suffixLen * (suffixHasAlpha ? 18 : 13) +
+      lcsLen * 11 +
+      sharedTokenScore +
+      posMatches * 7 +
+      (a.length === b.length ? 15 : 0)
+    );
   }
 
   function matchPartByDmcSample(scannedRaw, parts, currentPartId = "") {

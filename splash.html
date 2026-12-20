@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+  <title>PlanCheck</title>
+  <link rel="stylesheet" href="splash.css">
+</head>
+<body>
+  <div class="splash-card" role="status" aria-live="polite">
+    <div class="splash-accent-bar" aria-hidden="true"></div>
+    <div class="splash-grid" aria-hidden="true"></div>
+
+    <div class="splash-hero">
+      <div class="splash-emblem" aria-hidden="true">
+        <svg class="splash-ring" viewBox="0 0 108 108">
+          <circle class="ring-track" cx="54" cy="54" r="48"/>
+          <circle class="ring-arc" cx="54" cy="54" r="48"/>
+        </svg>
+        <img class="splash-logo" src="app-icon.png" alt="" width="68" height="68">
+      </div>
+
+      <div class="splash-brand">
+        <div class="splash-title-row">
+          <h1 class="splash-title">PlanCheck</h1>
+          <span id="splash-version" class="splash-version"></span>
+        </div>
+        <p id="splash-subtitle" class="splash-subtitle">Kontrola měření a kvality</p>
+      </div>
+    </div>
+
+    <div class="splash-footer">
+      <div class="splash-progress-track" aria-hidden="true">
+        <div class="splash-progress-bar"></div>
+      </div>
+      <div class="splash-status-row">
+        <span class="splash-dot" aria-hidden="true"></span>
+        <span id="splash-status" class="splash-status">Spouštění aplikace…</span>
+      </div>
+    </div>
+  </div>
+  <script src="splash.js"></script>
+</body>
+</html>

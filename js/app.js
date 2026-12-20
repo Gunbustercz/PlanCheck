@@ -66,10 +66,13 @@
       renderCharacteristics();
       renderOperatorList();
       renderMeasurements();
-      if (!restoreLanguageDraft()) {
+      const restoredLangDraft = restoreLanguageDraft();
+      if (!restoredLangDraft) {
         restoreMeasurementDraft(selectedPartId);
       }
-      showSettingsTab("parts");
+      if (!restoredLangDraft || settingsPage.hidden) {
+        showSettingsTab("parts");
+      }
       renderSettings();
       restoreDirectorySelection();
       if (typeof maybeOpenFirstRunSetup === "function") {

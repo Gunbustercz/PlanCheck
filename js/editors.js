@@ -1,5 +1,10 @@
 "use strict";
 
+    function formatPartDate(date = new Date()) {
+      const pad = (value) => String(value).padStart(2, "0");
+      return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+    }
+
     function renderPartHeaderFields() {
       const container = document.querySelector("#part-header-fields");
       container.replaceChildren();
@@ -35,6 +40,13 @@
         } else {
           input.value = part.header[key] ?? "";
           input.autocomplete = "off";
+          if (key === "firstIssueDate") {
+            input.readOnly = true;
+            input.title = t("Nastavuje se automaticky při založení dílu.");
+          } else if (key === "changeDate") {
+            input.readOnly = true;
+            input.title = t("Aktualizuje se automaticky při každé změně dílu.");
+          }
         }
         label.textContent = labelText;
         label.htmlFor = `part-header-${key}`;
@@ -273,7 +285,7 @@
     }
 
     function showSettingsTab(tab) {
-      for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "security", "backup"]) {
+      for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "appearance", "security", "backup"]) {
         const panel = document.querySelector(`#${name}-panel`);
         const btn = document.querySelector(`[data-settings-tab="${name}"]`);
         if (panel) panel.hidden = name !== tab;
@@ -562,6 +574,7 @@
         }
         const source = editedPart();
         const id = `part-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const today = formatPartDate();
         const part = {
           id,
           name: cleanName,
@@ -574,8 +587,8 @@
             drawingNumber: "",
             drawingRevision: "",
             drawingStatus: "",
-            reportNumber: "",
-            program: source ? `Rz - ${cleanName}` : ""
+            firstIssueDate: today,
+            changeDate: today
           },
           characteristics: structuredClone(source?.characteristics || [])
         };
@@ -614,6 +627,9 @@
         if (!header.partName) {
           throw new Error(t("Vyplňte označení dílu."));
         }
+        const today = formatPartDate();
+        header.firstIssueDate = (part.header?.firstIssueDate || "").trim() || today;
+        header.changeDate = today;
         const dmcInput = document.querySelector("#part-dmc-sample");
         const dmcSample = dmcInput ? safeLine(dmcInput.value, t("Vzorový DMC kód")) : (part.dmcSample || "");
         part.header = header;
@@ -622,6 +638,7 @@
         if (dmcInput) dmcInput.value = dmcSample;
         persistParts();
         renderPartOptions();
+        renderPartHeaderFields();
         if (selectedPartId === part.id) {
           renderMeasurements();
         }
@@ -679,15 +696,24 @@
         const next = collectCharacteristics();
         validateCharacteristics(next);
         const previousCharacteristics = part.characteristics;
+        const previousHeader = structuredClone(part.header);
+        const today = formatPartDate();
         part.characteristics = next;
+        part.header = {
+          ...part.header,
+          firstIssueDate: (part.header?.firstIssueDate || "").trim() || today,
+          changeDate: today
+        };
         try {
           persistParts();
         } catch (error) {
           part.characteristics = previousCharacteristics;
+          part.header = previousHeader;
           throw error;
         }
         characteristicsDraftPartId = part.id;
         characteristicsDraft = structuredClone(next);
+        renderPartHeaderFields();
         renderCharacteristics();
         if (selectedPartId === editedPartId) {
           renderMeasurements();

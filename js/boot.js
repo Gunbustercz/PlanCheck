@@ -8,20 +8,30 @@
     const LANGUAGE_DRAFT_KEY = "plancheck-language-draft";
     let isSwitchingLanguage = false;
     {
-      const cycle = ["cs", "en", "de"];
-      const currentIdx = Math.max(0, cycle.indexOf(PlanCheckI18n.language));
-      const nextLang = cycle[(currentIdx + 1) % cycle.length];
+      const wrap = document.querySelector(".lang-menu-wrap");
       const button = document.querySelector("#toggle-language");
-      const labelKey = nextLang === "en"
-        ? "Přepnout jazyk na angličtinu"
-        : nextLang === "de"
-          ? "Přepnout jazyk na němčinu"
-          : "Přepnout jazyk na češtinu";
-      const label = t(labelKey);
-      button.querySelector("span").textContent = nextLang.toUpperCase();
+      const menu = document.querySelector("#language-menu");
+      const currentLang = PlanCheckI18n.language;
+      const codeEl = button.querySelector(".lang-code-label") || button.querySelector("span");
+      if (codeEl) {
+        codeEl.textContent = currentLang.toUpperCase();
+      }
+      const label = t("Vybrat jazyk");
       button.title = label;
       button.setAttribute("aria-label", label);
-      button.addEventListener("click", () => {
+
+      const closeMenu = (restoreFocus = false) => {
+        if (!menu || menu.hidden) return;
+        menu.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        if (restoreFocus) button.focus();
+      };
+
+      const switchLanguageTo = (targetLang) => {
+        closeMenu();
+        if (!targetLang || targetLang === PlanCheckI18n.language) {
+          return;
+        }
         const activePage = !document.querySelector("#settings-page").hidden
           ? "settings"
           : !document.querySelector("#history-page").hidden
@@ -39,9 +49,41 @@
           serialNumber: document.querySelector("#serial-number").value,
           values: [...document.querySelectorAll('#measurements [name^="value-"]')].map((input) => input.value)
         }));
-        PlanCheckI18n.setLanguage(nextLang);
+        PlanCheckI18n.setLanguage(targetLang);
         isSwitchingLanguage = true;
         window.location.reload();
+      };
+
+      if (menu) {
+        menu.querySelectorAll(".lang-option").forEach((option) => {
+          option.setAttribute("aria-checked", String(option.dataset.lang === currentLang));
+          option.addEventListener("click", () => switchLanguageTo(option.dataset.lang));
+        });
+      }
+
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (!menu) return;
+        const willOpen = menu.hidden;
+        menu.hidden = !willOpen;
+        button.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+          const activeOption = menu.querySelector('.lang-option[aria-checked="true"]') || menu.querySelector(".lang-option");
+          activeOption?.focus();
+        }
+      });
+
+      document.addEventListener("click", (event) => {
+        if (menu && !menu.hidden && wrap && !wrap.contains(event.target)) {
+          closeMenu();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && menu && !menu.hidden) {
+          event.preventDefault();
+          closeMenu(true);
+        }
       });
     }
 
@@ -161,7 +203,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "2.4.0";
+    const APP_VERSION = "2.5.0";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
@@ -276,6 +318,9 @@
           iconSvg.append(moon);
         }
       }
+      document.querySelectorAll("[data-theme-choice]").forEach((choiceBtn) => {
+        choiceBtn.setAttribute("aria-pressed", String(choiceBtn.dataset.themeChoice === mode));
+      });
       try {
         localStorage.setItem(THEME_STORAGE_KEY, mode);
       } catch {
@@ -283,7 +328,58 @@
       }
     }
 
+    const PALETTE_STORAGE_KEY = "plancheck-palette";
+    const SUPPORTED_PALETTES = ["teal", "steel", "indigo", "amber", "emerald"];
+
+    function loadSavedPalette() {
+      try {
+        const stored = localStorage.getItem(PALETTE_STORAGE_KEY);
+        if (SUPPORTED_PALETTES.includes(stored)) {
+          return stored;
+        }
+      } catch {
+        // Ignorujeme nedostupné úložiště.
+      }
+      return "teal";
+    }
+
+    function applyPalette(palette, persist = true) {
+      const resolved = SUPPORTED_PALETTES.includes(palette) ? palette : "teal";
+      document.body.dataset.palette = resolved;
+      if (document.documentElement?.dataset) {
+        document.documentElement.dataset.palette = resolved;
+      }
+      document.querySelectorAll(".palette-card[data-palette]").forEach((card) => {
+        card.setAttribute("aria-pressed", String(card.dataset.palette === resolved));
+      });
+      if (persist) {
+        try {
+          localStorage.setItem(PALETTE_STORAGE_KEY, resolved);
+        } catch {
+          // Ignorujeme nedostupné úložiště.
+        }
+      }
+    }
+
     applyTheme(loadSavedTheme());
+    applyPalette(loadSavedPalette(), false);
+
+    document.querySelectorAll(".palette-card[data-palette]").forEach((card) => {
+      card.addEventListener("click", () => {
+        applyPalette(card.dataset.palette);
+        showSettingsSaveToast(t("Barevná paleta byla změněna."));
+      });
+    });
+
+    document.querySelectorAll("[data-theme-choice]").forEach((choiceBtn) => {
+      choiceBtn.addEventListener("click", () => {
+        const nextTheme = choiceBtn.dataset.themeChoice === "dark" ? "dark" : "light";
+        applyTheme(nextTheme);
+        showSettingsSaveToast(nextTheme === "dark"
+          ? t("Tmavý režim byl zapnut.")
+          : t("Světlý režim byl zapnut."));
+      });
+    });
     const directoryStatus = document.querySelector("#directory-status");
     const pdfDirectoryStatus = document.querySelector("#pdf-directory-status");
     const measurementPage = document.querySelector("#measurement-page");
@@ -953,8 +1049,11 @@
         return;
       }
       if (mod && (event.key === "p" || event.key === "P")) {
-        event.preventDefault();
-        document.querySelector("#show-pdf-preview")?.click();
+        const previewBtn = document.querySelector("#show-pdf-preview");
+        if (previewBtn && !previewBtn.hidden) {
+          event.preventDefault();
+          previewBtn.click();
+        }
         return;
       }
       if (event.altKey && !mod && !event.shiftKey) {

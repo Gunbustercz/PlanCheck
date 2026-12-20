@@ -126,7 +126,7 @@
     },
     {
       "code": "K2342/0",
-      "value": "{{program}}",
+      "value": "",
       "group": "header"
     },
     {
@@ -141,7 +141,7 @@
     },
     {
       "code": "K2401/0",
-      "value": "{{reportNumber}}",
+      "value": "",
       "group": "header"
     },
     {

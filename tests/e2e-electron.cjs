@@ -53,13 +53,11 @@ const safetyTimer = setTimeout(() => {
 }, 45000);
 safetyTimer.unref();
 
+let splashSeen = false;
+let splashClosed = false;
 let attachedMainWin = false;
 
 app.on("browser-window-created", (_event, win) => {
-  if (attachedMainWin) {
-    return;
-  }
-  attachedMainWin = true;
   win.webContents.on("console-message", (details) => {
     if (details.level === "error" || details.level === "warning") {
       consoleErrors.push(`[${details.level}] ${details.message} (${details.sourceId}:${details.lineNumber})`);
@@ -73,6 +71,20 @@ app.on("browser-window-created", (_event, win) => {
   });
 
   win.webContents.on("did-finish-load", async () => {
+    const loadedUrl = win.webContents.getURL();
+    if (loadedUrl.includes("splash.html")) {
+      splashSeen = true;
+      win.once("closed", () => {
+        splashClosed = true;
+      });
+      return;
+    }
+    if (!loadedUrl.includes("index.html")) {
+      return;
+    }
+    if (!attachedMainWin) {
+      attachedMainWin = true;
+    }
     loadCount += 1;
     try {
       await new Promise((r) => setTimeout(r, 700));
@@ -215,13 +227,16 @@ app.on("browser-window-created", (_event, win) => {
             });
           }
 
-          // Reload once to pick up seeded parts cleanly and test scanner + draft + history + dark mode + language switch
+          // Reload once to pick up seeded parts cleanly and test scanner + draft + history + dark mode + language dropdown
           document.getElementById("show-history").click();
           await new Promise((r) => setTimeout(r, 250));
           document.getElementById("toggle-theme").click();
           const darkThemeKey = localStorage.getItem("plancheck-theme");
 
-          setTimeout(() => document.getElementById("toggle-language").click(), 20);
+          setTimeout(() => {
+            document.getElementById("toggle-language").click();
+            document.querySelector('#language-menu [data-lang="en"]')?.click();
+          }, 20);
           return {
             styleLink, strictCsp, bodyBgNonEmpty: Boolean(bodyBg), hasCore, hasVectorPdf,
             firstRunOpened, firstRunClosed, adminAddedToOperators, adminInOperatorSelect,
@@ -244,9 +259,22 @@ app.on("browser-window-created", (_event, win) => {
           const darkPersisted = document.body.dataset.theme === "dark";
           const stayedOnHistory = !document.getElementById("history-page").hidden;
 
-          // Verify seeded measurements loaded in History & SPC Analysis computes Cp/Cpk
+          // Verify seeded measurements loaded in History & CSV export actually exports all records
           await new Promise((r) => setTimeout(r, 300));
           const historyItemsCount = document.querySelectorAll("#history-measurement-list .history-item").length;
+          const previewVisibleOnHistory = !document.getElementById("show-pdf-preview").hidden;
+          document.getElementById("export-history-csv").click();
+          await new Promise((r) => setTimeout(r, 400));
+          const csvStatusOk = document.getElementById("history-status").classList.contains("success");
+
+          // Verify History -> List PDF preview opens measurement protocol preview
+          document.getElementById("show-pdf-preview").click();
+          await new Promise((r) => setTimeout(r, 450));
+          const historyListPdfPreviewOk = !document.getElementById("pdf-preview-modal").hidden &&
+            document.getElementById("main-pdf-preview-status").classList.contains("success");
+          document.getElementById("close-pdf-preview").click();
+
+          // Verify SPC Analysis computes Cp/Cpk & context-aware PDF preview renders SPC sheet
           document.querySelector('[data-history-tab="analysis"]').click();
           const analysisPartSelect = document.getElementById("analysis-part-select");
           analysisPartSelect.value = "part-e2e-1";
@@ -254,6 +282,11 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 350));
           const spcText = document.getElementById("analysis-stats").textContent || "";
           const hasSpcCpCpk = spcText.includes("Cp") && spcText.includes("Cpk");
+          document.getElementById("show-pdf-preview").click();
+          await new Promise((r) => setTimeout(r, 250));
+          const spcPreviewRendered = Boolean(document.querySelector("#main-pdf-preview-pages .spc-preview-sheet")) &&
+            document.getElementById("main-pdf-preview-status").classList.contains("success");
+          document.getElementById("close-pdf-preview").click();
 
           // Verify real SPC PDF report & PNG chart export
           document.getElementById("export-analysis-pdf").click();
@@ -266,6 +299,7 @@ app.on("browser-window-created", (_event, win) => {
           // Verify Barcode scanner mode switches part & fills serial on Enter
           document.getElementById("show-measurement").click();
           await new Promise((r) => setTimeout(r, 150));
+          const previewVisibleOnMeasurement = !document.getElementById("show-pdf-preview").hidden;
           document.getElementById("toggle-scanner-mode").click();
           const scannerOn = document.getElementById("measurement-page").dataset.scannerMode === "on";
           const serialInput = document.getElementById("serial-number");
@@ -279,14 +313,28 @@ app.on("browser-window-created", (_event, win) => {
           const drafts = JSON.parse(localStorage.getItem("plancheck-measurement-drafts") || "{}");
           const draftSaved = drafts["part-e2e-2"]?.serialNumber === "SN-SCAN-77";
 
-          // Verify sample DMC save in Settings -> Header + auto-switch on similar DMC scan + manual override carry-over
+          // Verify Settings hides PDF preview button + Appearance palette picker works & persists
           document.getElementById("show-settings").click();
+          const previewHiddenOnSettings = document.getElementById("show-pdf-preview").hidden === true;
+          document.querySelector('[data-settings-tab="appearance"]').click();
+          document.querySelector('.palette-card[data-palette="steel"]').click();
+          const paletteApplied = document.body.dataset.palette === "steel" &&
+            localStorage.getItem("plancheck-palette") === "steel";
+
+          // Verify sample DMC save in Settings -> Header + auto-date tracking + removed reportNumber/program
           document.querySelector('[data-settings-tab="header"]').click();
+          const removedReportAndProgram = !document.getElementById("part-header-reportNumber") &&
+            !document.getElementById("part-header-program");
+          const datesReadOnly = document.getElementById("part-header-firstIssueDate")?.readOnly === true &&
+            document.getElementById("part-header-changeDate")?.readOnly === true;
           document.getElementById("part-dmc-sample").value = "04E103064K 260415000100B";
           document.getElementById("save-part-header").click();
           await new Promise((r) => setTimeout(r, 100));
-          const dmcSampleSaved = JSON.parse(localStorage.getItem("schlote-dfq-parts-v1") || "[]")
-            .find((p) => p.id === "part-e2e-2")?.dmcSample === "04E103064K 260415000100B";
+          const savedPart2 = JSON.parse(localStorage.getItem("schlote-dfq-parts-v1") || "[]")
+            .find((p) => p.id === "part-e2e-2");
+          const dmcSampleSaved = savedPart2?.dmcSample === "04E103064K 260415000100B";
+          const autoDatesUpdated = savedPart2?.header?.firstIssueDate === "2026-01-01" &&
+            /^\\d{2}\\.\\d{2}\\.\\d{4}$/.test(savedPart2?.header?.changeDate || "");
 
           document.getElementById("show-measurement").click();
           const partSelect = document.getElementById("part-select");
@@ -305,22 +353,29 @@ app.on("browser-window-created", (_event, win) => {
           const dmcManualOverrideKeptSerial = document.getElementById("part-select").value === "part-e2e-1" &&
             document.getElementById("serial-number").value === "04E103064K 261220000999B";
 
-          // Verify About modal + Escape close
+          // Verify About modal + GitHub link + Escape close
           document.getElementById("show-about").click();
           await new Promise((r) => setTimeout(r, 100));
           const aboutOpened = !document.getElementById("about-modal").hidden;
+          const githubLinkOk = document.getElementById("about-github-link")?.href === "https://github.com/Gunbustercz/PlanCheck";
           document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
           await new Promise((r) => setTimeout(r, 100));
           const aboutClosed = document.getElementById("about-modal").hidden;
 
-          setTimeout(() => document.getElementById("toggle-language").click(), 20);
+          setTimeout(() => {
+            document.getElementById("toggle-language").click();
+            document.querySelector('#language-menu [data-lang="de"]')?.click();
+          }, 20);
           return {
             langIsEn, darkPersisted, stayedOnHistory,
             historyItemsOk: historyItemsCount >= 3,
-            hasSpcCpCpk, spcPdfStatusOk, spcPngStatusOk,
-            scannerOn, switchedPart, parsedSerial,
-            draftSaved, dmcSampleSaved, dmcAutoSwitched, dmcKeptSerial, dmcManualOverrideKeptSerial,
-            aboutOpened, aboutClosed
+            previewVisibleOnHistory, csvStatusOk, historyListPdfPreviewOk,
+            hasSpcCpCpk, spcPreviewRendered, spcPdfStatusOk, spcPngStatusOk,
+            previewVisibleOnMeasurement, scannerOn, switchedPart, parsedSerial,
+            draftSaved, previewHiddenOnSettings, paletteApplied,
+            removedReportAndProgram, datesReadOnly, autoDatesUpdated,
+            dmcSampleSaved, dmcAutoSwitched, dmcKeptSerial, dmcManualOverrideKeptSerial,
+            aboutOpened, githubLinkOk, aboutClosed
           };
         })()`);
         for (const [k, v] of Object.entries(result2)) {
@@ -329,16 +384,21 @@ app.on("browser-window-created", (_event, win) => {
       } else if (loadCount === 3) {
         const result3 = await win.webContents.executeJavaScript(`(async () => {
           const langIsDe = document.documentElement.lang === "de";
+          const palettePersisted = document.body.dataset.palette === "steel";
           const measureBtnDe = (document.getElementById("show-measurement").textContent || "").includes("Messung");
           const settingsBtnDe = (document.getElementById("show-settings").textContent || "").includes("Einstellungen");
-          const nextToggleIsCs = (document.querySelector("#toggle-language span")?.textContent || "").trim() === "CS";
+          const currentLangBadgeIsDe = (document.querySelector("#toggle-language .lang-code-label")?.textContent || "").trim() === "DE";
           const manualDe = await window.electronAPI.readDocumentation("manual");
           const manualDeLoaded = manualDe.includes("Benutzerhandbuch");
-          return { langIsDe, measureBtnDe, settingsBtnDe, nextToggleIsCs, manualDeLoaded };
+          return { langIsDe, palettePersisted, measureBtnDe, settingsBtnDe, currentLangBadgeIsDe, manualDeLoaded };
         })()`);
         for (const [k, v] of Object.entries(result3)) {
           assert.equal(v, true, `E2E krok 3 (DE) selhal na: ${k}`);
         }
+        const exportedCsvPath = exportedFiles.find((filePath) => filePath.endsWith(".csv"));
+        assert.ok(exportedCsvPath && fs.existsSync(exportedCsvPath), "CSV soubor historie musí být reálně uložen.");
+        const exportedCsvText = fs.readFileSync(exportedCsvPath, "utf8");
+        assert.ok(exportedCsvText.includes("SN-01") && exportedCsvText.includes("SN-02") && exportedCsvText.includes("SN-03"), "Exportované CSV musí obsahovat všechna 3 měření.");
         const exportedPdfPath = exportedFiles.find((filePath) => filePath.endsWith(".pdf"));
         const exportedPngPath = exportedFiles.find((filePath) => filePath.endsWith(".png"));
         assert.ok(exportedPdfPath && fs.existsSync(exportedPdfPath), "SPC PDF soubor musí být reálně uložen.");
@@ -346,6 +406,8 @@ app.on("browser-window-created", (_event, win) => {
         assert.equal(exportedPdfBuf.subarray(0, 5).toString("ascii"), "%PDF-", "Exportovaný SPC PDF musí mít platnou hlavičku %PDF-.");
         assert.ok(exportedPdfBuf.length > 5000, "Exportovaný SPC PDF nesmí být prázdný.");
         assert.ok(exportedPngPath && fs.existsSync(exportedPngPath), "SPC PNG soubor musí být reálně uložen.");
+        assert.equal(splashSeen, true, "Úvodní načítací obrazovka (splash) se musí při startu zobrazit.");
+        assert.equal(splashClosed, true, "Úvodní načítací obrazovka (splash) se musí po načtení hlavního okna zavřít.");
         assert.deepEqual(consoleErrors, [], `E2E zaznamenal chyby/varování v konzoli: ${consoleErrors.join("; ")}`);
         const savedFiles = fs.readdirSync(path.join(tempDocs, "PlanCheck", "measurements")).filter((f) => f.endsWith(".json"));
         assert.ok(savedFiles.length >= 3, "V archivu musí být uloženy minimálně 3 JSON soubory.");

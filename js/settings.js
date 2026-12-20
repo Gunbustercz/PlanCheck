@@ -13,6 +13,10 @@
       document.querySelector("#show-measurement").setAttribute("aria-pressed", String(!showSettings && !showHistory));
       document.querySelector("#show-settings").setAttribute("aria-pressed", String(showSettings));
       document.querySelector("#show-history").setAttribute("aria-pressed", String(showHistory));
+      const previewBtn = document.querySelector("#show-pdf-preview");
+      if (previewBtn) {
+        previewBtn.hidden = showSettings;
+      }
       if (showSettings) {
         updatePinLockUi();
         resetDfqEditorDraft();

@@ -411,6 +411,37 @@
     document.querySelector("#close-measurement-detail").addEventListener("click", () => {
       closeAppModal(document.querySelector("#measurement-detail-modal"));
     });
+    function buildPdfPayloadFromRecord(record) {
+      const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
+      const results = Array.isArray(record.results) ? record.results : [];
+      const rows = snapshot.map((characteristic, offset) => {
+        const index = offset + 1;
+        const byOffset = results[offset];
+        const result = (byOffset && (!characteristic.number || byOffset.number === characteristic.number))
+          ? byOffset
+          : (results.find((entry) => entry && characteristic.number && entry.number === characteristic.number) || byOffset || null);
+        const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        return {
+          ...characteristic,
+          class: characteristic.class ?? "",
+          measuredQuantity: characteristic.measuredQuantity ?? "",
+          index,
+          tolerance: binary ? "" : `${characteristic.lowerLimit}–${characteristic.upperLimit}`,
+          value: result ? String(result.value) : "",
+          rawValue: result ? String(result.rawValue ?? result.value) : ""
+        };
+      });
+      const parsedDate = new Date(record.savedAt);
+      const createdAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+      const header = {
+        ...(record.header || {}),
+        partName: record.header?.partName || record.partName || "",
+        operator: record.operator || "",
+        serialNumber: record.serialNumber || ""
+      };
+      return { rows, createdAt, header };
+    }
+
     document.querySelector("#create-pdf-from-history").addEventListener("click", async () => {
       const detailStatus = document.querySelector("#measurement-detail-status");
       if (!detailRecord) {
@@ -419,33 +450,7 @@
       try {
         detailStatus.className = "hint";
         detailStatus.textContent = t("Vytvářím PDF protokol…");
-        const snapshot = Array.isArray(detailRecord.characteristics) ? detailRecord.characteristics : [];
-        const results = Array.isArray(detailRecord.results) ? detailRecord.results : [];
-        const rows = snapshot.map((characteristic, offset) => {
-          const index = offset + 1;
-          const byOffset = results[offset];
-          const result = (byOffset && (!characteristic.number || byOffset.number === characteristic.number))
-            ? byOffset
-            : (results.find((entry) => entry && characteristic.number && entry.number === characteristic.number) || byOffset || null);
-          const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
-          return {
-            ...characteristic,
-            class: characteristic.class ?? "",
-            measuredQuantity: characteristic.measuredQuantity ?? "",
-            index,
-            tolerance: binary ? "" : `${characteristic.lowerLimit}–${characteristic.upperLimit}`,
-            value: result ? String(result.value) : "",
-            rawValue: result ? String(result.rawValue ?? result.value) : ""
-          };
-        });
-        const parsedDate = new Date(detailRecord.savedAt);
-        const createdAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
-        const headerOverride = {
-          ...(detailRecord.header || {}),
-          partName: detailRecord.header?.partName || detailRecord.partName || "",
-          operator: detailRecord.operator || "",
-          serialNumber: detailRecord.serialNumber || ""
-        };
+        const { rows, createdAt, header: headerOverride } = buildPdfPayloadFromRecord(detailRecord);
         const pdfBlob = await createPdf(rows, createdAt, headerOverride);
         const pdfFilename = createPdfFilename(createdAt, headerOverride);
         const savedToDirectory = await saveToSelectedDirectory(pdfBlob, pdfFilename, pdfTargetDirectory, "pdf");
@@ -531,6 +536,7 @@
     });
 
     let archivedPartCharacteristics = [];
+    let archivedPartName = "";
 
     function analysisSelectedPart() {
       const livePart = parts.find((part) => part.id === analysisPartFilter);
@@ -538,7 +544,7 @@
         return livePart;
       }
       if (analysisPartFilter && archivedPartCharacteristics.length > 0) {
-        return { id: analysisPartFilter, characteristics: archivedPartCharacteristics };
+        return { id: analysisPartFilter, name: archivedPartName, characteristics: archivedPartCharacteristics };
       }
       return null;
     }
@@ -550,6 +556,7 @@
     async function renderAnalysisCharacteristicOptions() {
       const select = document.querySelector("#analysis-characteristic-select");
       archivedPartCharacteristics = [];
+      archivedPartName = "";
       let part = parts.find((entry) => entry.id === analysisPartFilter) || null;
       if (!part && analysisPartFilter) {
         const latestItem = historyMeasurements.find((item) => item.partId === analysisPartFilter);
@@ -558,7 +565,8 @@
             const latestRecord = await loadRecordForItem(latestItem);
             if (latestRecord && Array.isArray(latestRecord.characteristics)) {
               archivedPartCharacteristics = latestRecord.characteristics;
-              part = { id: analysisPartFilter, characteristics: archivedPartCharacteristics };
+              archivedPartName = latestRecord.partName || latestItem.partName || "";
+              part = { id: analysisPartFilter, name: archivedPartName, characteristics: archivedPartCharacteristics };
             }
           } catch {
             // Nečitelný archivní záznam přeskočíme.
@@ -1281,13 +1289,23 @@
           statusEl.textContent = t("Připravuji export CSV...");
         }
         const records = [];
+        const localArchiveCache = items.some((item) => item.local) ? loadLocalMeasurementArchive() : null;
         for (const item of items) {
           try {
-            const record = await loadMeasurementRecord(item);
-            records.push({ ...record, allOk: item.allOk });
+            const record = await loadRecordForItem(item, localArchiveCache);
+            if (record) {
+              records.push({ ...record, allOk: item.allOk });
+            }
           } catch {
             // Poškozený záznam při exportu přeskočíme.
           }
+        }
+        if (records.length === 0) {
+          if (statusEl) {
+            statusEl.className = "hint error";
+            statusEl.textContent = t("Pro aktuální filtr nejsou žádná měření k exportu.");
+          }
+          return;
         }
         const csv = PlanCheckCore.buildHistoryCsv(records, {
           delimiter: PlanCheckI18n.language === "en" ? "," : ";",
@@ -1368,6 +1386,207 @@
         }
       }
     });
+
+    function renderSpcPdfPreview(container, statusEl) {
+      if (!container) return;
+      container.replaceChildren();
+      if (!lastAnalysisRender?.characteristic || !lastAnalysisRender.points?.length) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Nejsou dostupná žádná data pro SPC protokol.");
+        }
+        return;
+      }
+      const { partName, characteristic, limits, metrics, points } = lastAnalysisRender;
+      const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+      const unitSuffix = characteristic.unit ? ` ${characteristic.unit}` : "";
+      const targetCpk = Number(lastAnalysisRender.cpkTarget || characteristic.cpkTarget || 1.33) || 1.33;
+      const safeMetrics = metrics || { n: points.length, average: null, stdDev: null, min: null, max: null, cp: null, cpk: null };
+      const okCount = points.filter((p) => p.ok).length;
+      const nokCount = points.length - okCount;
+      const pct = points.length > 0 ? Math.round((okCount / points.length) * 100) : 0;
+      const capTone = (val) => (val === null ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
+      const statusBadge = binary
+        ? { label: points.length ? `${pct} % OK` : "—", tone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : "") }
+        : (safeMetrics.cpk === null
+          ? { label: t("Málo dat"), tone: "" }
+          : (safeMetrics.cpk >= targetCpk
+            ? { label: t("Způsobilý"), tone: "ok" }
+            : (safeMetrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" })));
+
+      const exportCanvas = document.createElement("canvas");
+      drawAnalysisChart(exportCanvas, characteristic, points, limits, true);
+      const chartDataUrl = exportCanvas.toDataURL("image/png");
+      const charTitle = [characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—";
+      const limitSummary = binary
+        ? "OK / NOK"
+        : `${Number.isFinite(limits?.lower) ? formatHistoryNumber(limits.lower) : "—"} – ${Number.isFinite(limits?.upper) ? formatHistoryNumber(limits.upper) : "—"}${unitSuffix}`;
+
+      const el = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+
+      const sheet = el("article", "spc-preview-sheet");
+
+      // Header bar
+      const topbar = el("div", "spc-pv-topbar");
+      const topLeft = el("div");
+      topLeft.append(
+        el("div", "spc-pv-title", t("SPC protokol analýzy")),
+        el("div", "spc-pv-sub", `${partName || "—"} · ${charTitle}`)
+      );
+      const topRight = el("div", "spc-pv-right");
+      topRight.append(
+        el("div", "spc-pv-brand", "PlanCheck"),
+        el("div", "spc-pv-date", formatHistoryDate(new Date().toISOString()))
+      );
+      topbar.append(topLeft, topRight);
+      sheet.append(topbar);
+
+      // Meta grid
+      const meta = el("div", "spc-pv-meta");
+      const metaEntries = [
+        [t("Díl"), partName || "—"],
+        [t("Charakteristika"), charTitle],
+        [binary ? t("Hodnocení") : t("Toleranční meze"), limitSummary],
+        [t("Počet měření"), String(points.length)]
+      ];
+      for (const [k, v] of metaEntries) {
+        const item = el("div", "spc-pv-meta-item");
+        item.append(el("span", "", k), el("strong", "", v));
+        meta.append(item);
+      }
+      sheet.append(meta);
+
+      // Dashboard: chart + sidebar
+      const dash = el("div", "spc-pv-dashboard");
+      const chartCard = el("div", "spc-pv-chart-card");
+      const chartHead = el("div", "spc-pv-chart-head");
+      const chartTitleWrap = el("div");
+      chartTitleWrap.append(
+        el("div", "spc-pv-chart-title", charTitle),
+        el("div", "spc-pv-chart-sub", partName || "")
+      );
+      const legend = el("div", "spc-pv-legend");
+      const legendItems = binary
+        ? [["is-line", t("Naměřeno")], ["is-ok", "OK"], ["is-nok", "NOK"]]
+        : [
+            ["is-line", t("Naměřeno")],
+            ["is-limit", t("Meze")],
+            ["is-mean", t("Průměr (X̄)")],
+            ...(Number.isFinite(limits?.nominal) ? [["is-nom", t("Nominál")]] : [])
+          ];
+      for (const [cls, label] of legendItems) {
+        legend.append(el("span", `spc-pv-leg ${cls}`, label));
+      }
+      chartHead.append(chartTitleWrap, legend);
+      const chartBody = el("div", "spc-pv-chart-body");
+      const chartImg = document.createElement("img");
+      chartImg.src = chartDataUrl;
+      chartImg.alt = charTitle;
+      chartBody.append(chartImg);
+      chartCard.append(chartHead, chartBody);
+
+      const sidebar = el("div", "spc-pv-sidebar");
+      const capCard = el("div", "spc-pv-side-card");
+      const capHead = el("div", "spc-pv-card-head");
+      capHead.append(
+        el("span", "spc-pv-card-title", binary ? t("Výsledek") : t("Způsobilost procesu")),
+        el("span", `spc-pv-pill${statusBadge.tone ? ` is-${statusBadge.tone}` : ""}`, statusBadge.label)
+      );
+      capCard.append(capHead);
+      if (!binary) {
+        const pair = el("div", "spc-pv-cap-pair");
+        const cpkBox = el("div", `spc-pv-cap-box${capTone(safeMetrics.cpk) ? ` is-${capTone(safeMetrics.cpk)}` : ""}`);
+        cpkBox.append(
+          el("span", "", "Cpk"),
+          el("strong", "", safeMetrics.cpk !== null ? formatHistoryNumber(Number(safeMetrics.cpk.toFixed(2))) : "—")
+        );
+        const cpBox = el("div", `spc-pv-cap-box${capTone(safeMetrics.cp) ? ` is-${capTone(safeMetrics.cp)}` : ""}`);
+        cpBox.append(
+          el("span", "", "Cp"),
+          el("strong", "", safeMetrics.cp !== null ? formatHistoryNumber(Number(safeMetrics.cp.toFixed(2))) : "—")
+        );
+        pair.append(cpkBox, cpBox);
+        capCard.append(pair);
+      }
+      const passBlock = el("div", "spc-pv-pass-block");
+      const passTop = el("div", "spc-pv-pass-top");
+      passTop.append(el("span", "", t("Vyhovuje")), el("strong", "", `${okCount} / ${points.length} (${pct} %)`));
+      const prog = document.createElement("progress");
+      prog.className = "spc-pv-progress";
+      prog.max = 100;
+      prog.value = pct;
+      passBlock.append(passTop, prog);
+      capCard.append(passBlock);
+      sidebar.append(capCard);
+
+      const statsCard = el("div", "spc-pv-side-card");
+      const statsHead = el("div", "spc-pv-card-head");
+      statsHead.append(el("span", "spc-pv-card-title", t("Statistika")));
+      statsCard.append(statsHead);
+      const rangeVal = (safeMetrics.max !== null && safeMetrics.min !== null) ? safeMetrics.max - safeMetrics.min : null;
+      const kvRows = binary
+        ? [
+            [t("Počet měření"), String(points.length)],
+            ["OK", String(okCount)],
+            ["NOK", String(nokCount)]
+          ]
+        : [
+            [t("Počet měření"), String(safeMetrics.n)],
+            [t("Cílové Cpk"), `≥ ${formatHistoryNumber(targetCpk)}`],
+            [t("Průměr (X̄)"), safeMetrics.average !== null ? `${formatHistoryNumber(Number(safeMetrics.average.toFixed(4)))}${unitSuffix}` : "—"],
+            [t("Sm. odchylka (s)"), safeMetrics.stdDev !== null ? formatHistoryNumber(Number(safeMetrics.stdDev.toFixed(4))) : "—"],
+            [t("Minimum"), safeMetrics.min !== null ? `${formatHistoryNumber(safeMetrics.min)}${unitSuffix}` : "—"],
+            [t("Maximum"), safeMetrics.max !== null ? `${formatHistoryNumber(safeMetrics.max)}${unitSuffix}` : "—"],
+            [t("Rozpětí (R)"), rangeVal !== null ? `${formatHistoryNumber(Number(rangeVal.toFixed(4)))}${unitSuffix}` : "—"]
+          ];
+      for (const [k, v] of kvRows) {
+        const row = el("div", "spc-pv-kv-row");
+        row.append(el("span", "", k), el("strong", "", v));
+        statsCard.append(row);
+      }
+      sidebar.append(statsCard);
+      dash.append(chartCard, sidebar);
+      sheet.append(dash);
+
+      // Measurement rows table
+      const table = el("table", "spc-pv-table");
+      const thead = document.createElement("thead");
+      const headTr = document.createElement("tr");
+      for (const heading of ["#", t("Datum a čas"), t("Sériové číslo"), t("Obsluha"), t("Naměřená hodnota"), t("Stav")]) {
+        headTr.append(el("th", "", heading));
+      }
+      thead.append(headTr);
+      table.append(thead);
+      const tbody = document.createElement("tbody");
+      points.forEach((point, index) => {
+        const tr = el("tr", point.ok ? "" : "is-nok");
+        const valText = binary ? (point.ok ? "OK" : "NOK") : `${formatHistoryNumber(point.value)}${unitSuffix}`;
+        tr.append(
+          el("td", "is-num", String(index + 1)),
+          el("td", "", formatHistoryDate(point.savedAt)),
+          el("td", "is-mono", point.serialNumber || "—"),
+          el("td", "", point.operator || "—"),
+          el("td", "is-mono", valText)
+        );
+        const resTd = el("td", "is-result");
+        resTd.append(el("span", `spc-pv-res ${point.ok ? "is-ok" : "is-nok"}`, point.ok ? "OK" : "NOK"));
+        tr.append(resTd);
+        tbody.append(tr);
+      });
+      table.append(tbody);
+      sheet.append(table);
+
+      container.append(sheet);
+      if (statusEl) {
+        statusEl.className = "hint success";
+        statusEl.textContent = t("Náhled odpovídá aktuální SPC analýze.");
+      }
+    }
 
     document.querySelector("#export-analysis-pdf")?.addEventListener("click", async () => {
       const statusEl = document.querySelector("#analysis-status");

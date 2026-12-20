@@ -92,6 +92,26 @@ async function runCoreChecks() {
     partMatchedOnly: false,
     matchedByDmc: false
   });
+  const suffixParts = [
+    { id: "s1", name: "Skříň A", header: {}, dmcSample: "260415000123-04E103064K" },
+    { id: "s2", name: "Skříň B", header: {}, dmcSample: "260415000999-04E103099M" },
+    { id: "s3", name: "Skříň Wildcard", header: {}, dmcSample: "*XYZ789*" }
+  ];
+  assert.equal(
+    core.parseBarcodePayload("261220000888-04E103064K", suffixParts, { allowDmcMatch: true }).matchedPartId,
+    "s1",
+    "Master DMC se společným pevným koncem (suffix) musí rozpoznat správný díl."
+  );
+  assert.equal(
+    core.parseBarcodePayload("261220000888-04E103099M", suffixParts, { allowDmcMatch: true }).matchedPartId,
+    "s2",
+    "Master DMC s jiným pevným koncem musí rozpoznat druhý díl."
+  );
+  assert.equal(
+    core.parseBarcodePayload("LOT99-XYZ789-0042", suffixParts, { allowDmcMatch: true }).matchedPartId,
+    "s3",
+    "Master DMC se zástupným znakem * musí rozpoznat díl podle pevné části."
+  );
 
   // 3. History CSV export (UTF-8 BOM, quoting, Excel formula injection defense)
   const csv = core.buildHistoryCsv([

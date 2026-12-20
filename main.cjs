@@ -20,6 +20,8 @@ const ALLOWED_UPDATE_HOSTS = new Set([
   "raw.githubusercontent.com"
 ]);
 let mainWindow;
+let splashWindow = null;
+const SPLASH_MIN_DURATION_MS = 950;
 let autoUpdater = null;
 let language = "cs";
 let portableUpdateInFlight = false;
@@ -49,6 +51,7 @@ const MESSAGES_EN = {
   "Neplatná verze portable aktualizace.": "Invalid portable update version.",
   "Portable aktualizaci nelze bezpečně provést. Zálohujte data a aktualizujte aplikaci ručně podle návodu.": "The portable update cannot be applied safely. Back up your data and update the application manually as described in the manual.",
   "Používaná verze je aktuální.": "The version in use is up to date.",
+  "Používaná verze {0} je aktuální.": "The version in use, {0}, is up to date.",
   "Kontrola aktualizace byla zahájena.": "The update check has started.",
   "Záznam měření má neplatný formát.": "The measurement record has an invalid format.",
   "Neplatný název záznamu měření.": "Invalid measurement record name.",
@@ -106,6 +109,7 @@ const MESSAGES_DE = {
   "Neplatná verze portable aktualizace.": "Ungültige Version des Portable-Updates.",
   "Portable aktualizaci nelze bezpečně provést. Zálohujte data a aktualizujte aplikaci ručně podle návodu.": "Das Portable-Update kann nicht sicher durchgeführt werden. Sichern Sie Ihre Daten und aktualisieren Sie manuell gemäß Handbuch.",
   "Používaná verze je aktuální.": "Die verwendete Version ist aktuell.",
+  "Používaná verze {0} je aktuální.": "Die verwendete Version {0} ist aktuell.",
   "Kontrola aktualizace byla zahájena.": "Update-Prüfung wurde gestartet.",
   "Záznam měření má neplatný formát.": "Der Messdatensatz hat ein ungültiges Format.",
   "Neplatný název záznamu měření.": "Ungültiger Name des Messdatensatzes.",
@@ -886,9 +890,28 @@ async function checkForUpdates() {
       });
     }
     const result = await autoUpdater.checkForUpdates();
+    const remoteVersion = result && result.updateInfo && typeof result.updateInfo.version === "string"
+      ? result.updateInfo.version.trim()
+      : "";
+    const currentVersion = app.getVersion();
+    if (remoteVersion && /^\d+\.\d+\.\d+$/.test(remoteVersion) && /^\d+\.\d+\.\d+$/.test(currentVersion)) {
+      if (isNewerSemver(remoteVersion, currentVersion)) {
+        return {
+          status: "available",
+          version: remoteVersion,
+          message: L("Je dostupná aktualizace {0}.", remoteVersion)
+        };
+      }
+      return {
+        status: "none",
+        version: currentVersion,
+        message: L("Používaná verze {0} je aktuální.", currentVersion)
+      };
+    }
     return {
-      status: result && result.updateInfo ? "checked" : "none",
-      message: L("Kontrola aktualizace byla zahájena.")
+      status: "none",
+      version: currentVersion,
+      message: L("Používaná verze {0} je aktuální.", currentVersion)
     };
   } catch (error) {
     return { status: "error", message: error.message };
@@ -896,11 +919,14 @@ async function checkForUpdates() {
 }
 
 function createWindow() {
+  const splashStartedAt = createSplashWindow();
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 900,
     minWidth: 760,
     minHeight: 600,
+    show: false,
+    backgroundColor: "#1c2735",
     autoHideMenuBar: true,
     title: "PlanCheck",
     icon: path.join(__dirname, "app-icon.png"),
@@ -912,8 +938,47 @@ function createWindow() {
     }
   });
 
+  let mainRevealed = false;
+  let revealTimer = null;
+  const revealMainWindow = () => {
+    if (mainRevealed) {
+      return;
+    }
+    mainRevealed = true;
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (!mainWindow.isVisible()) {
+        mainWindow.show();
+      }
+      mainWindow.focus();
+    }
+    closeSplashWindow();
+  };
+
+  const scheduleReveal = () => {
+    if (mainRevealed || revealTimer) {
+      return;
+    }
+    const elapsed = Date.now() - splashStartedAt;
+    const remaining = Math.max(0, SPLASH_MIN_DURATION_MS - elapsed);
+    revealTimer = setTimeout(revealMainWindow, remaining);
+  };
+
+  const fallbackTimer = setTimeout(revealMainWindow, 5000);
+  fallbackTimer.unref();
+
+  mainWindow.once("ready-to-show", scheduleReveal);
   mainWindow.setMenuBarVisibility(false);
   mainWindow.on("closed", () => {
+    clearTimeout(fallbackTimer);
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+    closeSplashWindow();
     mainWindow = null;
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {
@@ -945,7 +1010,62 @@ function createWindow() {
   }
   mainWindow.loadFile(path.join(__dirname, "index.html")).catch((error) => {
     console.error("Failed to load index.html:", error);
+    revealMainWindow();
   });
+}
+
+function closeSplashWindow() {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    splashWindow.close();
+  }
+  splashWindow = null;
+}
+
+function createSplashWindow() {
+  closeSplashWindow();
+  splashWindow = new BrowserWindow({
+    width: 440,
+    height: 286,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    center: true,
+    alwaysOnTop: true,
+    show: false,
+    backgroundColor: "#141f2c",
+    title: "PlanCheck",
+    icon: path.join(__dirname, "app-icon.png"),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  splashWindow.setMenuBarVisibility(false);
+  splashWindow.on("closed", () => {
+    splashWindow = null;
+  });
+  splashWindow.webContents.on("will-navigate", (event) => {
+    event.preventDefault();
+  });
+  splashWindow.webContents.on("will-attach-webview", (event) => {
+    event.preventDefault();
+  });
+  splashWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  splashWindow.once("ready-to-show", () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.show();
+    }
+  });
+  const startupLocale = (typeof app.getLocale === "function" ? app.getLocale() : "cs") || "cs";
+  splashWindow.loadFile(path.join(__dirname, "splash.html"), {
+    query: {
+      v: app.getVersion(),
+      lang: startupLocale
+    }
+  }).catch(() => {});
+  return Date.now();
 }
 
 async function cleanupPortableDownload(data) {
@@ -1275,11 +1395,13 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
       if (mainWindow.isMinimized()) {
         mainWindow.restore();
       }
       mainWindow.focus();
+    } else if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.focus();
     }
   });
   app.whenReady().then(() => {

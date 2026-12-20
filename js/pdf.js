@@ -49,12 +49,10 @@
         [t("Revize výkresu"), header.drawingRevision],
         [t("Stav výkresu"), header.drawingStatus],
         [t("Sériové číslo"), header.serialNumber],
-        [t("Číslo protokolu"), header.reportNumber],
         [t("Datum vytvoření protokolu"), dateText],
         [t("Obsluha"), header.operator],
         [t("Číslo stroje"), header.machineNumber],
-        [t("Označení stroje"), header.machineName],
-        [t("Měřicí program"), header.program]
+        [t("Označení stroje"), header.machineName]
       ];
       const resolveHeader = (text) => (typeof displayPdfHeaderText === "function" ? displayPdfHeaderText(text) : t(text));
       const titleText = resolveHeader(pdfHeaderTitle);
@@ -419,15 +417,13 @@
         [t("Revize výkresu"), header.drawingRevision],
         [t("Stav výkresu"), header.drawingStatus],
         [t("Sériové číslo"), header.serialNumber],
-        [t("Číslo protokolu"), header.reportNumber],
         [t("Datum vytvoření protokolu"), new Intl.DateTimeFormat(PlanCheckI18n.locale, {
           dateStyle: "long",
           timeStyle: "medium"
         }).format(createdAt)],
         [t("Obsluha"), header.operator],
         [t("Číslo stroje"), header.machineNumber],
-        [t("Označení stroje"), header.machineName],
-        [t("Měřicí program"), header.program]
+        [t("Označení stroje"), header.machineName]
       ];
       const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
         dateStyle: "long",
@@ -865,9 +861,51 @@
       const requestId = ++mainPdfPreviewRequestId;
       const previewPages = document.querySelector("#main-pdf-preview-pages");
       const previewStatus = document.querySelector("#main-pdf-preview-status");
+      const modalTitle = document.querySelector("#pdf-preview-modal-title");
       previewStatus.className = "hint";
       previewStatus.textContent = t("Náhled se aktualizuje...");
       try {
+        const onHistory = typeof historyPage !== "undefined" && historyPage && !historyPage.hidden;
+        if (onHistory) {
+          if (typeof historyTab !== "undefined" && historyTab === "analysis") {
+            if (modalTitle) modalTitle.textContent = t("Náhled SPC protokolu PDF");
+            if (typeof renderSpcPdfPreview === "function") {
+              renderSpcPdfPreview(previewPages, previewStatus);
+            }
+            return;
+          }
+          if (modalTitle) modalTitle.textContent = t("Náhled PDF protokolu měření");
+          const detailModal = document.querySelector("#measurement-detail-modal");
+          let record = (detailModal && !detailModal.hidden && typeof detailRecord !== "undefined" && detailRecord)
+            ? detailRecord
+            : null;
+          if (!record && typeof filteredHistoryItems === "function") {
+            const items = filteredHistoryItems();
+            if (items.length > 0 && typeof loadRecordForItem === "function") {
+              record = await loadRecordForItem(items[0]);
+            }
+          }
+          if (requestId !== mainPdfPreviewRequestId) {
+            return;
+          }
+          if (!record || typeof buildPdfPayloadFromRecord !== "function") {
+            clearPdfPreview(previewPages);
+            previewStatus.className = "hint error";
+            previewStatus.textContent = t("Pro náhled PDF zatím není v historii žádné měření.");
+            return;
+          }
+          const { rows, createdAt, header } = buildPdfPayloadFromRecord(record);
+          await createPdf(rows, createdAt, header, previewPages);
+          if (requestId !== mainPdfPreviewRequestId) {
+            return;
+          }
+          const label = [record.partName || header.partName, record.serialNumber].filter(Boolean).join(" · ")
+            || (typeof formatHistoryDate === "function" ? formatHistoryDate(record.savedAt) : "");
+          previewStatus.className = "hint success";
+          previewStatus.textContent = t("Náhled odpovídá uloženému měření ({0}).", label);
+          return;
+        }
+        if (modalTitle) modalTitle.textContent = t("Náhled aktuálního PDF protokolu");
         const { header, rows } = readPdfPreviewData();
         await createPdf(rows, new Date(), header, previewPages);
         if (requestId !== mainPdfPreviewRequestId) {
@@ -879,6 +917,7 @@
         if (requestId !== mainPdfPreviewRequestId) {
           return;
         }
+        clearPdfPreview(previewPages);
         previewStatus.className = "hint error";
         previewStatus.textContent = t("Náhled se nepodařilo vytvořit: {0}", error.message);
       }

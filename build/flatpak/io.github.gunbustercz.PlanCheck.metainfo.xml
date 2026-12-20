@@ -106,6 +106,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="2.5.0" date="2026-12-20">
+      <description>
+        <p>Startup loading splash screen, 5 selectable color palettes in Appearance settings, language dropdown menu (CS/EN/DE), context-aware PDF preview (including SPC protocol preview), fixed CSV history export and update status check, improved prefix/suffix/wildcard Master DMC recognition, automatic first-issue and change dates on parts, taller brand header, refreshed icons, GitHub link in About, and streamlined part header &amp; PDF fields.</p>
+        <p xml:lang="cs">Úvodní načítací obrazovka při startu, 5 barevných palet v Nastavení → Vzhled, rozbalovací nabídka jazyků (CS/EN/DE), kontextový náhled PDF (včetně SPC protokolu), oprava exportu CSV a stavu aktualizací, vylepšené rozpoznání Master DMC (začátek, konec i zástupné znaky), automatické datum 1. vydání a změny u dílů, dominantní horní lišta, nové ikony, odkaz na GitHub a zjednodušená hlavička dílu i PDF.</p>
+        <p xml:lang="de">Startbildschirm beim Öffnen, 5 wählbare Farbpaletten unter Erscheinungsbild, Sprachauswahlmenü (CS/EN/DE), kontextabhängige PDF-Vorschau (inkl. SPC-Protokoll), reparierter CSV-Export und Update-Status, verbesserte Master-DMC-Erkennung (Anfang/Ende/Platzhalter), automatisches Erstausgabe- und Änderungsdatum bei Teilen, prominente Kopfzeile, neue Symbole, GitHub-Link und bereinigte Kopfdaten.</p>
+      </description>
+    </release>
     <release version="2.4.0" date="2026-12-20">
       <description>
         <p>Sample DMC code part auto-recognition in barcode scanner mode with manual override carry-over, and full German (DE) localization across the UI, manual, and installers.</p>

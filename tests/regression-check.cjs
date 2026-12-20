@@ -63,6 +63,10 @@ assert.ok(!html.includes("'unsafe-inline'"), "CSP nesmí používat 'unsafe-inli
 assert.match(html, /<link rel="stylesheet" href="styles\.css">/, "index.html musí načítat externí styles.css.");
 assert.ok(!html.includes("<style>"), "index.html nesmí obsahovat inline blok <style>.");
 assert.ok(pkg.build.files.includes("styles.css"), "styles.css musí být součástí balíku.");
+const splashHtml = readText(path.join(root, "splash.html"));
+assert.match(splashHtml, /http-equiv="Content-Security-Policy"/, "splash.html musí obsahovat CSP hlavičku.");
+assert.ok(!splashHtml.includes("'unsafe-inline'") && !splashHtml.includes("<style>"), "splash.html nesmí používat inline styly.");
+assert.ok(pkg.build.files.includes("splash.html") && pkg.build.files.includes("splash.css") && pkg.build.files.includes("splash.js"), "Soubory úvodní obrazovky (splash) musí být součástí balíku.");
 assert.equal(pkg.desktopName, "PlanCheck.desktop", "package.json musí definovat desktopName.");
 assert.equal(pkg.build.linux.syncDesktopName, true, "package.json musí mít linux.syncDesktopName: true.");
 assert.match(stylesCss, /\.settings-save-toast\.visible\s*\{[^}]*pointer-events:\s*auto/, "Viditelný Undo toast musí mít pointer-events: auto.");
