@@ -248,16 +248,20 @@
       if (!definition) {
         return;
       }
+      const card = statusElement.closest?.(".measurement");
       const passes = measurementPasses(definition, rawValue);
       if (passes === null) {
         statusElement.className = "tolerance-status";
         statusElement.textContent = "";
         statusElement.removeAttribute("aria-label");
+        card?.classList.remove("is-pass", "is-fail");
         return;
       }
       statusElement.className = `tolerance-status ${passes ? "pass" : "fail"}`;
-      statusElement.textContent = passes ? "OK" : "NOK";
+      statusElement.textContent = passes ? "✓ OK" : "✕ NOK";
       statusElement.removeAttribute("aria-label");
+      card?.classList.toggle("is-pass", passes === true);
+      card?.classList.toggle("is-fail", passes === false);
     }
 
     function formatTimestamp(date) {

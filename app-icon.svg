@@ -1,13 +1,82 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="bg" x1="34" y1="20" x2="222" y2="236" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#55a5ea"/>
-      <stop offset="1" stop-color="#173f70"/>
+    <linearGradient id="board-body" x1="40" y1="24" x2="200" y2="224" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4e6987"/>
+      <stop offset="1" stop-color="#334860"/>
     </linearGradient>
+    <linearGradient id="board-inner" x1="48" y1="32" x2="192" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#455f7d"/>
+      <stop offset="1" stop-color="#2e4157"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="56" y1="74" x2="204" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6f9fc"/>
+      <stop offset="0.55" stop-color="#dce4ee"/>
+      <stop offset="1" stop-color="#bcc8d6"/>
+    </linearGradient>
+    <linearGradient id="steel-jaw" x1="68" y1="86" x2="112" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#edf2f7"/>
+      <stop offset="1" stop-color="#b4c2d1"/>
+    </linearGradient>
+    <linearGradient id="badge-green" x1="154" y1="142" x2="218" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#33d17a"/>
+      <stop offset="1" stop-color="#26a269"/>
+    </linearGradient>
+    <filter id="drop" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f1a26" flood-opacity="0.32"/>
+    </filter>
+    <clipPath id="board-clip">
+      <rect x="44" y="28" width="154" height="190" rx="18"/>
+    </clipPath>
   </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <circle cx="128" cy="128" r="82" fill="#f7fbff"/>
-  <path d="M82 132l30 30 64-68" fill="none" stroke="#3478bd" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="190" cy="62" r="18" fill="#26a269"/>
-  <path d="M181 62l6 6 12-14" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- GNOME subtle bottom 3D extrusion edge of inspection board -->
+  <rect x="34" y="28" width="174" height="206" rx="24" fill="#202e3e"/>
+  <!-- Main blueprint board -->
+  <rect x="34" y="20" width="174" height="204" rx="24" fill="url(#board-body)"/>
+  <!-- Top crisp rim highlight -->
+  <rect x="35" y="21" width="172" height="202" rx="23" fill="none" stroke="#6f8cab" stroke-opacity="0.45" stroke-width="2"/>
+  <!-- Inner recessed blueprint surface -->
+  <rect x="44" y="30" width="154" height="184" rx="16" fill="url(#board-inner)" stroke="#243447" stroke-width="2"/>
+
+  <!-- Precision technical blueprint grid -->
+  <g clip-path="url(#board-clip)" stroke="#7c98b6" stroke-opacity="0.22" stroke-width="1.5">
+    <path d="M82 30v184M121 30v184M160 30v184"/>
+    <path d="M44 68h154M44 107h154M44 146h154M44 185h154"/>
+  </g>
+
+  <!-- Dimension witness lines below caliper jaws -->
+  <g stroke="#9bb4ce" stroke-opacity="0.72" stroke-width="2.5" stroke-linecap="round">
+    <path d="M82 152v14M106 152v14M74 159h40"/>
+  </g>
+
+  <!-- Precision vernier caliper across blueprint -->
+  <g filter="url(#drop)">
+    <!-- Fixed jaw (left) -->
+    <path d="M62 82 L68 62 L76 62 L76 82 L82 82 L82 146 L70 146 L62 126 Z" fill="url(#steel-jaw)"/>
+    <!-- Main ruler beam -->
+    <rect x="62" y="88" width="136" height="22" rx="3" fill="url(#steel)"/>
+    <!-- Sliding vernier carriage + movable jaw -->
+    <path d="M98 82 L104 64 L112 64 L112 82 L128 82 L128 114 L112 114 L106 146 L96 146 L96 114 L92 114 L92 82 Z" fill="url(#steel)"/>
+    <!-- Carriage recessed window & top locking screw -->
+    <rect x="98" y="92" width="24" height="14" rx="2" fill="#3a516b" fill-opacity="0.28"/>
+    <rect x="106" y="74" width="10" height="8" rx="2" fill="#9fb0c2"/>
+    <rect x="104" y="71" width="14" height="4" rx="1.5" fill="#dce4ee"/>
+    <!-- Beam dark edge & engraved tick marks -->
+    <line x1="62" y1="110" x2="198" y2="110" stroke="#7d90a5" stroke-width="2"/>
+    <g stroke="#3c5066" stroke-width="2" stroke-linecap="round">
+      <path d="M134 90v9M141 90v6M148 90v9M155 90v6M162 90v9M169 90v6M176 90v9M183 90v6M190 90v9"/>
+    </g>
+    <!-- Carriage tick marks -->
+    <g stroke="#3c5066" stroke-width="1.8" stroke-linecap="round">
+      <path d="M101 101v5M106 101v5M111 101v5M116 101v5"/>
+    </g>
+  </g>
+
+  <!-- Embossed GNOME Adwaita green checkmark badge (bottom-right) -->
+  <g filter="url(#drop)">
+    <circle cx="184" cy="184" r="46" fill="#1b7a4e"/>
+    <circle cx="184" cy="179" r="46" fill="url(#badge-green)"/>
+    <circle cx="184" cy="179" r="45" fill="none" stroke="#8ff0a4" stroke-opacity="0.4" stroke-width="2"/>
+    <path d="M162 180l15 15 30-32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

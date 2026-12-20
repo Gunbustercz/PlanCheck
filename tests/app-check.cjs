@@ -100,10 +100,10 @@ assert.match(html, /function wrapCanvasText/, "PDF generátor musí mít zalamov
 assert.match(html, /context\.imageSmoothingQuality = "high"/, "PDF musí používat kvalitní vykreslování.");
 assert.match(main, /electron-updater/, "Electron musí obsahovat infrastrukturu aktualizací.");
 assert.match(html, /PlanCheck/, "Aplikace musí používat nový název PlanCheck.");
-const appHeader = html.match(/<header class="report-heading">([\s\S]*?)<\/header>/)?.[1];
+const appHeader = html.match(/<header class="app-topbar">([\s\S]*?)<\/header>/)?.[1];
 assert.ok(appHeader, "Aplikace musí mít hlavní hlavičku.");
 assert.doesNotMatch(appHeader, /Zkušební plán|Prüfplan/, "Hlavní hlavička nesmí zobrazovat název zkušebního plánu.");
-assert.match(appHeader, /class="hero-graphic"/, "Hlavní hlavička musí obsahovat ilustrační grafiku.");
+assert.match(appHeader, /class="company-logo"/, "Hlavní hlavička musí obsahovat logo aplikace.");
 assert.match(html, /about-license/, "Licence musí být dostupná v záložce O aplikaci.");
 const kofiLink = html.match(/<a id="support-ko-fi"([^>]+)>/);
 assert.ok(kofiLink, "V záložce O aplikaci musí být odkaz na podporu přes Ko-fi.");

@@ -116,10 +116,17 @@
 <body>
   <div class="banner">
     <div class="brand">
-      <div class="brand-mark">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#245c91" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M7.5 12.5l3 3 6-7"/>
+      <div class="brand-mark" style="background: transparent; width: 44px; height: 44px;">
+        <svg width="44" height="44" viewBox="0 0 256 256">
+          <rect x="34" y="28" width="174" height="206" rx="24" fill="#202e3e"/>
+          <rect x="34" y="20" width="174" height="204" rx="24" fill="#415a77"/>
+          <rect x="44" y="30" width="154" height="184" rx="16" fill="#354b65" stroke="#243447" stroke-width="2"/>
+          <path d="M62 82 L68 62 L76 62 L76 82 L82 82 L82 146 L70 146 L62 126 Z" fill="#dce4ee"/>
+          <rect x="62" y="88" width="136" height="22" rx="3" fill="#eef3f8"/>
+          <path d="M98 82 L104 64 L112 64 L112 82 L128 82 L128 114 L112 114 L106 146 L96 146 L96 114 L92 114 L92 82 Z" fill="#dce4ee"/>
+          <circle cx="184" cy="184" r="46" fill="#1b7a4e"/>
+          <circle cx="184" cy="179" r="46" fill="#26a269"/>
+          <path d="M162 180l15 15 30-32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
       <div>
@@ -298,24 +305,45 @@
       const pageBottom = 1640;
       const pages = [];
 
-      // Logo shodné s hlavičkou aplikace: zaoblená dlaždice s kroužkem a zaškrtnutím.
+      // Logo shodné s novou ikonou aplikace: měřicí plán s posuvkou a zelenou fajfkou.
       const drawBrandLogo = (context, x, y, size) => {
         context.save();
-        context.fillStyle = "#dceafb";
+        const s = size / 256;
+        context.translate(x, y);
+        context.scale(s, s);
+        context.fillStyle = "#202e3e";
         context.beginPath();
-        context.roundRect(x, y, size, size, size / 3);
+        context.roundRect(34, 28, 174, 206, 24);
         context.fill();
-        const iconScale = (size * 25 / 42) / 24;
-        context.translate(x + size / 2 - 12 * iconScale, y + size / 2 - 12 * iconScale);
-        context.scale(iconScale, iconScale);
-        context.strokeStyle = "#245c91";
-        context.lineWidth = 2;
+        context.fillStyle = "#415a77";
+        context.beginPath();
+        context.roundRect(34, 20, 174, 204, 24);
+        context.fill();
+        context.fillStyle = "#354b65";
+        context.beginPath();
+        context.roundRect(44, 30, 154, 184, 16);
+        context.fill();
+        context.fillStyle = "#dce4ee";
+        context.fill(new Path2D("M62 82 L68 62 L76 62 L76 82 L82 82 L82 146 L70 146 L62 126 Z"));
+        context.fillStyle = "#eef3f8";
+        context.beginPath();
+        context.roundRect(62, 88, 136, 22, 3);
+        context.fill();
+        context.fillStyle = "#dce4ee";
+        context.fill(new Path2D("M98 82 L104 64 L112 64 L112 82 L128 82 L128 114 L112 114 L106 146 L96 146 L96 114 L92 114 L92 82 Z"));
+        context.fillStyle = "#1b7a4e";
+        context.beginPath();
+        context.arc(184, 184, 46, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#26a269";
+        context.beginPath();
+        context.arc(184, 179, 46, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = "#ffffff";
+        context.lineWidth = 12;
         context.lineCap = "round";
         context.lineJoin = "round";
-        context.beginPath();
-        context.arc(12, 12, 9, 0, Math.PI * 2);
-        context.stroke();
-        context.stroke(new Path2D("M7.5 12.5l3 3 6-7"));
+        context.stroke(new Path2D("M162 180l15 15 30-32"));
         context.restore();
       };
 

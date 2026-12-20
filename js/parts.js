@@ -373,16 +373,25 @@
         const index = offset + 1;
         const row = document.createElement("section");
         row.className = "measurement";
+        const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+
+        const head = document.createElement("div");
+        head.className = "measurement-head";
         const title = document.createElement("h3");
         title.className = "measurement-title";
         title.textContent = `${characteristic.number} – ${characteristic.name}`;
+        head.append(title);
 
-        const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        if (!binary && (characteristic.lowerLimit || characteristic.upperLimit)) {
+          const tolPill = document.createElement("span");
+          tolPill.className = "measurement-tolerance-pill";
+          tolPill.textContent = `${characteristic.lowerLimit}–${characteristic.upperLimit}${characteristic.unit ? ` ${characteristic.unit}` : ""}`;
+          head.append(tolPill);
+        }
+
         const spec = document.createElement("p");
         spec.className = "measurement-spec";
-        spec.textContent = binary
-          ? t("Typ {0} · {1} · Třída {2}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class)
-          : t("Typ {0} · {1} · Třída {2} · Toleranční meze {3}–{4}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class, characteristic.lowerLimit, characteristic.upperLimit);
+        spec.textContent = t("Typ {0} · {1} · Třída {2}", displayCharacteristicType(characteristic.characteristicType), characteristic.measuredQuantity, characteristic.class);
 
         const valueField = document.createElement("div");
         valueField.className = "field";
@@ -392,24 +401,65 @@
         const valueInput = document.createElement(binary ? "select" : "input");
         valueInput.id = `value-${index}`;
         valueInput.name = `value-${index}`;
+        const toleranceStatus = document.createElement("p");
+        toleranceStatus.className = "tolerance-status";
+        toleranceStatus.id = `tolerance-status-${index}`;
+        toleranceStatus.setAttribute("aria-live", "polite");
+
         if (binary) {
+          valueInput.className = "sr-only-select";
           for (const [value, label] of [["", t("Vyberte výsledek")], ["0", "OK"], ["1", "NOK"]]) {
             const option = document.createElement("option");
             option.value = value;
             option.textContent = label;
             valueInput.append(option);
           }
+          const choiceGroup = document.createElement("div");
+          choiceGroup.className = "binary-choice-group";
+          choiceGroup.setAttribute("role", "group");
+          choiceGroup.setAttribute("aria-label", `${characteristic.number} – ${characteristic.name}`);
+          const okButton = document.createElement("button");
+          okButton.type = "button";
+          okButton.className = "binary-choice-btn binary-choice-ok";
+          okButton.dataset.binaryValue = "0";
+          okButton.setAttribute("aria-pressed", "false");
+          okButton.textContent = "✓ OK";
+          const nokButton = document.createElement("button");
+          nokButton.type = "button";
+          nokButton.className = "binary-choice-btn binary-choice-nok";
+          nokButton.dataset.binaryValue = "1";
+          nokButton.setAttribute("aria-pressed", "false");
+          nokButton.textContent = "✕ NOK";
+
+          const syncBinaryButtons = () => {
+            okButton.setAttribute("aria-pressed", String(valueInput.value === "0"));
+            nokButton.setAttribute("aria-pressed", String(valueInput.value === "1"));
+          };
+          for (const btn of [okButton, nokButton]) {
+            btn.addEventListener("click", () => {
+              const targetVal = btn.dataset.binaryValue;
+              valueInput.value = valueInput.value === targetVal ? "" : targetVal;
+              syncBinaryButtons();
+              valueInput.dispatchEvent(new Event("input", { bubbles: true }));
+              valueInput.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+          }
+          valueInput.addEventListener("input", syncBinaryButtons);
+          valueInput.addEventListener("change", syncBinaryButtons);
+          choiceGroup.append(okButton, nokButton);
+          valueInput.required = true;
+          valueField.append(valueLabel, valueInput, choiceGroup);
+          toleranceStatus.hidden = true;
         } else {
           valueInput.inputMode = measurementPage?.dataset?.touchMode === "on" ? "none" : "decimal";
           valueInput.autocomplete = "off";
+          valueInput.required = true;
+          const inputRow = document.createElement("div");
+          inputRow.className = "measurement-input-row";
+          inputRow.append(valueInput, toleranceStatus);
+          valueField.append(valueLabel, inputRow);
         }
-        valueInput.required = true;
-        valueField.append(valueLabel, valueInput);
 
-        const toleranceStatus = document.createElement("p");
-        toleranceStatus.className = "tolerance-status";
-        toleranceStatus.id = `tolerance-status-${index}`;
-        toleranceStatus.setAttribute("aria-live", "polite");
         valueInput.addEventListener("input", () => updateToleranceStatus(index, valueInput.value, toleranceStatus));
         if (!binary) valueInput.addEventListener("keydown", (event) => {
           if (event.key !== "Enter") {
@@ -423,7 +473,10 @@
           }
         });
 
-        row.append(title, spec, valueField, toleranceStatus);
+        row.append(head, spec, valueField);
+        if (binary) {
+          row.append(toleranceStatus);
+        }
         measurements.append(row);
       }
       renderOperatorOptions(part.header.operator || "");
