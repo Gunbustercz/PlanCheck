@@ -533,43 +533,10 @@
     }
 
     function computeSpcMetrics(values, lower, upper) {
-      const n = values.length;
-      if (n === 0) {
+      if (!values.length) {
         return null;
       }
-      let min = Infinity;
-      let max = -Infinity;
-      let sum = 0;
-      for (const value of values) {
-        if (value < min) min = value;
-        if (value > max) max = value;
-        sum += value;
-      }
-      const average = sum / n;
-      let stdDev = null;
-      let cp = null;
-      let cpk = null;
-      if (n >= 2) {
-        let sumSq = 0;
-        for (const value of values) {
-          const diff = value - average;
-          sumSq += diff * diff;
-        }
-        stdDev = Math.sqrt(sumSq / (n - 1));
-        if (stdDev > 0) {
-          const hasLower = Number.isFinite(lower);
-          const hasUpper = Number.isFinite(upper);
-          if (hasLower && hasUpper && upper > lower) {
-            cp = (upper - lower) / (6 * stdDev);
-            cpk = Math.min((upper - average) / (3 * stdDev), (average - lower) / (3 * stdDev));
-          } else if (hasUpper) {
-            cpk = (upper - average) / (3 * stdDev);
-          } else if (hasLower) {
-            cpk = (average - lower) / (3 * stdDev);
-          }
-        }
-      }
-      return { n, min, max, average, stdDev, cp, cpk };
+      return PlanCheckCore.computeSpcMetrics(values, lower, upper);
     }
 
     async function renderAnalysis() {

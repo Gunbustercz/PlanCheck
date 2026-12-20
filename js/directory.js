@@ -202,13 +202,20 @@
     }
 
     function formatDfqDecimal(value) {
-      const normalized = String(value).trim().replace(",", ".");
-      const number = Number(normalized);
-      if (!Number.isFinite(number) || Math.abs(number) >= 1e15) {
+      const formatted = typeof PlanCheckCore !== "undefined"
+        ? PlanCheckCore.formatDfqDecimalCore(value)
+        : (() => {
+            const text = String(value ?? "").trim();
+            if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(text)) return null;
+            const number = Number(text.replace(",", "."));
+            if (!Number.isFinite(number) || Math.abs(number) >= 1e15) return null;
+            const fixed = number.toFixed(3);
+            return fixed === "-0.000" ? "0.000" : fixed;
+          })();
+      if (formatted === null) {
         throw new Error(t("Neplatná číselná hodnota: {0}", value));
       }
-      const formatted = number.toFixed(3);
-      return formatted === "-0.000" ? "0.000" : formatted;
+      return formatted;
     }
 
     function measurementPasses(definition, rawValue) {

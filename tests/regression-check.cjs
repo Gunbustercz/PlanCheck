@@ -129,7 +129,8 @@ assert.match(manualEn, new RegExp(`Version\\s+${version.replace(/\./g, "\\.")}`)
 
 // 5. SPC metrics (s, Cp, Cpk)
 {
-  const computeSpcMetrics = vm.runInNewContext(`(${extractFunction(historyJs, "computeSpcMetrics")})`, {});
+  const PlanCheckCore = require(path.join(root, "js", "core.js"));
+  const computeSpcMetrics = vm.runInNewContext(`(${extractFunction(historyJs, "computeSpcMetrics")})`, { PlanCheckCore });
   const metrics = computeSpcMetrics([10.0, 10.2, 9.8, 10.1, 9.9], 9.0, 11.0);
   assert.equal(metrics.n, 5);
   assert.equal(metrics.min, 9.8);
