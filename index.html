@@ -172,6 +172,7 @@
       <p class="intro" data-i18n="intro">Vyberte díl, doplňte údaje měření a zadejte naměřené hodnoty.</p>
       <div class="measurement-display-options">
         <button id="toggle-touch-mode" class="secondary" type="button" aria-pressed="false">Dotykový režim <span>Vypnuto</span></button>
+        <button id="toggle-scanner-mode" class="secondary" type="button" aria-pressed="false">Režim čtečky kódů <span>Vypnuto</span></button>
       </div>
       <p id="touch-mode-status" class="hint error" role="status" aria-live="polite" hidden></p>
       <form id="measurement-form" novalidate>
@@ -233,7 +234,10 @@
     </section>
 
     <section id="settings-page" hidden>
-      <h1>Nastavení</h1>
+      <div class="settings-page-header">
+        <h1>Nastavení</h1>
+        <button id="lock-settings" class="secondary" type="button" hidden>Zamknout nastavení</button>
+      </div>
       <div id="settings-save-toast" class="settings-save-toast" role="status" aria-live="polite">
         <span id="settings-save-toast-message"></span>
         <button id="settings-save-toast-undo" type="button" hidden>Vrátit zpět</button>
@@ -435,6 +439,29 @@
           <input id="settings-backup-file" type="file" accept="application/json,.json" hidden>
         </div>
         <p id="backup-status" class="hint" role="status" aria-live="polite"></p>
+        <section id="pin-lock-section" class="header-section">
+          <h3>Zámek nastavení (PIN)</h3>
+          <p id="pin-lock-description" class="hint">Volitelný PIN (4–12 číslic) chrání Nastavení před nechtěnými úpravami ze strany obsluhy. Ukládá se pouze lokálně jako SHA-256 otisk a není součástí zálohy.</p>
+          <div class="header-grid">
+            <div id="pin-current-field" class="field" hidden>
+              <label for="pin-current-input">Současný PIN</label>
+              <input id="pin-current-input" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="pin-new-input">Nový PIN (4–12 číslic)</label>
+              <input id="pin-new-input" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="pin-confirm-input">Potvrzení PINu</label>
+              <input id="pin-confirm-input" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
+            </div>
+          </div>
+          <div class="settings-toolbar">
+            <button id="save-pin-lock" type="button">Nastavit PIN</button>
+            <button id="remove-pin-lock" class="danger" type="button" hidden>Zrušit PIN</button>
+          </div>
+          <p id="pin-lock-status" class="hint" role="status" aria-live="polite"></p>
+        </section>
       </section>
       <section id="pdf-panel" class="settings-panel" hidden>
         <h2>Nastavení souboru PDF</h2>
@@ -571,7 +598,29 @@
     </div>
   </section>
 
+  <section id="pin-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title" hidden>
+    <div class="preview-dialog update-dialog">
+      <div class="preview-dialog-header">
+        <h2 id="pin-modal-title">Odemknout nastavení</h2>
+        <button id="close-pin-modal" class="secondary" type="button">Zavřít</button>
+      </div>
+      <form id="pin-unlock-form" class="update-body" novalidate>
+        <p class="hint">Zadejte PIN pro přístup do sekce Nastavení.</p>
+        <div class="field">
+          <label for="pin-unlock-input">PIN</label>
+          <input id="pin-unlock-input" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required>
+        </div>
+        <p id="pin-unlock-status" class="hint error" role="status" aria-live="polite"></p>
+        <div class="settings-toolbar">
+          <button type="submit">Odemknout</button>
+          <button id="cancel-pin-modal" class="secondary" type="button">Zrušit</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
     <script src="i18n.js"></script>
+    <script src="js/core.js"></script>
     <script src="js/boot.js"></script>
     <script src="js/utils.js"></script>
     <script src="js/settings-load.js"></script>

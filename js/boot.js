@@ -6,6 +6,7 @@
     window.electronAPI?.setLanguage?.(PlanCheckI18n.language);
 
     const LANGUAGE_DRAFT_KEY = "plancheck-language-draft";
+    let isSwitchingLanguage = false;
     {
       const english = PlanCheckI18n.language === "en";
       const button = document.querySelector("#toggle-language");
@@ -26,11 +27,13 @@
           page: activePage,
           settingsTab: activeSettingsTab,
           historyTab: activeHistoryTab,
+          settingsUnlocked: typeof settingsUnlocked === "boolean" ? settingsUnlocked : false,
           operator: document.querySelector("#operator").value,
           serialNumber: document.querySelector("#serial-number").value,
           values: [...document.querySelectorAll('#measurements [name^="value-"]')].map((input) => input.value)
         }));
         PlanCheckI18n.setLanguage(english ? "cs" : "en");
+        isSwitchingLanguage = true;
         window.location.reload();
       });
     }
@@ -39,10 +42,13 @@
       const stored = sessionStorage.getItem(LANGUAGE_DRAFT_KEY);
       sessionStorage.removeItem(LANGUAGE_DRAFT_KEY);
       if (!stored) {
-        return;
+        return false;
       }
       try {
         const draft = JSON.parse(stored);
+        if (draft.settingsUnlocked === true) {
+          settingsUnlocked = true;
+        }
         const operatorSelect = document.querySelector("#operator");
         if ([...operatorSelect.options].some((option) => option.value === draft.operator)) {
           operatorSelect.value = draft.operator;
@@ -61,8 +67,10 @@
             document.querySelector(`[data-history-tab="${draft.historyTab}"]`)?.click();
           }
         }
+        return true;
       } catch {
         // Poškozený koncept se ignoruje.
+        return false;
       }
     }
 
@@ -401,4 +409,349 @@
         updateKeypadVisibility();
       }
     });
+
+    const SCANNER_MODE_STORAGE_KEY = "plancheck-scanner-mode";
+    const scannerModeButton = document.querySelector("#toggle-scanner-mode");
+
+    function isScannerModeEnabled() {
+      return measurementPage.dataset.scannerMode === "on";
+    }
+
+    function setScannerMode(enabled, persist = true) {
+      if (persist) {
+        try {
+          localStorage.setItem(SCANNER_MODE_STORAGE_KEY, enabled ? "on" : "off");
+        } catch {
+          // Ignorujeme nedostupné úložiště.
+        }
+      }
+      measurementPage.dataset.scannerMode = enabled ? "on" : "off";
+      if (scannerModeButton) {
+        scannerModeButton.setAttribute("aria-pressed", String(enabled));
+        const span = scannerModeButton.querySelector("span");
+        if (span) {
+          span.textContent = enabled ? t("Zapnuto") : t("Vypnuto");
+        }
+      }
+    }
+
+    setScannerMode(localStorage.getItem(SCANNER_MODE_STORAGE_KEY) === "on", false);
+    scannerModeButton?.addEventListener("click", () => setScannerMode(!isScannerModeEnabled()));
+
+    const MEASUREMENT_DRAFTS_STORAGE_KEY = "plancheck-measurement-drafts";
+
+    function readMeasurementDrafts() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(MEASUREMENT_DRAFTS_STORAGE_KEY) || "{}");
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function writeMeasurementDrafts(drafts) {
+      try {
+        if (Object.keys(drafts).length === 0) {
+          localStorage.removeItem(MEASUREMENT_DRAFTS_STORAGE_KEY);
+        } else {
+          localStorage.setItem(MEASUREMENT_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
+        }
+      } catch {
+        // Ignorujeme nedostupné nebo plné úložiště.
+      }
+    }
+
+    function hasUnsavedMeasurementData() {
+      const serial = (form.elements.serialNumber?.value || "").trim();
+      const valueInputs = [...measurements.querySelectorAll('[name^="value-"]')];
+      return Boolean(serial) || valueInputs.some((input) => String(input.value || "").trim() !== "");
+    }
+
+    function saveMeasurementDraft(partId) {
+      if (!partId) {
+        return;
+      }
+      const serialNumber = form.elements.serialNumber?.value || "";
+      const operatorValue = form.elements.operator?.value || "";
+      const values = [...measurements.querySelectorAll('[name^="value-"]')].map((input) => input.value);
+      const hasData = serialNumber.trim() !== "" || values.some((value) => String(value).trim() !== "");
+      const drafts = readMeasurementDrafts();
+      if (!hasData) {
+        if (Object.hasOwn(drafts, partId)) {
+          delete drafts[partId];
+          writeMeasurementDrafts(drafts);
+        }
+        return;
+      }
+      drafts[partId] = {
+        operator: operatorValue,
+        serialNumber,
+        values,
+        savedAt: new Date().toISOString()
+      };
+      writeMeasurementDrafts(drafts);
+    }
+
+    function clearMeasurementDraft(partId) {
+      if (!partId) {
+        return;
+      }
+      const drafts = readMeasurementDrafts();
+      if (Object.hasOwn(drafts, partId)) {
+        delete drafts[partId];
+        writeMeasurementDrafts(drafts);
+      }
+    }
+
+    function restoreMeasurementDraft(partId) {
+      if (!partId) {
+        return false;
+      }
+      const drafts = readMeasurementDrafts();
+      const draft = drafts[partId];
+      if (!draft || typeof draft !== "object") {
+        return false;
+      }
+      const operatorSelect = document.querySelector("#operator");
+      if (draft.operator && [...operatorSelect.options].some((option) => option.value === draft.operator)) {
+        operatorSelect.value = draft.operator;
+      }
+      if (form.elements.serialNumber) {
+        form.elements.serialNumber.value = typeof draft.serialNumber === "string" ? draft.serialNumber : "";
+      }
+      const inputs = [...measurements.querySelectorAll('[name^="value-"]')];
+      let restoredAnyValue = Boolean(form.elements.serialNumber?.value?.trim());
+      inputs.forEach((input, index) => {
+        const val = Array.isArray(draft.values) ? (draft.values[index] ?? "") : "";
+        input.value = val;
+        if (String(val).trim() !== "") {
+          restoredAnyValue = true;
+        }
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      if (restoredAnyValue && status) {
+        status.className = "hint";
+        status.textContent = t("Obnoven rozpracovaný koncept měření.");
+      }
+      return restoredAnyValue;
+    }
+
+    window.addEventListener("beforeunload", (event) => {
+      if (isSwitchingLanguage) {
+        return;
+      }
+      if (typeof selectedPartId !== "undefined" && selectedPartId) {
+        saveMeasurementDraft(selectedPartId);
+      }
+      if (hasUnsavedMeasurementData()) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    });
+
+    const SETTINGS_PIN_STORAGE_KEY = "plancheck-settings-pin";
+    let settingsUnlocked = false;
+    let pendingPinCallback = null;
+    const pinModal = document.querySelector("#pin-modal");
+    const pinUnlockForm = document.querySelector("#pin-unlock-form");
+    const pinUnlockInput = document.querySelector("#pin-unlock-input");
+    const pinUnlockStatus = document.querySelector("#pin-unlock-status");
+    const lockSettingsButton = document.querySelector("#lock-settings");
+
+    function loadSettingsPinRecord() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SETTINGS_PIN_STORAGE_KEY) || "null");
+        if (parsed && typeof parsed.salt === "string" && typeof parsed.hash === "string") {
+          return parsed;
+        }
+      } catch {
+        // Ignorujeme poškozený záznam PINu.
+      }
+      return null;
+    }
+
+    function isSettingsPinConfigured() {
+      return Boolean(loadSettingsPinRecord());
+    }
+
+    function updatePinLockUi() {
+      const configured = isSettingsPinConfigured();
+      if (lockSettingsButton) {
+        lockSettingsButton.hidden = !configured;
+      }
+      const currentField = document.querySelector("#pin-current-field");
+      const removeButton = document.querySelector("#remove-pin-lock");
+      const saveButton = document.querySelector("#save-pin-lock");
+      if (currentField) currentField.hidden = !configured;
+      if (removeButton) removeButton.hidden = !configured;
+      if (saveButton) saveButton.textContent = configured ? t("Změnit PIN") : t("Nastavit PIN");
+    }
+
+    function requestSettingsUnlock(onSuccess) {
+      pendingPinCallback = onSuccess;
+      if (pinUnlockInput) pinUnlockInput.value = "";
+      if (pinUnlockStatus) pinUnlockStatus.textContent = "";
+      openAppModal(pinModal, pinUnlockInput);
+    }
+
+    function closePinModal() {
+      pendingPinCallback = null;
+      if (pinUnlockInput) pinUnlockInput.value = "";
+      if (pinUnlockStatus) pinUnlockStatus.textContent = "";
+      closeAppModal(pinModal);
+    }
+
+    document.querySelector("#close-pin-modal")?.addEventListener("click", closePinModal);
+    document.querySelector("#cancel-pin-modal")?.addEventListener("click", closePinModal);
+
+    pinUnlockForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (pinUnlockStatus) pinUnlockStatus.textContent = "";
+      const record = loadSettingsPinRecord();
+      if (!record) {
+        settingsUnlocked = true;
+        const cb = pendingPinCallback;
+        closePinModal();
+        cb?.();
+        return;
+      }
+      const pin = (pinUnlockInput?.value || "").trim();
+      try {
+        const ok = await PlanCheckCore.verifyPinRecord(pin, record);
+        if (!ok) {
+          if (pinUnlockStatus) pinUnlockStatus.textContent = t("Nesprávný PIN.");
+          pinUnlockInput?.select();
+          return;
+        }
+        settingsUnlocked = true;
+        const cb = pendingPinCallback;
+        closePinModal();
+        cb?.();
+      } catch (error) {
+        if (pinUnlockStatus) pinUnlockStatus.textContent = error.message;
+      }
+    });
+
+    lockSettingsButton?.addEventListener("click", () => {
+      settingsUnlocked = false;
+      if (typeof setPage === "function") {
+        setPage("measurement");
+      }
+      showSettingsSaveToast(t("Nastavení bylo zamčeno."));
+    });
+
+    document.querySelector("#save-pin-lock")?.addEventListener("click", async () => {
+      const statusEl = document.querySelector("#pin-lock-status");
+      const currentInput = document.querySelector("#pin-current-input");
+      const newInput = document.querySelector("#pin-new-input");
+      const confirmInput = document.querySelector("#pin-confirm-input");
+      if (statusEl) {
+        statusEl.className = "hint";
+        statusEl.textContent = "";
+      }
+      try {
+        const existing = loadSettingsPinRecord();
+        if (existing) {
+          const validCurrent = await PlanCheckCore.verifyPinRecord((currentInput?.value || "").trim(), existing);
+          if (!validCurrent) {
+            throw new Error(t("Současný PIN není správný."));
+          }
+        }
+        const nextPin = (newInput?.value || "").trim();
+        const confirmPin = (confirmInput?.value || "").trim();
+        if (!PlanCheckCore.validatePinFormat(nextPin)) {
+          throw new Error(t("PIN musí obsahovat 4 až 12 číslic."));
+        }
+        if (nextPin !== confirmPin) {
+          throw new Error(t("Nový PIN a potvrzení se neshodují."));
+        }
+        const salt = PlanCheckCore.generatePinSaltHex();
+        const hash = await PlanCheckCore.hashPinWithSalt(nextPin, salt);
+        localStorage.setItem(SETTINGS_PIN_STORAGE_KEY, JSON.stringify({ version: 1, salt, hash }));
+        settingsUnlocked = true;
+        if (currentInput) currentInput.value = "";
+        if (newInput) newInput.value = "";
+        if (confirmInput) confirmInput.value = "";
+        updatePinLockUi();
+        if (statusEl) {
+          statusEl.className = "hint success";
+          statusEl.textContent = existing ? t("PIN pro Nastavení byl změněn.") : t("PIN pro Nastavení byl nastaven.");
+        }
+        showSettingsSaveToast(existing ? t("PIN pro Nastavení byl změněn.") : t("PIN pro Nastavení byl nastaven."));
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = error.message;
+        }
+      }
+    });
+
+    document.querySelector("#remove-pin-lock")?.addEventListener("click", async () => {
+      const statusEl = document.querySelector("#pin-lock-status");
+      const currentInput = document.querySelector("#pin-current-input");
+      if (statusEl) {
+        statusEl.className = "hint";
+        statusEl.textContent = "";
+      }
+      try {
+        const existing = loadSettingsPinRecord();
+        if (!existing) {
+          return;
+        }
+        const validCurrent = await PlanCheckCore.verifyPinRecord((currentInput?.value || "").trim(), existing);
+        if (!validCurrent) {
+          throw new Error(t("Pro zrušení zadejte současný PIN."));
+        }
+        localStorage.removeItem(SETTINGS_PIN_STORAGE_KEY);
+        settingsUnlocked = false;
+        if (currentInput) currentInput.value = "";
+        const newInput = document.querySelector("#pin-new-input");
+        const confirmInput = document.querySelector("#pin-confirm-input");
+        if (newInput) newInput.value = "";
+        if (confirmInput) confirmInput.value = "";
+        updatePinLockUi();
+        if (statusEl) {
+          statusEl.className = "hint success";
+          statusEl.textContent = t("Zámek nastavení (PIN) byl zrušen.");
+        }
+        showSettingsSaveToast(t("Zámek nastavení (PIN) byl zrušen."));
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = error.message;
+        }
+      }
+    });
+
+    updatePinLockUi();
+
+    document.addEventListener("keydown", (event) => {
+      if (getOpenAppModals().length > 0 || document.querySelector("dialog[open]")) {
+        return;
+      }
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key === "Enter" && !measurementPage.hidden) {
+        event.preventDefault();
+        form.requestSubmit();
+        return;
+      }
+      if (mod && (event.key === "p" || event.key === "P")) {
+        event.preventDefault();
+        document.querySelector("#show-pdf-preview")?.click();
+        return;
+      }
+      if (event.altKey && !mod && !event.shiftKey) {
+        if (event.key === "1") {
+          event.preventDefault();
+          if (typeof setPage === "function") setPage("measurement");
+        } else if (event.key === "2") {
+          event.preventDefault();
+          if (typeof setPage === "function") setPage("history");
+        } else if (event.key === "3") {
+          event.preventDefault();
+          if (typeof setPage === "function") setPage("settings");
+        }
+      }
+    });
+
 

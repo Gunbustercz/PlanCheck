@@ -1333,10 +1333,15 @@ body[data-theme="dark"] .hero-graphic-caption { color: #b8d9f4; }
   .report-title h1 { font-size: 1.35rem; }
   .hero-graphic svg { transform: translateX(24px); }
 }
-.measurement-display-options { display: flex; justify-content: flex-end; margin: 0 0 16px; }
-#toggle-touch-mode { min-height: 48px; }
-#toggle-touch-mode[aria-pressed="true"] { background: #3478bd; color: #fff; }
-#toggle-touch-mode span { margin-left: 6px; font-weight: 500; }
+.measurement-display-options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 0 0 16px; }
+#toggle-touch-mode,
+#toggle-scanner-mode { min-height: 48px; }
+#toggle-touch-mode[aria-pressed="true"],
+#toggle-scanner-mode[aria-pressed="true"] { background: #3478bd; color: #fff; }
+#toggle-touch-mode span,
+#toggle-scanner-mode span { margin-left: 6px; font-weight: 500; }
+.settings-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.settings-page-header h1 { margin: 0; }
 #measurement-page[data-touch-mode="on"] #measurement-form .measurements { grid-template-columns: 1fr; gap: 16px; }
 #measurement-page[data-touch-mode="on"] #measurement-form .measurement { min-height: 0; gap: 12px; padding: 20px; }
 #measurement-page[data-touch-mode="on"] #measurement-form .measurement > .field { grid-column: 1 / -1; }
