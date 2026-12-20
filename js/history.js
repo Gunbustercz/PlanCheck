@@ -220,22 +220,63 @@
 
     function renderHistoryList() {
       const list = document.querySelector("#history-measurement-list");
+      const summaryBar = document.querySelector("#history-summary-bar");
       const loadMoreButton = document.querySelector("#history-load-more");
       list.replaceChildren();
       const items = filteredHistoryItems();
+      if (summaryBar) {
+        summaryBar.replaceChildren();
+        const total = items.length;
+        const okCount = items.filter((item) => item.allOk).length;
+        const nokCount = total - okCount;
+        const passPct = total > 0 ? Math.round((okCount / total) * 100) : 0;
+        const pills = document.createElement("div");
+        pills.className = "history-summary-metrics";
+        for (const [label, val, cls] of [
+          [t("Celkem"), String(total), ""],
+          ["OK", String(okCount), "is-ok"],
+          ["NOK", String(nokCount), nokCount > 0 ? "is-nok" : ""],
+          [t("Úspěšnost"), total > 0 ? `${passPct} %` : "—", total > 0 ? (nokCount === 0 ? "is-ok" : (passPct < 80 ? "is-nok" : "is-warn")) : ""]
+        ]) {
+          const itemEl = document.createElement("div");
+          itemEl.className = `history-summary-item${cls ? ` ${cls}` : ""}`;
+          const l = document.createElement("span");
+          l.textContent = label;
+          const v = document.createElement("strong");
+          v.textContent = val;
+          itemEl.append(l, v);
+          pills.append(itemEl);
+        }
+        const barTrack = document.createElement("div");
+        barTrack.className = "history-ratio-track";
+        const barFill = document.createElement("div");
+        barFill.className = "history-ratio-fill";
+        barFill.style.width = `${passPct}%`;
+        barTrack.append(barFill);
+        summaryBar.append(pills, barTrack);
+      }
       if (items.length === 0) {
         const empty = document.createElement("p");
-        empty.className = "hint";
+        empty.className = "hint history-empty";
         empty.textContent = t("Žádná uložená měření pro vybraný filtr.");
         list.append(empty);
         if (loadMoreButton) loadMoreButton.hidden = true;
         return;
       }
+      const headRow = document.createElement("div");
+      headRow.className = "history-table-head";
+      headRow.setAttribute("aria-hidden", "true");
+      for (const colLabel of [t("Datum a čas"), t("Díl"), t("Sériové číslo"), t("Obsluha"), t("Výsledek")]) {
+        const cell = document.createElement("span");
+        cell.textContent = colLabel;
+        headRow.append(cell);
+      }
+      list.append(headRow);
       const visible = items.slice(0, historyVisibleLimit);
       const fragment = document.createDocumentFragment();
       for (const item of visible) {
         const wrapper = document.createElement("div");
-        wrapper.className = "history-item-wrap";
+        wrapper.className = `history-item-wrap${item.allOk ? "" : " is-nok"}`;
         wrapper.setAttribute("role", "listitem");
         const button = document.createElement("button");
         button.type = "button";
@@ -243,16 +284,26 @@
         const date = document.createElement("span");
         date.className = "history-item-date";
         date.textContent = formatHistoryDate(item.savedAt);
+        const partName = document.createElement("span");
+        partName.className = "history-item-part";
+        partName.textContent = item.partName || "—";
         const serial = document.createElement("span");
         serial.className = "history-item-serial";
         serial.textContent = item.serialNumber || "—";
         const operator = document.createElement("span");
         operator.className = "history-item-operator";
         operator.textContent = item.operator || "—";
+        const resultWrap = document.createElement("span");
+        resultWrap.className = "history-item-result";
         const badge = document.createElement("span");
         badge.className = `history-badge ${item.allOk ? "ok" : "nok"}`;
         badge.textContent = item.allOk ? "OK" : "NOK";
-        button.append(date, serial, operator, badge);
+        const chevron = document.createElement("span");
+        chevron.className = "history-item-chevron";
+        chevron.setAttribute("aria-hidden", "true");
+        chevron.textContent = "›";
+        resultWrap.append(badge, chevron);
+        button.append(date, partName, serial, operator, resultWrap);
         button.addEventListener("click", () => openMeasurementDetail(item));
         wrapper.append(button);
         fragment.append(wrapper);
@@ -632,37 +683,123 @@
         upper: toNumberOrNull(characteristic.upperLimit),
         nominal: toNumberOrNull(characteristic.nominalValue)
       };
-      const renderStatTiles = (tiles) => {
-        stats.replaceChildren();
-        for (const tile of tiles) {
-          const card = document.createElement("div");
-          card.className = `spc-kpi${tile.tone ? ` is-${tile.tone}` : ""}`;
-          const label = document.createElement("span");
-          label.className = "spc-kpi-label";
-          label.textContent = tile.label;
-          const value = document.createElement("strong");
-          value.className = "spc-kpi-value";
-          value.textContent = tile.value;
-          card.append(label, value);
-          stats.append(card);
+      const chartTitleEl = document.querySelector("#analysis-chart-title");
+      const chartSubEl = document.querySelector("#analysis-chart-subtitle");
+      const chartLegendEl = document.querySelector("#analysis-chart-legend");
+      if (chartTitleEl) {
+        chartTitleEl.textContent = [characteristic.number, characteristic.name].filter(Boolean).join(" – ") || t("Průběh měření");
+      }
+      if (chartSubEl) {
+        chartSubEl.textContent = part.name || "";
+      }
+      const renderLegend = (itemsList) => {
+        if (!chartLegendEl) return;
+        chartLegendEl.replaceChildren();
+        for (const [cls, label] of itemsList) {
+          const item = document.createElement("span");
+          item.className = `spc-legend-item ${cls}`;
+          item.textContent = label;
+          chartLegendEl.append(item);
         }
       };
+
+      const renderSummaryCard = ({ title, headerBadge, headerTone, bigMetrics, progress, rows }) => {
+        const card = document.createElement("div");
+        card.className = "spc-stat-card";
+        const head = document.createElement("div");
+        head.className = "spc-stat-card-head";
+        const h = document.createElement("span");
+        h.className = "spc-stat-card-title";
+        h.textContent = title;
+        head.append(h);
+        if (headerBadge) {
+          const b = document.createElement("span");
+          b.className = `spc-status-pill${headerTone ? ` is-${headerTone}` : ""}`;
+          b.textContent = headerBadge;
+          head.append(b);
+        }
+        card.append(head);
+        if (bigMetrics && bigMetrics.length) {
+          const grid = document.createElement("div");
+          grid.className = "spc-cap-pair";
+          for (const m of bigMetrics) {
+            const box = document.createElement("div");
+            box.className = `spc-cap-box${m.tone ? ` is-${m.tone}` : ""}`;
+            const l = document.createElement("span");
+            l.textContent = m.label;
+            const v = document.createElement("strong");
+            v.textContent = m.value;
+            box.append(l, v);
+            grid.append(box);
+          }
+          card.append(grid);
+        }
+        if (progress) {
+          const pWrap = document.createElement("div");
+          pWrap.className = "spc-pass-block";
+          const pTop = document.createElement("div");
+          pTop.className = "spc-pass-top";
+          const pl = document.createElement("span");
+          pl.textContent = progress.label;
+          const pv = document.createElement("strong");
+          pv.textContent = progress.text;
+          pTop.append(pl, pv);
+          const track = document.createElement("div");
+          track.className = "history-ratio-track";
+          const fill = document.createElement("div");
+          fill.className = "history-ratio-fill";
+          fill.style.width = `${progress.pct}%`;
+          track.append(fill);
+          pWrap.append(pTop, track);
+          card.append(pWrap);
+        }
+        if (rows && rows.length) {
+          const dl = document.createElement("div");
+          dl.className = "spc-kv-list";
+          for (const [k, v] of rows) {
+            const row = document.createElement("div");
+            row.className = "spc-kv-row";
+            const key = document.createElement("span");
+            key.textContent = k;
+            const val = document.createElement("strong");
+            val.textContent = v;
+            row.append(key, val);
+            dl.append(row);
+          }
+          card.append(dl);
+        }
+        return card;
+      };
+
       if (binary) {
         const okCount = points.filter((point) => point.ok).length;
         const nokCount = points.length - okCount;
-        const rate = points.length ? `${Math.round((okCount / points.length) * 100)} %` : "—";
-        renderStatTiles([
-          { label: t("Měření"), value: String(points.length) },
-          { label: "OK", value: String(okCount), tone: okCount > 0 ? "ok" : "" },
-          { label: "NOK", value: String(nokCount), tone: nokCount > 0 ? "nok" : "" },
-          { label: t("Vyhovuje"), value: rate, tone: nokCount === 0 && points.length > 0 ? "ok" : "" }
+        const pct = points.length ? Math.round((okCount / points.length) * 100) : 0;
+        renderLegend([
+          ["is-line", t("Naměřeno")],
+          ["is-ok", "OK"],
+          ["is-nok", "NOK"]
         ]);
+        stats.replaceChildren(
+          renderSummaryCard({
+            title: t("Výsledek"),
+            headerBadge: points.length ? `${pct} %` : "—",
+            headerTone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : ""),
+            progress: { label: t("Vyhovuje"), text: `${okCount} / ${points.length}`, pct },
+            rows: [
+              [t("Počet měření"), String(points.length)],
+              ["OK", String(okCount)],
+              ["NOK", String(nokCount)]
+            ]
+          })
+        );
         status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
         lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics: null };
         drawAnalysisChart(canvas, characteristic, points, limits);
         return;
       }
       if (points.length === 0) {
+        renderLegend([]);
         status.textContent = t("Pro tuto charakteristiku nejsou žádné numerické hodnoty.");
         lastAnalysisRender = { partName: part.name, characteristic, points: [], limits, metrics: null };
         drawAnalysisChart(canvas, characteristic, [], limits);
@@ -671,27 +808,61 @@
       const values = points.map((point) => point.value);
       const metrics = computeSpcMetrics(values, limits.lower, limits.upper);
       const okCount = points.filter((point) => point.ok).length;
+      const pct = metrics.n ? Math.round((okCount / metrics.n) * 100) : 0;
       const unitSuffix = characteristic.unit ? ` ${characteristic.unit}` : "";
       const capTone = (val) => (val === null ? "" : (val >= 1.33 ? "ok" : (val < 1 ? "nok" : "warn")));
-      renderStatTiles([
-        { label: t("Měření"), value: String(metrics.n) },
-        { label: t("Vyhovuje"), value: `${okCount} / ${metrics.n}`, tone: okCount === metrics.n ? "ok" : "nok" },
-        { label: "Min", value: `${formatHistoryNumber(metrics.min)}${unitSuffix}` },
-        { label: "Max", value: `${formatHistoryNumber(metrics.max)}${unitSuffix}` },
-        { label: t("Průměr"), value: `${formatHistoryNumber(metrics.average)}${unitSuffix}` },
-        { label: "s", value: metrics.stdDev !== null ? formatHistoryNumber(Number(metrics.stdDev.toFixed(4))) : "—" },
-        { label: "Cp", value: metrics.cp !== null ? formatHistoryNumber(Number(metrics.cp.toFixed(2))) : "—", tone: capTone(metrics.cp) },
-        { label: "Cpk", value: metrics.cpk !== null ? formatHistoryNumber(Number(metrics.cpk.toFixed(2))) : "—", tone: capTone(metrics.cpk) }
-      ]);
+      const cpkStatus = metrics.cpk === null
+        ? { label: t("Málo dat"), tone: "" }
+        : (metrics.cpk >= 1.33
+          ? { label: t("Způsobilý"), tone: "ok" }
+          : (metrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" }));
+      const rangeVal = metrics.max - metrics.min;
+      const tolText = `${Number.isFinite(limits.lower) ? formatHistoryNumber(limits.lower) : "—"} – ${Number.isFinite(limits.upper) ? formatHistoryNumber(limits.upper) : "—"}${unitSuffix}`;
+
+      const legendItems = [
+        ["is-line", t("Naměřeno")],
+        ["is-limit", t("Meze")]
+      ];
+      if (Number.isFinite(metrics.average)) legendItems.push(["is-mean", t("Průměr (X̄)")]);
+      if (Number.isFinite(limits.nominal)) legendItems.push(["is-nominal", t("Nominál")]);
+      renderLegend(legendItems);
+
+      stats.replaceChildren(
+        renderSummaryCard({
+          title: t("Způsobilost procesu"),
+          headerBadge: cpkStatus.label,
+          headerTone: cpkStatus.tone,
+          bigMetrics: [
+            { label: "Cpk", value: metrics.cpk !== null ? formatHistoryNumber(Number(metrics.cpk.toFixed(2))) : "—", tone: capTone(metrics.cpk) },
+            { label: "Cp", value: metrics.cp !== null ? formatHistoryNumber(Number(metrics.cp.toFixed(2))) : "—", tone: capTone(metrics.cp) }
+          ],
+          progress: { label: t("Vyhovuje"), text: `${okCount} / ${metrics.n} (${pct} %)`, pct }
+        }),
+        renderSummaryCard({
+          title: t("Statistika hodnot"),
+          rows: [
+            [t("Počet měření"), String(metrics.n)],
+            [t("Průměr (X̄)"), `${formatHistoryNumber(Number(metrics.average.toFixed(4)))}${unitSuffix}`],
+            [t("Sm. odchylka (s)"), metrics.stdDev !== null ? formatHistoryNumber(Number(metrics.stdDev.toFixed(4))) : "—"],
+            [t("Minimum"), `${formatHistoryNumber(metrics.min)}${unitSuffix}`],
+            [t("Maximum"), `${formatHistoryNumber(metrics.max)}${unitSuffix}`],
+            [t("Rozpětí (R)"), `${formatHistoryNumber(Number(rangeVal.toFixed(4)))}${unitSuffix}`],
+            [t("Toleranční meze"), tolText]
+          ]
+        })
+      );
       status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
       lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics };
       drawAnalysisChart(canvas, characteristic, points, limits);
     }
 
-    function drawAnalysisChart(canvas, characteristic, points, limits, forceLight = false) {
+    let lastChartHitPoints = [];
+    let hoveredChartIndex = -1;
+
+    function drawAnalysisChart(canvas, characteristic, points, limits, forceLight = false, highlightIndex = -1) {
       const dpr = forceLight ? 2 : (window.devicePixelRatio || 1);
-      const width = forceLight ? 900 : (canvas.clientWidth || 900);
-      const height = 360;
+      const width = forceLight ? 900 : (canvas.clientWidth || 760);
+      const height = 380;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       if (!forceLight) {
@@ -706,25 +877,35 @@
       } else {
         ctx.clearRect(0, 0, width, height);
       }
-      const textColor = dark ? "#cbd6e0" : "#526170";
-      const axisColor = dark ? "#587087" : "#aebdca";
-      const okColor = dark ? "#77dda7" : "#176b3a";
-      const nokColor = dark ? "#ff9aa3" : "#a32121";
-      const bandColor = dark ? "rgba(52, 120, 189, 0.18)" : "rgba(18, 103, 165, 0.10)";
-      const gridColor = dark ? "rgba(255, 255, 255, 0.08)" : "rgba(23, 33, 43, 0.07)";
+      const textColor = dark ? "#9fb0c3" : "#526071";
+      const labelBoldColor = dark ? "#e2e8f0" : "#1e293b";
+      const axisColor = dark ? "rgba(148, 163, 184, 0.28)" : "rgba(30, 41, 59, 0.18)";
+      const lineColor = dark ? "#2dd4bf" : "#0f766e";
+      const areaTopColor = dark ? "rgba(45, 212, 191, 0.20)" : "rgba(15, 118, 110, 0.14)";
+      const areaBottomColor = dark ? "rgba(45, 212, 191, 0.00)" : "rgba(15, 118, 110, 0.00)";
+      const okColor = dark ? "#34d399" : "#15803d";
+      const nokColor = dark ? "#fb7185" : "#be123c";
+      const meanColor = dark ? "#f59e0b" : "#b45309";
+      const nominalColor = dark ? "#94a3b8" : "#475569";
+      const bandColor = dark ? "rgba(20, 184, 166, 0.11)" : "rgba(15, 118, 110, 0.075)";
+      const gridColor = dark ? "rgba(148, 163, 184, 0.10)" : "rgba(15, 23, 42, 0.065)";
+      const pointStroke = dark ? "#161e28" : "#ffffff";
+
+      if (!forceLight) {
+        lastChartHitPoints = [];
+      }
       if (!characteristic || points.length === 0) {
         ctx.fillStyle = textColor;
-        ctx.font = "14px system-ui, sans-serif";
+        ctx.font = "500 14px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(t("Žádná data k zobrazení."), width / 2, height / 2);
         return;
       }
-      const margin = { left: 64, right: 20, top: 18, bottom: 42 };
-      const plotWidth = width - margin.left - margin.right;
-      const plotHeight = height - margin.top - margin.bottom;
+      const margin = { left: 58, right: 56, top: 24, bottom: 44 };
+      const plotWidth = Math.max(120, width - margin.left - margin.right);
+      const plotHeight = Math.max(120, height - margin.top - margin.bottom);
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
-      // Pěkné hodnoty na ose Y: rozsah podle tolerance a naměřených hodnot,
-      // zaokrouhlený na "hezký" krok (1/2/2.5/5 × 10^n) tak, aby bylo cca 4–6 dílků.
+
       function niceCeil(value, step) {
         return Math.ceil(value / step - 1e-9) * step;
       }
@@ -747,9 +928,14 @@
         }
         return 10 * magnitude;
       }
+
       let yMin;
       let yMax;
       let yTicks;
+      const meanVal = !binary && points.length > 0
+        ? points.reduce((sum, p) => sum + p.value, 0) / points.length
+        : null;
+
       if (binary) {
         yMin = -0.2;
         yMax = 1.2;
@@ -761,16 +947,23 @@
           if (point.value < lo) lo = point.value;
           if (point.value > hi) hi = point.value;
         }
+        const allNonNegative = lo >= 0 && (!Number.isFinite(limits.lower) || limits.lower >= 0);
         if (hi - lo < 1e-9) {
           const pad = Math.max(0.5, Math.abs(lo) * 0.05);
           hi += pad;
           lo -= pad;
         }
-        const padding = (hi - lo) * 0.12;
+        const padding = (hi - lo) * 0.14;
         lo -= padding;
         hi += padding;
+        if (allNonNegative && lo < 0) {
+          lo = 0;
+        }
         const step = niceStep(hi - lo, 5);
         yMin = niceFloor(lo, step);
+        if (allNonNegative && yMin < 0) {
+          yMin = 0;
+        }
         yMax = niceCeil(hi, step);
         if (yMax - yMin < 1e-9) {
           yMax = yMin + step;
@@ -781,16 +974,27 @@
           yTicks.push(Number(value.toPrecision(12)));
         }
       }
-      const xAt = (index) => margin.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth);
+
+      const xPad = points.length <= 1 ? 0 : Math.min(20, plotWidth * 0.03);
+      const xAt = (index) => margin.left + (points.length === 1
+        ? plotWidth / 2
+        : xPad + (index / (points.length - 1)) * (plotWidth - xPad * 2));
       const yAt = (value) => margin.top + plotHeight - ((value - yMin) / (yMax - yMin)) * plotHeight;
+
+      // Tolerance band
       if (!binary && Number.isFinite(limits.lower) && Number.isFinite(limits.upper)) {
+        const yTop = yAt(limits.upper);
+        const yBot = yAt(limits.lower);
         ctx.fillStyle = bandColor;
-        ctx.fillRect(margin.left, yAt(limits.upper), plotWidth, Math.max(1, yAt(limits.lower) - yAt(limits.upper)));
+        ctx.fillRect(margin.left, yTop, plotWidth, Math.max(1, yBot - yTop));
       }
-      ctx.font = "11px system-ui, sans-serif";
+
+      // Horizontal grid lines & Y axis labels
+      ctx.font = "11px ui-monospace, system-ui, sans-serif";
       for (const value of yTicks) {
         const yy = yAt(value);
         ctx.strokeStyle = gridColor;
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(margin.left, yy);
         ctx.lineTo(margin.left + plotWidth, yy);
@@ -798,65 +1002,222 @@
         ctx.fillStyle = textColor;
         ctx.textAlign = "right";
         const tickLabel = binary ? (value === 1 ? "OK" : "NOK") : formatHistoryNumber(value);
-        ctx.fillText(tickLabel, margin.left - 8, yy + 4);
+        ctx.fillText(tickLabel, margin.left - 10, yy + 4);
       }
+
+      // Axes
       ctx.strokeStyle = axisColor;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(margin.left, margin.top);
       ctx.lineTo(margin.left, margin.top + plotHeight);
       ctx.lineTo(margin.left + plotWidth, margin.top + plotHeight);
       ctx.stroke();
+
+      // X axis ticks (show every index when <= 15 points, otherwise evenly spaced)
       ctx.textAlign = "center";
-      const labelIndexes = points.length === 1 ? [0] : [0, Math.floor((points.length - 1) / 2), points.length - 1];
-      for (const index of labelIndexes) {
-        ctx.fillStyle = textColor;
-        ctx.fillText(String(index + 1), xAt(index), margin.top + plotHeight + 18);
+      ctx.font = "11px ui-monospace, system-ui, sans-serif";
+      let labelIndexes;
+      if (points.length <= 15) {
+        labelIndexes = points.map((_, idx) => idx);
+      } else {
+        const stepX = Math.ceil(points.length / 8);
+        labelIndexes = [];
+        for (let i = 0; i < points.length; i += stepX) labelIndexes.push(i);
+        if (labelIndexes[labelIndexes.length - 1] !== points.length - 1) {
+          labelIndexes.push(points.length - 1);
+        }
       }
+      for (const index of labelIndexes) {
+        const xx = xAt(index);
+        ctx.fillStyle = textColor;
+        ctx.fillText(String(index + 1), xx, margin.top + plotHeight + 18);
+      }
+      ctx.font = "500 11px system-ui, sans-serif";
       ctx.fillStyle = textColor;
-      ctx.fillText(t("č. měření"), margin.left + plotWidth / 2, margin.top + plotHeight + 34);
-      if (!binary && Number.isFinite(limits.nominal)) {
-        ctx.strokeStyle = dark ? "#8fc4ef" : "#164b78";
-        ctx.setLineDash([6, 4]);
+      ctx.fillText(t("č. měření"), margin.left + plotWidth / 2, margin.top + plotHeight + 36);
+
+      // Right-edge reference line tags (avoid overlap with simple vertical spacing)
+      const rightTags = [];
+      const drawRefLine = (val, color, dash, tagText) => {
+        if (!Number.isFinite(val)) return;
+        const yy = yAt(val);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash(dash);
         ctx.beginPath();
-        ctx.moveTo(margin.left, yAt(limits.nominal));
-        ctx.lineTo(margin.left + plotWidth, yAt(limits.nominal));
+        ctx.moveTo(margin.left, yy);
+        ctx.lineTo(margin.left + plotWidth, yy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (tagText) {
+          rightTags.push({ y: yy, color, text: tagText });
+        }
+      };
+
+      if (!binary) {
+        drawRefLine(limits.upper, nokColor, [5, 4], "USL");
+        drawRefLine(limits.lower, nokColor, [5, 4], "LSL");
+        if (Number.isFinite(limits.nominal)) {
+          drawRefLine(limits.nominal, nominalColor, [6, 4], "Nom");
+        }
+        if (Number.isFinite(meanVal)) {
+          drawRefLine(meanVal, meanColor, [2, 3], "X̄");
+        }
+      }
+
+      // Draw right-edge labels without collision
+      rightTags.sort((a, b) => a.y - b.y);
+      let lastTagY = -999;
+      ctx.font = "700 10.5px ui-monospace, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      for (const tag of rightTags) {
+        const drawY = Math.max(tag.y, lastTagY + 13);
+        lastTagY = drawY;
+        ctx.fillStyle = tag.color;
+        ctx.fillText(tag.text, margin.left + plotWidth + 7, drawY + 3.5);
+      }
+
+      // Soft gradient area fill under measurement trend
+      if (points.length >= 2) {
+        const grad = ctx.createLinearGradient(0, margin.top, 0, margin.top + plotHeight);
+        grad.addColorStop(0, areaTopColor);
+        grad.addColorStop(1, areaBottomColor);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(xAt(0), margin.top + plotHeight);
+        points.forEach((point, index) => {
+          ctx.lineTo(xAt(index), yAt(point.value));
+        });
+        ctx.lineTo(xAt(points.length - 1), margin.top + plotHeight);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Trend polyline
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      points.forEach((point, index) => {
+        const px = xAt(index);
+        const py = yAt(point.value);
+        if (index === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Hover vertical guide
+      if (!forceLight && highlightIndex >= 0 && highlightIndex < points.length) {
+        const hx = xAt(highlightIndex);
+        ctx.strokeStyle = axisColor;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(hx, margin.top);
+        ctx.lineTo(hx, margin.top + plotHeight);
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (!binary) {
-        for (const limit of [limits.lower, limits.upper]) {
-          if (!Number.isFinite(limit)) {
-            continue;
-          }
-          ctx.strokeStyle = nokColor;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.moveTo(margin.left, yAt(limit));
-          ctx.lineTo(margin.left + plotWidth, yAt(limit));
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-      }
-      ctx.strokeStyle = dark ? "#8fc4ef" : "#1267a5";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      points.forEach((point, index) => {
-        if (index === 0) {
-          ctx.moveTo(xAt(index), yAt(point.value));
-        } else {
-          ctx.lineTo(xAt(index), yAt(point.value));
-        }
-      });
-      ctx.stroke();
-      ctx.lineWidth = 1;
+
+      // Data points + optional value labels when <= 16 points
+      const showValueLabels = !binary && points.length <= 16;
+      ctx.font = "600 10.5px ui-monospace, system-ui, sans-serif";
+      ctx.textAlign = "center";
       for (const [index, point] of points.entries()) {
+        const px = xAt(index);
+        const py = yAt(point.value);
+        const isHot = !forceLight && index === highlightIndex;
+        if (!forceLight) {
+          lastChartHitPoints.push({ index, x: px, y: py, point });
+        }
+        if (isHot) {
+          ctx.fillStyle = point.ok ? "rgba(21, 128, 61, 0.22)" : "rgba(190, 18, 60, 0.24)";
+          ctx.beginPath();
+          ctx.arc(px, py, 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.fillStyle = point.ok ? okColor : nokColor;
         ctx.beginPath();
-        ctx.arc(xAt(index), yAt(point.value), 4.5, 0, Math.PI * 2);
+        ctx.arc(px, py, isHot ? 6 : 4.8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = dark ? "#0d1620" : "#fff";
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = pointStroke;
         ctx.stroke();
+
+        if (showValueLabels) {
+          ctx.fillStyle = point.ok ? labelBoldColor : nokColor;
+          const labelY = py - 10 < margin.top + 8 ? py + 17 : py - 10;
+          ctx.fillText(formatHistoryNumber(point.value), px, labelY);
+        }
       }
+    }
+
+    const analysisCanvasEl = document.querySelector("#analysis-chart");
+    const analysisTooltipEl = document.querySelector("#analysis-tooltip");
+    if (analysisCanvasEl && analysisTooltipEl) {
+      analysisCanvasEl.addEventListener("mousemove", (event) => {
+        if (!lastAnalysisRender?.characteristic || lastChartHitPoints.length === 0) {
+          analysisTooltipEl.hidden = true;
+          return;
+        }
+        const rect = analysisCanvasEl.getBoundingClientRect();
+        const mx = event.clientX - rect.left;
+        const my = event.clientY - rect.top;
+        let nearest = null;
+        let minDist = 28;
+        for (const hp of lastChartHitPoints) {
+          const dist = Math.hypot(hp.x - mx, hp.y - my);
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = hp;
+          }
+        }
+        if (!nearest) {
+          if (hoveredChartIndex !== -1) {
+            hoveredChartIndex = -1;
+            drawAnalysisChart(analysisCanvasEl, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits, false, -1);
+          }
+          analysisTooltipEl.hidden = true;
+          return;
+        }
+        if (hoveredChartIndex !== nearest.index) {
+          hoveredChartIndex = nearest.index;
+          drawAnalysisChart(analysisCanvasEl, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits, false, hoveredChartIndex);
+        }
+        const binary = lastAnalysisRender.characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const unit = lastAnalysisRender.characteristic.unit ? ` ${lastAnalysisRender.characteristic.unit}` : "";
+        const valText = binary ? (nearest.point.ok ? "OK" : "NOK") : `${formatHistoryNumber(nearest.point.value)}${unit}`;
+        analysisTooltipEl.replaceChildren();
+        const title = document.createElement("div");
+        title.className = "spc-tooltip-head";
+        const idxSpan = document.createElement("strong");
+        idxSpan.textContent = t("Měření #{0}", nearest.index + 1);
+        const badge = document.createElement("span");
+        badge.className = `history-badge ${nearest.point.ok ? "ok" : "nok"}`;
+        badge.textContent = nearest.point.ok ? "OK" : "NOK";
+        title.append(idxSpan, badge);
+        const valLine = document.createElement("div");
+        valLine.className = "spc-tooltip-val";
+        valLine.textContent = valText;
+        const meta = document.createElement("div");
+        meta.className = "spc-tooltip-meta";
+        meta.textContent = [nearest.point.serialNumber, nearest.point.operator, formatHistoryDate(nearest.point.savedAt)].filter(Boolean).join(" · ");
+        analysisTooltipEl.append(title, valLine, meta);
+        analysisTooltipEl.hidden = false;
+        const leftPos = Math.min(Math.max(12, nearest.x - 95), Math.max(12, rect.width - 210));
+        const topPos = nearest.y > 120 ? nearest.y - 88 : nearest.y + 18;
+        analysisTooltipEl.style.left = `${leftPos}px`;
+        analysisTooltipEl.style.top = `${topPos}px`;
+      });
+      analysisCanvasEl.addEventListener("mouseleave", () => {
+        analysisTooltipEl.hidden = true;
+        if (hoveredChartIndex !== -1 && lastAnalysisRender?.characteristic) {
+          hoveredChartIndex = -1;
+          drawAnalysisChart(analysisCanvasEl, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits, false, -1);
+        }
+      });
     }
 
     window.addEventListener("resize", () => {

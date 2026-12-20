@@ -1,0 +1,6 @@
+!macro customHeader
+  !define MUI_BGCOLOR "FFFFFF"
+  !define MUI_WELCOMEPAGE_TITLE_3LINES
+  !define MUI_FINISHPAGE_TITLE_3LINES
+  !define MUI_COMPONENTSPAGE_NODESC
+!macroend

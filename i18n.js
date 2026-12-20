@@ -675,7 +675,26 @@
     "Předchozí charakteristika": "Previous characteristic",
     "↑ Zpět": "↑ Prev",
     "↓ Další": "↓ Next",
-    "Díly, hlavičky, charakteristiky, seznam obsluh a nastavení DFQ se ukládají lokálně. Pravidelně je zálohujte v záložce Záloha.": "Parts, headers, characteristics, operators, and DFQ settings are saved locally. Back them up regularly in the Backup tab."
+    "Díly, hlavičky, charakteristiky, seznam obsluh a nastavení DFQ se ukládají lokálně. Pravidelně je zálohujte v záložce Záloha.": "Parts, headers, characteristics, operators, and DFQ settings are saved locally. Back them up regularly in the Backup tab.",
+    "Celkem": "Total",
+    "Úspěšnost": "Pass rate",
+    "Průběh měření": "Measurement trend",
+    "Způsobilost procesu": "Process capability",
+    "Způsobilý": "Capable",
+    "Hraniční": "Marginal",
+    "Nezpůsobilý": "Not capable",
+    "Málo dat": "Insufficient data",
+    "Statistika hodnot": "Value statistics",
+    "Počet měření": "Measurements",
+    "Průměr (X̄)": "Mean (X̄)",
+    "Sm. odchylka (s)": "Std. dev. (s)",
+    "Minimum": "Minimum",
+    "Maximum": "Maximum",
+    "Rozpětí (R)": "Range (R)",
+    "Naměřeno": "Measured",
+    "Meze": "Limits",
+    "Nominál": "Nominal",
+    "Měření #{0}": "Measurement #{0}"
   };
 
   function getLanguage() {
