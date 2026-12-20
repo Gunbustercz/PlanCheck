@@ -72,4 +72,7 @@
       showSettingsTab("parts");
       renderSettings();
       restoreDirectorySelection();
+      if (typeof maybeOpenFirstRunSetup === "function") {
+        maybeOpenFirstRunSetup();
+      }
     });

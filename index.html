@@ -11,14 +11,14 @@
   <main>
     <header class="app-topbar">
       <div class="company">
-        <img class="company-logo" src="app-icon.png" alt="" width="40" height="40">
+        <img class="company-logo" src="app-icon.png" alt="" width="48" height="48">
         <span>PlanCheck<small>Kontrola měření a kvality</small></span>
       </div>
 
       <nav class="toolbar" aria-label="Navigace">
         <div class="toolbar-primary" role="group" aria-label="Hlavní sekce">
           <button id="show-measurement" class="secondary" type="button" aria-pressed="true">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="measurement">Měření</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.75A.75.75 0 0 1 9.75 2h4.5a.75.75 0 0 1 .75.75V4M9 13l2 2 4-4"/></svg><span data-i18n="measurement">Měření</span>
           </button>
           <button id="show-history" class="secondary" type="button" aria-pressed="false">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">Historie</span>
@@ -30,7 +30,7 @@
 
         <div class="toolbar-utility-actions" role="group" aria-label="Informace a vzhled">
           <button id="show-pdf-preview" class="secondary" type="button" title="Náhled PDF (Ctrl+P)">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8.5 12h7m-7 3h7"/></svg><span data-i18n="previewPdf">Náhled PDF</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4.5M8.5 12.5h7m-7 3.5h5"/></svg><span data-i18n="previewPdf">Náhled PDF</span>
           </button>
           <button id="show-manual" class="secondary" type="button" title="Manuál" aria-label="Manuál">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5zm16 0A2.5 2.5 0 0 0 17.5 3H13v16h4.5A2.5 2.5 0 0 1 20 21.5z"/></svg><span>Manuál</span>
@@ -39,7 +39,7 @@
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9c-2.5-2.5-4-5.5-4-9s1.5-6.5 4-9z"/></svg><span>EN</span>
           </button>
           <button id="toggle-theme" class="secondary" type="button" aria-pressed="false" title="Tmavý režim" aria-label="Tmavý režim">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Tmavý režim</span>
+            <svg id="theme-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/></svg><span>Tmavý režim</span>
           </button>
           <button id="show-about" class="secondary" type="button" title="O aplikaci" aria-label="O aplikaci">
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v6m0-10h.01"/></svg><span>O aplikaci</span>
@@ -262,9 +262,10 @@
             <span class="settings-tab-group-title">Systém / Export</span>
             <nav class="settings-tabs" aria-label="Systémová a exportní nastavení">
               <button type="button" class="secondary" data-settings-tab="operators" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0m3-12a3 3 0 0 1 0 6m1 2a4 4 0 0 1 2 4"/></svg>Obsluha</button>
-              <button type="button" class="secondary" data-settings-tab="dfq" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/></svg>Nastavení DFQ</button>
-              <button type="button" class="secondary" data-settings-tab="pdf" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.75h8l4 4V20a.25.25 0 0 1-.25.25H6.25A.25.25 0 0 1 6 20z"/><path d="M14 4v4h4M8 15h2a1.5 1.5 0 0 0 0-3H8v5m5 0v-5h1.5a2.5 2.5 0 0 1 0 5H13"/></svg>Nastavení PDF</button>
-              <button type="button" class="secondary" data-settings-tab="backup" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>Záloha</button>
+              <button type="button" class="secondary" data-settings-tab="dfq" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4.5M9.5 13l-2 2 2 2m5-4 2 2-2 2"/></svg>Nastavení DFQ</button>
+              <button type="button" class="secondary" data-settings-tab="pdf" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4.5M8.5 12.5h7m-7 3.5h5"/></svg>Nastavení PDF</button>
+              <button type="button" class="secondary" data-settings-tab="security" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/><circle cx="12" cy="16" r="1"/></svg>Správce a PIN</button>
+              <button type="button" class="secondary" data-settings-tab="backup" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>Záloha</button>
             </nav>
           </div>
         </div>
@@ -350,7 +351,7 @@
         </details>
         <details class="header-section dfq-fold">
           <summary>Složka pro ukládání DFQ</summary>
-          <p id="directory-status" class="hint" role="status">Není vybrána složka. Soubory se stáhnou obvyklým způsobem v prohlížeči.</p>
+          <p id="directory-status" class="hint" role="status">Není vybrána cílová složka. Vyberte složku nebo se soubor při uložení nabídne ke stažení.</p>
           <p class="hint">Vyberte složku, do které chcete DFQ ukládat. Pokud zadáte název podsložky, soubory se uloží do ní; prázdné pole znamená ukládání přímo do vybrané složky.</p>
           <div class="field">
             <label for="dfq-subfolder-name">Vlastní podsložka pro DFQ (prázdné = bez podsložky)</label>
@@ -435,9 +436,27 @@
           <input id="settings-backup-file" type="file" accept="application/json,.json" hidden>
         </div>
         <p id="backup-status" class="hint" role="status" aria-live="polite"></p>
+      </section>
+      <section id="security-panel" class="settings-panel" hidden>
+        <div class="security-panel-head">
+          <h2>Správce aplikace a zámek nastavení (PIN)</h2>
+          <span id="pin-status-badge" class="spc-status-pill">PIN nenastaven</span>
+        </div>
+        <section class="header-section">
+          <h3>Hlavní správce aplikace</h3>
+          <p class="hint">Jméno hlavního správce se ukládá lokálně a automaticky se přidá také do seznamu obsluh pro měření.</p>
+          <div class="operator-editor">
+            <div class="field">
+              <label for="admin-name-input">Jméno hlavního správce</label>
+              <input id="admin-name-input" autocomplete="off" placeholder="Např. Jan Novák">
+            </div>
+            <button id="save-admin-name" type="button">Uložit správce</button>
+          </div>
+          <p id="admin-name-status" class="hint" role="status" aria-live="polite"></p>
+        </section>
         <section id="pin-lock-section" class="header-section">
           <h3>Zámek nastavení (PIN)</h3>
-          <p id="pin-lock-description" class="hint">Volitelný PIN (4–12 číslic) chrání Nastavení před nechtěnými úpravami ze strany obsluhy. Ukládá se pouze lokálně jako SHA-256 otisk a není součástí zálohy.</p>
+          <p id="pin-lock-description" class="hint">PIN (4–12 číslic) chrání Nastavení před nechtěnými úpravami ze strany obsluhy. Ukládá se pouze lokálně jako SHA-256 otisk a není součástí zálohy.</p>
           <div class="header-grid">
             <div id="pin-current-field" class="field" hidden>
               <label for="pin-current-input">Současný PIN</label>
@@ -501,7 +520,7 @@
         </section>
         <section class="header-section">
           <h3>Složka pro ukládání PDF</h3>
-          <p id="pdf-directory-status" class="hint" role="status">Není vybrána složka. Soubory se stáhnou obvyklým způsobem v prohlížeči.</p>
+          <p id="pdf-directory-status" class="hint" role="status">Není vybrána cílová složka. Vyberte složku nebo se soubor při uložení nabídne ke stažení.</p>
           <div class="settings-toolbar">
             <button id="choose-pdf-directory" type="button">Vybrat složku</button>
             <button id="clear-pdf-directory" class="secondary" type="button">Zrušit výběr složky</button>
@@ -531,7 +550,7 @@
           <div class="settings-tab-group">
             <nav class="settings-tabs" aria-label="Historie a analýza měření">
               <button type="button" class="secondary" data-history-tab="list" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="measurementList">Seznam měření</span></button>
-              <button type="button" class="secondary" data-history-tab="analysis" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m4 14V9m4 10V4m4 15v-8m4 8V7"/></svg><span data-i18n="analysis">Analýza</span></button>
+              <button type="button" class="secondary" data-history-tab="analysis" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16M4 5v14M7 15l4-4 3 3 5-6"/><circle cx="7" cy="15" r="1"/><circle cx="11" cy="11" r="1"/><circle cx="14" cy="14" r="1"/><circle cx="19" cy="8" r="1"/></svg><span data-i18n="analysis">Analýza</span></button>
             </nav>
           </div>
         </div>
@@ -636,6 +655,40 @@
         <div class="settings-toolbar">
           <button type="submit">Odemknout</button>
           <button id="cancel-pin-modal" class="secondary" type="button">Zrušit</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section id="first-run-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="first-run-title" hidden>
+    <div class="preview-dialog first-run-dialog">
+      <div class="first-run-hero">
+        <img src="app-icon.png" alt="PlanCheck" width="56" height="56">
+        <div>
+          <h2 id="first-run-title">Vítejte v PlanCheck</h2>
+          <p class="hint">Vytvořte hlavního správce aplikace. Jeho jméno se uloží do seznamu obsluh a zvolený PIN zamkne sekci Nastavení.</p>
+        </div>
+      </div>
+      <form id="first-run-form" class="update-body" novalidate>
+        <div class="field required-field">
+          <label for="setup-admin-name">Jméno hlavního správce</label>
+          <input id="setup-admin-name" autocomplete="off" placeholder="Např. Jan Novák" required>
+        </div>
+        <div class="header-grid">
+          <div class="field required-field">
+            <label for="setup-admin-pin">PIN správce (4–12 číslic)</label>
+            <input id="setup-admin-pin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required>
+          </div>
+          <div class="field required-field">
+            <label for="setup-admin-pin-confirm">Potvrzení PINu</label>
+            <input id="setup-admin-pin-confirm" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required>
+          </div>
+        </div>
+        <p class="hint">PIN i jméno správce můžete kdykoliv později upravit v Nastavení → Správce a PIN.</p>
+        <p id="first-run-status" class="hint error" role="status" aria-live="polite"></p>
+        <div class="settings-toolbar first-run-actions">
+          <button type="submit">Vytvořit správce a uložit PIN</button>
+          <button id="skip-first-run" class="secondary" type="button">Přeskočit (nastavím později)</button>
         </div>
       </form>
     </div>

@@ -694,7 +694,30 @@
     "Naměřeno": "Measured",
     "Meze": "Limits",
     "Nominál": "Nominal",
-    "Měření #{0}": "Measurement #{0}"
+    "Měření #{0}": "Measurement #{0}",
+    "Cílové Cpk": "Target Cpk",
+    "Správce a PIN": "Admin & PIN",
+    "Správce aplikace a zámek nastavení (PIN)": "Application administrator and settings lock (PIN)",
+    "PIN nenastaven": "PIN not set",
+    "PIN nastaven": "PIN active",
+    "Hlavní správce aplikace": "Main application administrator",
+    "Jméno hlavního správce se ukládá lokálně a automaticky se přidá také do seznamu obsluh pro měření.": "The main administrator's name is stored locally and automatically added to the operator list for measurements.",
+    "Jméno hlavního správce": "Main administrator name",
+    "Např. Jan Novák": "e.g. John Smith",
+    "Uložit správce": "Save administrator",
+    "PIN (4–12 číslic) chrání Nastavení před nechtěnými úpravami ze strany obsluhy. Ukládá se pouze lokálně jako SHA-256 otisk a není součástí zálohy.": "A PIN (4–12 digits) protects Settings against accidental operator changes. It is stored locally as a SHA-256 hash only and is not included in backups.",
+    "Vítejte v PlanCheck": "Welcome to PlanCheck",
+    "Vytvořte hlavního správce aplikace. Jeho jméno se uloží do seznamu obsluh a zvolený PIN zamkne sekci Nastavení.": "Create the main application administrator. Their name will be added to the operator list and the PIN will lock Settings.",
+    "PIN správce (4–12 číslic)": "Administrator PIN (4–12 digits)",
+    "PIN i jméno správce můžete kdykoliv později upravit v Nastavení → Správce a PIN.": "You can change the administrator name or PIN anytime later in Settings → Admin & PIN.",
+    "Vytvořit správce a uložit PIN": "Create administrator & save PIN",
+    "Přeskočit (nastavím později)": "Skip (set up later)",
+    "Zadejte jméno hlavního správce.": "Enter the main administrator's name.",
+    "Hlavní správce „{0}“ byl uložen a přidán do seznamu obsluh.": "Main administrator “{0}” has been saved and added to the operator list.",
+    "Hlavní správce „{0}“ byl vytvořen a PIN nastaven.": "Main administrator “{0}” has been created and PIN set.",
+    "Není vybrána cílová složka. Vyberte složku nebo se soubor při uložení nabídne ke stažení.": "No target folder selected. Choose a folder or the file will be offered for download on save.",
+    "Nastavení názvu souboru PDF bylo uloženo.": "PDF filename settings have been saved.",
+    "Hlavička PDF byla uložena.": "PDF header has been saved."
   };
 
   function getLanguage() {

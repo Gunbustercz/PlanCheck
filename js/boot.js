@@ -154,7 +154,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "2.2.0";
+    const APP_VERSION = "2.3.0";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
@@ -251,6 +251,24 @@
       button.querySelector("span").textContent = label;
       button.setAttribute("aria-label", label);
       button.title = label;
+      const iconSvg = button.querySelector("#theme-icon");
+      if (iconSvg && typeof document.createElementNS === "function") {
+        const NS = "http://www.w3.org/2000/svg";
+        iconSvg.replaceChildren();
+        if (dark) {
+          const circle = document.createElementNS(NS, "circle");
+          circle.setAttribute("cx", "12");
+          circle.setAttribute("cy", "12");
+          circle.setAttribute("r", "4");
+          const rays = document.createElementNS(NS, "path");
+          rays.setAttribute("d", "M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4");
+          iconSvg.append(circle, rays);
+        } else {
+          const moon = document.createElementNS(NS, "path");
+          moon.setAttribute("d", "M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z");
+          iconSvg.append(moon);
+        }
+      }
       try {
         localStorage.setItem(THEME_STORAGE_KEY, mode);
       } catch {
@@ -622,6 +640,8 @@
     });
 
     const SETTINGS_PIN_STORAGE_KEY = "plancheck-settings-pin";
+    const ADMIN_NAME_STORAGE_KEY = "plancheck-admin-name";
+    const SETUP_COMPLETED_STORAGE_KEY = "plancheck-setup-completed";
     let settingsUnlocked = false;
     let pendingPinCallback = null;
     const pinModal = document.querySelector("#pin-modal");
@@ -629,6 +649,9 @@
     const pinUnlockInput = document.querySelector("#pin-unlock-input");
     const pinUnlockStatus = document.querySelector("#pin-unlock-status");
     const lockSettingsButton = document.querySelector("#lock-settings");
+    const firstRunModal = document.querySelector("#first-run-modal");
+    const firstRunForm = document.querySelector("#first-run-form");
+    const firstRunStatus = document.querySelector("#first-run-status");
 
     function loadSettingsPinRecord() {
       try {
@@ -646,6 +669,32 @@
       return Boolean(loadSettingsPinRecord());
     }
 
+    function saveAdminAndRegisterOperator(rawName) {
+      const cleanName = typeof safeLine === "function"
+        ? safeLine(String(rawName || ""), t("Jméno hlavního správce"))
+        : String(rawName || "").trim();
+      if (!cleanName) {
+        throw new Error(t("Zadejte jméno hlavního správce."));
+      }
+      localStorage.setItem(ADMIN_NAME_STORAGE_KEY, cleanName);
+      if (typeof operators !== "undefined" && Array.isArray(operators)) {
+        const exists = operators.some((name) => name.toLowerCase() === cleanName.toLowerCase());
+        if (!exists) {
+          operators.push(cleanName);
+          if (typeof persistOperators === "function") {
+            persistOperators();
+          } else if (typeof OPERATORS_STORAGE_KEY === "string") {
+            localStorage.setItem(OPERATORS_STORAGE_KEY, JSON.stringify(operators));
+          }
+        }
+        if (typeof renderOperatorList === "function") renderOperatorList();
+        if (typeof renderOperatorOptions === "function") renderOperatorOptions(cleanName);
+        if (typeof updateMeasurementAvailability === "function") updateMeasurementAvailability();
+        if (typeof schedulePdfPreviewRefresh === "function") schedulePdfPreviewRefresh();
+      }
+      return cleanName;
+    }
+
     function updatePinLockUi() {
       const configured = isSettingsPinConfigured();
       if (lockSettingsButton) {
@@ -654,9 +703,18 @@
       const currentField = document.querySelector("#pin-current-field");
       const removeButton = document.querySelector("#remove-pin-lock");
       const saveButton = document.querySelector("#save-pin-lock");
+      const pinStatusBadge = document.querySelector("#pin-status-badge");
+      const adminInput = document.querySelector("#admin-name-input");
       if (currentField) currentField.hidden = !configured;
       if (removeButton) removeButton.hidden = !configured;
       if (saveButton) saveButton.textContent = configured ? t("Změnit PIN") : t("Nastavit PIN");
+      if (pinStatusBadge) {
+        pinStatusBadge.textContent = configured ? t("PIN nastaven") : t("PIN nenastaven");
+        pinStatusBadge.classList.toggle("is-ok", configured);
+      }
+      if (adminInput && document.activeElement !== adminInput) {
+        adminInput.value = localStorage.getItem(ADMIN_NAME_STORAGE_KEY) || "";
+      }
     }
 
     function requestSettingsUnlock(onSuccess) {
@@ -710,6 +768,30 @@
         setPage("measurement");
       }
       showSettingsSaveToast(t("Nastavení bylo zamčeno."));
+    });
+
+    document.querySelector("#save-admin-name")?.addEventListener("click", () => {
+      const input = document.querySelector("#admin-name-input");
+      const statusEl = document.querySelector("#admin-name-status");
+      if (statusEl) {
+        statusEl.className = "hint";
+        statusEl.textContent = "";
+      }
+      try {
+        const savedName = saveAdminAndRegisterOperator(input?.value || "");
+        if (input) input.value = savedName;
+        const message = t("Hlavní správce „{0}“ byl uložen a přidán do seznamu obsluh.", savedName);
+        if (statusEl) {
+          statusEl.className = "hint success";
+          statusEl.textContent = message;
+        }
+        showSettingsSaveToast(message);
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = error.message;
+        }
+      }
     });
 
     document.querySelector("#save-pin-lock")?.addEventListener("click", async () => {
@@ -794,6 +876,62 @@
         }
       }
     });
+
+    firstRunForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (firstRunStatus) firstRunStatus.textContent = "";
+      const nameInput = document.querySelector("#setup-admin-name");
+      const pinInput = document.querySelector("#setup-admin-pin");
+      const confirmInput = document.querySelector("#setup-admin-pin-confirm");
+      try {
+        const rawName = (nameInput?.value || "").trim();
+        if (!rawName) {
+          nameInput?.focus();
+          throw new Error(t("Zadejte jméno hlavního správce."));
+        }
+        const pin = (pinInput?.value || "").trim();
+        const confirmPin = (confirmInput?.value || "").trim();
+        if (!PlanCheckCore.validatePinFormat(pin)) {
+          pinInput?.focus();
+          throw new Error(t("PIN musí obsahovat 4 až 12 číslic."));
+        }
+        if (pin !== confirmPin) {
+          confirmInput?.focus();
+          throw new Error(t("Nový PIN a potvrzení se neshodují."));
+        }
+        const savedName = saveAdminAndRegisterOperator(rawName);
+        const salt = PlanCheckCore.generatePinSaltHex();
+        const hash = await PlanCheckCore.hashPinWithSalt(pin, salt);
+        localStorage.setItem(SETTINGS_PIN_STORAGE_KEY, JSON.stringify({ version: 1, salt, hash }));
+        localStorage.setItem(SETUP_COMPLETED_STORAGE_KEY, "1");
+        settingsUnlocked = true;
+        if (pinInput) pinInput.value = "";
+        if (confirmInput) confirmInput.value = "";
+        closeAppModal(firstRunModal);
+        updatePinLockUi();
+        showSettingsSaveToast(t("Hlavní správce „{0}“ byl vytvořen a PIN nastaven.", savedName));
+      } catch (error) {
+        if (firstRunStatus) {
+          firstRunStatus.textContent = error.message;
+        }
+      }
+    });
+
+    document.querySelector("#skip-first-run")?.addEventListener("click", () => {
+      localStorage.setItem(SETUP_COMPLETED_STORAGE_KEY, "1");
+      closeAppModal(firstRunModal);
+    });
+
+    function maybeOpenFirstRunSetup() {
+      if (!firstRunModal) return;
+      if (localStorage.getItem(SETUP_COMPLETED_STORAGE_KEY) === "1") return;
+      if (isSettingsPinConfigured()) return;
+      if (typeof operators !== "undefined" && Array.isArray(operators) && operators.length > 0) return;
+      if (typeof parts !== "undefined" && Array.isArray(parts) && parts.length > 0) return;
+      if (getOpenAppModals().length > 0) return;
+      if (firstRunStatus) firstRunStatus.textContent = "";
+      openAppModal(firstRunModal, document.querySelector("#setup-admin-name"));
+    }
 
     updatePinLockUi();
 

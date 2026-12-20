@@ -86,7 +86,18 @@ app.on("browser-window-created", (_event, win) => {
           const hasCore = Boolean(window.PlanCheckCore && typeof window.PlanCheckCore.buildHistoryCsv === "function");
           const hasVectorPdf = Boolean(window.electronAPI && typeof window.electronAPI.renderVectorPdf === "function");
 
-          // 2. Seed two parts + one operator so we can exercise full measurement, scanner, PIN, vector PDF & SPC
+          // 1b. Verify First-Run Administrator & PIN setup modal opens on clean start
+          const firstRunOpened = !document.getElementById("first-run-modal").hidden;
+          document.getElementById("setup-admin-name").value = "Správce E2E";
+          document.getElementById("setup-admin-pin").value = "1234";
+          document.getElementById("setup-admin-pin-confirm").value = "1234";
+          document.getElementById("first-run-form").dispatchEvent(new Event("submit", { cancelable: true }));
+          await new Promise((r) => setTimeout(r, 180));
+          const firstRunClosed = document.getElementById("first-run-modal").hidden;
+          const adminAddedToOperators = JSON.parse(localStorage.getItem("schlote-dfq-operators-v1") || "[]").includes("Správce E2E");
+          const adminInOperatorSelect = [...document.getElementById("operator").options].some((o) => o.value === "Správce E2E");
+
+          // 2. Seed two parts + operators so we can exercise full measurement, scanner, PIN, vector PDF & SPC
           const seededParts = [
             {
               id: "part-e2e-1",
@@ -108,7 +119,7 @@ app.on("browser-window-created", (_event, win) => {
                 operator: "Jan Novák"
               },
               characteristics: [
-                { number: "1", name: "Průměr Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00" },
+                { number: "1", name: "Průměr Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00", cpkTarget: "1.67" },
                 { number: "2", name: "Vizuální kontrola", measuredQuantity: "Rozměr OK / NOK", characteristicType: "Rozměr OK / NOK", class: "B", unit: "", lowerLimit: "", upperLimit: "", nominalValue: "" }
               ]
             },
@@ -132,20 +143,30 @@ app.on("browser-window-created", (_event, win) => {
                 operator: "Jan Novák"
               },
               characteristics: [
-                { number: "1", name: "Drsnost Ra", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "A", unit: "µm", lowerLimit: "0", upperLimit: "1.6", nominalValue: "0.8" }
+                { number: "1", name: "Drsnost Ra", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "A", unit: "µm", lowerLimit: "0", upperLimit: "1.6", nominalValue: "0.8", cpkTarget: "1.33" }
               ]
             }
           ];
           localStorage.setItem("schlote-dfq-parts-v1", JSON.stringify(seededParts));
           localStorage.setItem("schlote-dfq-parts-v1-selected", "part-e2e-1");
-          localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Jan Novák"]));
+          localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Správce E2E", "Jan Novák"]));
           // Disable file-picker outputs so submit archives cleanly without browser downloads
           localStorage.setItem("schlote-generate-dfq", "false");
           localStorage.setItem("schlote-generate-pdf", "false");
 
-          // 3. Test Settings PIN lock flow
+          // 3. Test Settings Admin & PIN lock flow + DFQ/PDF toggle switch geometry
           document.getElementById("show-settings").click();
-          document.querySelector('[data-settings-tab="backup"]').click();
+          document.querySelector('[data-settings-tab="dfq"]').click();
+          const dfqSwitchRect = document.getElementById("generate-dfq").getBoundingClientRect();
+          document.querySelector('[data-settings-tab="pdf"]').click();
+          const pdfSwitchRect = document.getElementById("generate-pdf").getBoundingClientRect();
+          const switchesProperSize = Math.round(dfqSwitchRect.height) === 24 && Math.round(pdfSwitchRect.height) === 24;
+
+          document.querySelector('[data-settings-tab="security"]').click();
+          const adminNameLoaded = document.getElementById("admin-name-input").value === "Správce E2E";
+          const pinBadgeActive = document.getElementById("pin-status-badge").classList.contains("is-ok");
+          // Change PIN from initial 1234 to 2580
+          document.getElementById("pin-current-input").value = "1234";
           document.getElementById("pin-new-input").value = "2580";
           document.getElementById("pin-confirm-input").value = "2580";
           document.getElementById("save-pin-lock").click();
@@ -165,7 +186,7 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 150));
           const rightPinUnlocked = document.getElementById("pin-modal").hidden && !document.getElementById("settings-page").hidden;
           // Remove PIN cleanly
-          document.querySelector('[data-settings-tab="backup"]').click();
+          document.querySelector('[data-settings-tab="security"]').click();
           document.getElementById("pin-current-input").value = "2580";
           document.getElementById("remove-pin-lock").click();
           await new Promise((r) => setTimeout(r, 150));
@@ -203,6 +224,8 @@ app.on("browser-window-created", (_event, win) => {
           setTimeout(() => document.getElementById("toggle-language").click(), 20);
           return {
             styleLink, strictCsp, bodyBgNonEmpty: Boolean(bodyBg), hasCore, hasVectorPdf,
+            firstRunOpened, firstRunClosed, adminAddedToOperators, adminInOperatorSelect,
+            switchesProperSize, adminNameLoaded, pinBadgeActive,
             pinStored, lockBtnVisible, returnedToMeasurementAfterLock, pinModalOpened,
             wrongPinRejected, rightPinUnlocked, pinRemoved, vectorPdfValid,
             darkThemeKey

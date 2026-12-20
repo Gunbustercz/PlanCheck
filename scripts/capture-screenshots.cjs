@@ -92,6 +92,7 @@ app.on("browser-window-created", (_event, win) => {
           localStorage.setItem("schlote-dfq-parts-v1", ${JSON.stringify(JSON.stringify(sampleParts))});
           localStorage.setItem("schlote-dfq-parts-v1-selected", "part-demo-1");
           localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Jan Novák", "Eva Svobodová"]));
+          localStorage.setItem("plancheck-setup-completed", "1");
           localStorage.setItem("plancheck-theme", "light");
           localStorage.setItem("plancheck-language", "cs");
           window.location.reload();

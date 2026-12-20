@@ -122,7 +122,7 @@
           await updateStoredDirectory("delete", undefined, LEGACY_DIRECTORY_HANDLE_KEY);
         }
         targetDirectory = null;
-        showDirectoryStatus(t("Není vybrána složka. Soubory se stáhnou obvyklým způsobem v prohlížeči."));
+        showDirectoryStatus(t("Není vybrána cílová složka. Vyberte složku nebo se soubor při uložení nabídne ke stažení."));
         settingsStatus.className = "success";
         settingsStatus.textContent = t("Výběr cílové složky byl zrušen.");
       } catch (error) {
@@ -164,7 +164,7 @@
           await updateStoredDirectory("delete", undefined, PDF_DIRECTORY_HANDLE_KEY);
         }
         pdfTargetDirectory = null;
-        showPdfDirectoryStatus(t("Není vybrána složka. Soubory se stáhnou obvyklým způsobem v prohlížeči."));
+        showPdfDirectoryStatus(t("Není vybrána cílová složka. Vyberte složku nebo se soubor při uložení nabídne ke stažení."));
         document.querySelector("#pdf-settings-status").className = "success";
         document.querySelector("#pdf-settings-status").textContent = t("Výběr cílové složky PDF byl zrušen.");
       } catch (error) {
@@ -183,7 +183,7 @@
         localStorage.setItem(PDF_FILENAME_TEMPLATE_STORAGE_KEY, nextTemplate);
         pdfFilenameTemplate = nextTemplate;
         pdfSettingsStatus.className = "success";
-        pdfSettingsStatus.textContent = t("Nastavení názvu souboru PDF bylo uloženo v tomto prohlížeči.");
+        pdfSettingsStatus.textContent = t("Nastavení názvu souboru PDF bylo uloženo.");
         showSettingsSaveToast(t("Nastavení PDF bylo uložené."));
       } catch (error) {
         pdfSettingsStatus.className = "error";
@@ -210,7 +210,7 @@
         pdfHeaderTitle = nextTitle;
         pdfHeaderSubtitle = nextSubtitle;
         pdfSettingsStatus.className = "success";
-        pdfSettingsStatus.textContent = t("Hlavička PDF byla uložena v tomto prohlížeči.");
+        pdfSettingsStatus.textContent = t("Hlavička PDF byla uložena.");
         schedulePdfPreviewRefresh();
         showSettingsSaveToast(t("Hlavička PDF byla uložená."));
       } catch (error) {

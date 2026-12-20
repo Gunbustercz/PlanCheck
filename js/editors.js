@@ -135,6 +135,26 @@
           wrapper.append(label, input);
           toleranceBlock.append(wrapper);
         }
+        const cpkWrapper = document.createElement("div");
+        cpkWrapper.className = "field";
+        const cpkLabel = document.createElement("label");
+        cpkLabel.textContent = t("Cílové Cpk");
+        cpkLabel.htmlFor = `characteristic-${index}-cpkTarget`;
+        const cpkSelect = document.createElement("select");
+        cpkSelect.id = cpkLabel.htmlFor;
+        cpkSelect.dataset.field = "cpkTarget";
+        const currentCpkTarget = typeof normalizeCpkTarget === "function"
+          ? normalizeCpkTarget(characteristic.cpkTarget)
+          : (characteristic.cpkTarget || "1.33");
+        for (const optVal of (typeof CPK_TARGET_OPTIONS !== "undefined" ? CPK_TARGET_OPTIONS : ["1", "1.33", "1.67"])) {
+          const opt = document.createElement("option");
+          opt.value = optVal;
+          opt.textContent = optVal;
+          opt.selected = optVal === currentCpkTarget;
+          cpkSelect.append(opt);
+        }
+        cpkWrapper.append(cpkLabel, cpkSelect);
+        toleranceBlock.append(cpkWrapper);
         const typeSelect = row.querySelector('select[data-field="characteristicType"]');
         const updateToleranceFields = () => {
           toleranceBlock.hidden = typeSelect.value === BINARY_CHARACTERISTIC_TYPE;
@@ -222,6 +242,7 @@
           characteristic.lowerLimit = "0.000";
           characteristic.upperLimit = "0.000";
           characteristic.nominalValue = "0.000";
+          characteristic.cpkTarget = "";
         } else {
           if (!characteristic.unit?.trim()) {
             throw new Error(t("Vyplňte jednotku pro {0}.", label));
@@ -237,6 +258,8 @@
           if (Number(characteristic.lowerLimit) > Number(characteristic.upperLimit)) {
             throw new Error(t("Dolní toleranční mez u {0} nesmí být vyšší než horní toleranční mez.", label));
           }
+          const rawCpk = String(characteristic.cpkTarget ?? "").trim().replace(",", ".");
+          characteristic.cpkTarget = (rawCpk === "1" || rawCpk === "1.67" || rawCpk === "1.33") ? rawCpk : "1.33";
         }
         for (const [key, value] of Object.entries(characteristic)) {
           characteristic[key] = safeLine(value, `${label} – ${key}`);
@@ -245,9 +268,11 @@
     }
 
     function showSettingsTab(tab) {
-      for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "backup"]) {
-        document.querySelector(`#${name}-panel`).hidden = name !== tab;
-        document.querySelector(`[data-settings-tab="${name}"]`).setAttribute("aria-pressed", String(name === tab));
+      for (const name of ["parts", "header", "characteristics", "operators", "dfq", "pdf", "security", "backup"]) {
+        const panel = document.querySelector(`#${name}-panel`);
+        const btn = document.querySelector(`[data-settings-tab="${name}"]`);
+        if (panel) panel.hidden = name !== tab;
+        if (btn) btn.setAttribute("aria-pressed", String(name === tab));
       }
       if (tab === "pdf") {
         schedulePdfPreviewRefresh();
@@ -605,7 +630,8 @@
         unit: "µm",
         lowerLimit: "0",
         upperLimit: "0",
-        nominalValue: "0"
+        nominalValue: "0",
+        cpkTarget: DEFAULT_CPK_TARGET
       });
       characteristicsDraftPartId = part.id;
       characteristicsDraft = next;

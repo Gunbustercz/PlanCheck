@@ -810,10 +810,12 @@
       const okCount = points.filter((point) => point.ok).length;
       const pct = metrics.n ? Math.round((okCount / metrics.n) * 100) : 0;
       const unitSuffix = characteristic.unit ? ` ${characteristic.unit}` : "";
-      const capTone = (val) => (val === null ? "" : (val >= 1.33 ? "ok" : (val < 1 ? "nok" : "warn")));
+      const cpkTargetStr = typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(characteristic.cpkTarget) : (characteristic.cpkTarget || "1.33");
+      const cpkTarget = Number(cpkTargetStr) || 1.33;
+      const capTone = (val) => (val === null ? "" : (val >= cpkTarget ? "ok" : (val >= 1.0 ? "warn" : "nok")));
       const cpkStatus = metrics.cpk === null
         ? { label: t("Málo dat"), tone: "" }
-        : (metrics.cpk >= 1.33
+        : (metrics.cpk >= cpkTarget
           ? { label: t("Způsobilý"), tone: "ok" }
           : (metrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" }));
       const rangeVal = metrics.max - metrics.min;
@@ -842,6 +844,7 @@
           title: t("Statistika hodnot"),
           rows: [
             [t("Počet měření"), String(metrics.n)],
+            [t("Cílové Cpk"), `≥ ${formatHistoryNumber(cpkTarget)}`],
             [t("Průměr (X̄)"), `${formatHistoryNumber(Number(metrics.average.toFixed(4)))}${unitSuffix}`],
             [t("Sm. odchylka (s)"), metrics.stdDev !== null ? formatHistoryNumber(Number(metrics.stdDev.toFixed(4))) : "—"],
             [t("Minimum"), `${formatHistoryNumber(metrics.min)}${unitSuffix}`],
@@ -852,7 +855,7 @@
         })
       );
       status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
-      lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics };
+      lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics, cpkTarget };
       drawAnalysisChart(canvas, characteristic, points, limits);
     }
 
@@ -1393,7 +1396,8 @@
             metrics: lastAnalysisRender.metrics,
             points: lastAnalysisRender.points,
             chartDataUrl,
-            createdAt
+            createdAt,
+            cpkTarget: lastAnalysisRender.cpkTarget
           });
           const bytes = await window.electronAPI.renderVectorPdf(spcHtml);
           pdfBlob = new Blob([bytes], { type: "application/pdf" });

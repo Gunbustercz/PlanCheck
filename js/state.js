@@ -29,6 +29,15 @@
     const PDF_DIRECTORY_HANDLE_KEY = "pdf-target-directory";
     const defaultOperators = [];
     const BINARY_CHARACTERISTIC_TYPE = "Rozměr OK / NOK";
+    const DEFAULT_CPK_TARGET = "1.33";
+    const CPK_TARGET_OPTIONS = ["1", "1.33", "1.67"];
+    function normalizeCpkTarget(value) {
+      const normalized = String(value ?? "").trim().replace(",", ".");
+      if (normalized === "1" || normalized === "1.0" || normalized === "1.00") return "1";
+      if (normalized === "1.67") return "1.67";
+      if (normalized === "1.33") return "1.33";
+      return DEFAULT_CPK_TARGET;
+    }
     const defaultCharacteristicTypeK2009 = {
       Drsnost: "150",
       Vzdálenost: "200",

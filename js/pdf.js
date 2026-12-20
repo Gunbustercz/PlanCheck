@@ -162,106 +162,237 @@
 </html>`;
     }
 
-    function buildSpcReportPdfHtml({ partName, characteristic, limits, metrics, points, chartDataUrl, createdAt }) {
+    function buildSpcReportPdfHtml({ partName, characteristic, limits, metrics, points, chartDataUrl, createdAt, cpkTarget }) {
       const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
         dateStyle: "long",
         timeStyle: "medium"
       }).format(createdAt);
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
       const unit = characteristic.unit || "";
+      const unitSuffix = unit ? ` ${unit}` : "";
       const fmtNum = (val) => {
         if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
         return typeof formatHistoryNumber === "function" ? formatHistoryNumber(val) : String(val);
       };
       const fmtDate = (iso) => (typeof formatHistoryDate === "function" ? formatHistoryDate(iso) : String(iso || "—"));
       const safeMetrics = metrics || { n: points.length, min: null, max: null, average: null, stdDev: null, cp: null, cpk: null };
-      const statCards = binary
-        ? [
-            [t("Měření"), String(points.length)],
-            ["OK", String(points.filter((p) => p.ok).length)],
-            ["NOK", String(points.filter((p) => !p.ok).length)]
-          ]
-        : [
-            [t("Měření"), String(safeMetrics.n)],
-            ["Min", safeMetrics.min !== null ? `${fmtNum(safeMetrics.min)} ${unit}`.trim() : "—"],
-            ["Max", safeMetrics.max !== null ? `${fmtNum(safeMetrics.max)} ${unit}`.trim() : "—"],
-            [t("Průměr"), safeMetrics.average !== null ? `${fmtNum(safeMetrics.average)} ${unit}`.trim() : "—"],
-            ["s", safeMetrics.stdDev !== null ? fmtNum(Number(safeMetrics.stdDev.toFixed(4))) : "—"],
-            ["Cp", safeMetrics.cp !== null ? safeMetrics.cp.toFixed(2) : "—"],
-            ["Cpk", safeMetrics.cpk !== null ? safeMetrics.cpk.toFixed(2) : "—"]
-          ];
-      const statsHtml = statCards.map(([label, val]) =>
-        `<div class="stat-box"><div class="stat-label">${escapeHtmlText(label)}</div><div class="stat-val">${escapeHtmlText(val)}</div></div>`
-      ).join("");
+      const targetCpk = Number(cpkTarget || (typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(characteristic.cpkTarget) : characteristic.cpkTarget) || 1.33);
+      const okCount = points.filter((p) => p.ok).length;
+      const nokCount = points.length - okCount;
+      const pct = points.length > 0 ? Math.round((okCount / points.length) * 100) : 0;
+      const capTone = (val) => (val === null ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
+      const statusBadge = binary
+        ? { label: points.length ? `${pct} % OK` : "—", tone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : "") }
+        : (safeMetrics.cpk === null
+          ? { label: t("Málo dat"), tone: "" }
+          : (safeMetrics.cpk >= targetCpk
+            ? { label: t("Způsobilý"), tone: "ok" }
+            : (safeMetrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" })));
+
       const limitSummary = binary
         ? "OK / NOK"
-        : `${Number.isFinite(limits?.lower) ? fmtNum(limits.lower) : "—"} .. ${Number.isFinite(limits?.upper) ? fmtNum(limits.upper) : "—"} ${unit}`.trim();
+        : `${Number.isFinite(limits?.lower) ? fmtNum(limits.lower) : "—"} – ${Number.isFinite(limits?.upper) ? fmtNum(limits.upper) : "—"}${unitSuffix}`;
+
+      const rangeVal = (safeMetrics.max !== null && safeMetrics.min !== null) ? safeMetrics.max - safeMetrics.min : null;
+      const kvRows = binary
+        ? [
+            [t("Počet měření"), String(points.length)],
+            ["OK", String(okCount)],
+            ["NOK", String(nokCount)]
+          ]
+        : [
+            [t("Počet měření"), String(safeMetrics.n)],
+            [t("Cílové Cpk"), `≥ ${fmtNum(targetCpk)}`],
+            [t("Průměr (X̄)"), safeMetrics.average !== null ? `${fmtNum(Number(safeMetrics.average.toFixed(4)))}${unitSuffix}` : "—"],
+            [t("Sm. odchylka (s)"), safeMetrics.stdDev !== null ? fmtNum(Number(safeMetrics.stdDev.toFixed(4))) : "—"],
+            [t("Minimum"), safeMetrics.min !== null ? `${fmtNum(safeMetrics.min)}${unitSuffix}` : "—"],
+            [t("Maximum"), safeMetrics.max !== null ? `${fmtNum(safeMetrics.max)}${unitSuffix}` : "—"],
+            [t("Rozpětí (R)"), rangeVal !== null ? `${fmtNum(Number(rangeVal.toFixed(4)))}${unitSuffix}` : "—"],
+            [t("Toleranční meze"), limitSummary]
+          ];
+      const kvHtml = kvRows.map(([k, v]) =>
+        `<div class="kv-row"><span>${escapeHtmlText(k)}</span><strong>${escapeHtmlText(v)}</strong></div>`
+      ).join("");
+
+      const capCardHtml = binary
+        ? `<div class="side-card">
+            <div class="card-head">
+              <span class="card-title">${escapeHtmlText(t("Výsledek"))}</span>
+              <span class="pill ${statusBadge.tone ? `is-${statusBadge.tone}` : ""}">${escapeHtmlText(statusBadge.label)}</span>
+            </div>
+            <div class="pass-block">
+              <div class="pass-top"><span>${escapeHtmlText(t("Vyhovuje"))}</span><strong>${okCount} / ${points.length} (${pct} %)</strong></div>
+              <div class="ratio-track"><div class="ratio-fill" style="width:${pct}%"></div></div>
+            </div>
+          </div>`
+        : `<div class="side-card">
+            <div class="card-head">
+              <span class="card-title">${escapeHtmlText(t("Způsobilost procesu"))}</span>
+              <span class="pill ${statusBadge.tone ? `is-${statusBadge.tone}` : ""}">${escapeHtmlText(statusBadge.label)}</span>
+            </div>
+            <div class="cap-pair">
+              <div class="cap-box ${capTone(safeMetrics.cpk) ? `is-${capTone(safeMetrics.cpk)}` : ""}">
+                <span>Cpk</span>
+                <strong>${safeMetrics.cpk !== null ? escapeHtmlText(fmtNum(Number(safeMetrics.cpk.toFixed(2)))) : "—"}</strong>
+              </div>
+              <div class="cap-box ${capTone(safeMetrics.cp) ? `is-${capTone(safeMetrics.cp)}` : ""}">
+                <span>Cp</span>
+                <strong>${safeMetrics.cp !== null ? escapeHtmlText(fmtNum(Number(safeMetrics.cp.toFixed(2)))) : "—"}</strong>
+              </div>
+            </div>
+            <div class="pass-block">
+              <div class="pass-top"><span>${escapeHtmlText(t("Vyhovuje"))}</span><strong>${okCount} / ${safeMetrics.n} (${pct} %)</strong></div>
+              <div class="ratio-track"><div class="ratio-fill" style="width:${pct}%"></div></div>
+            </div>
+          </div>`;
+
+      const legendHtml = binary
+        ? `<span class="leg leg-line">${escapeHtmlText(t("Naměřeno"))}</span><span class="leg leg-ok">OK</span><span class="leg leg-nok">NOK</span>`
+        : `<span class="leg leg-line">${escapeHtmlText(t("Naměřeno"))}</span><span class="leg leg-limit">${escapeHtmlText(t("Meze"))}</span><span class="leg leg-mean">${escapeHtmlText(t("Průměr (X̄)"))}</span>${Number.isFinite(limits?.nominal) ? `<span class="leg leg-nom">${escapeHtmlText(t("Nominál"))}</span>` : ""}`;
+
       const rowsHtml = points.map((point, index) => {
-        const valText = binary ? (point.ok ? "OK" : "NOK") : `${fmtNum(point.value)} ${unit}`.trim();
-        return `<tr>
-          <td>${index + 1}</td>
+        const valText = binary ? (point.ok ? "OK" : "NOK") : `${fmtNum(point.value)}${unitSuffix}`;
+        return `<tr class="${point.ok ? "" : "row-nok"}">
+          <td class="num-col">${index + 1}</td>
           <td>${escapeHtmlText(fmtDate(point.savedAt))}</td>
-          <td>${escapeHtmlText(point.serialNumber || "—")}</td>
+          <td class="mono-col">${escapeHtmlText(point.serialNumber || "—")}</td>
           <td>${escapeHtmlText(point.operator || "—")}</td>
-          <td>${escapeHtmlText(valText)}</td>
-          <td class="result-cell ${point.ok ? "cell-ok" : "cell-nok"}">${point.ok ? "OK" : "NOK"}</td>
+          <td class="mono-col">${escapeHtmlText(valText)}</td>
+          <td class="result-col"><span class="res-badge ${point.ok ? "ok" : "nok"}">${point.ok ? "OK" : "NOK"}</span></td>
         </tr>`;
       }).join("");
+
+      const charTitle = [characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—";
       return `<!doctype html>
 <html lang="${escapeHtmlText(PlanCheckI18n.language)}">
 <head>
 <meta charset="utf-8">
 <style>
-  @page { size: A4 portrait; margin: 14mm 13mm 15mm 13mm; }
+  @page { size: A4 portrait; margin: 11mm 11mm 12mm 11mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, "Segoe UI", system-ui, sans-serif; color: #17212b; font-size: 9.5pt; line-height: 1.35; }
-  h1 { margin: 0 0 4px; font-size: 15pt; color: #164b78; }
-  .sub { margin: 0 0 12px; color: #526170; font-size: 9pt; }
-  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 10px 12px; border: 1px solid #d8e0e8; border-radius: 4px; background: #fbfcfe; margin-bottom: 12px; }
-  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-bottom: 12px; }
-  .stat-box { border: 1px solid #c5d5e6; border-radius: 4px; padding: 6px 8px; background: #f4f8fc; text-align: center; }
-  .stat-label { font-size: 7.5pt; color: #526170; font-weight: 700; text-transform: uppercase; }
-  .stat-val { font-size: 11pt; font-weight: 700; color: #164b78; margin-top: 2px; }
-  .chart-wrap { border: 1px solid #d8e0e8; border-radius: 4px; padding: 8px; background: #fff; margin-bottom: 14px; text-align: center; }
-  .chart-wrap img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-  table { width: 100%; border-collapse: collapse; }
+  body { margin: 0; font-family: "Segoe UI", Arial, system-ui, sans-serif; color: #17202b; background: #ffffff; font-size: 8.6pt; line-height: 1.35; }
+  .topbar { background: #1c2735; color: #f1f5f9; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 3px solid #0f766e; }
+  .topbar-brand { font-size: 13pt; font-weight: 800; letter-spacing: -0.02em; }
+  .topbar-sub { font-size: 8pt; color: #9eb0c4; margin-top: 2px; }
+  .topbar-right { text-align: right; }
+  .topbar-app { font-size: 10pt; font-weight: 800; color: #5eead4; }
+  .topbar-date { font-size: 7.6pt; color: #cbd5e1; margin-top: 2px; }
+  .meta-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; border: 1px solid #d8e0e8; border-radius: 7px; background: #f4f6f9; margin-bottom: 10px; }
+  .meta-item span { display: block; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; font-weight: 700; }
+  .meta-item strong { display: block; font-size: 8.6pt; color: #17202b; margin-top: 1px; }
+  .dashboard { display: grid; grid-template-columns: 1.78fr 1fr; gap: 10px; align-items: stretch; margin-bottom: 12px; }
+  .chart-card { border: 1px solid #d8e0e8; border-radius: 8px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; }
+  .chart-head { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 8px 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chart-title { font-size: 9.2pt; font-weight: 700; color: #17202b; }
+  .chart-sub { font-size: 7.4pt; color: #64748b; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 7pt; color: #475569; font-weight: 600; }
+  .leg { display: inline-flex; align-items: center; gap: 4px; }
+  .leg::before { content: ""; display: inline-block; width: 11px; height: 0; border-top: 2px solid #0f766e; }
+  .leg-limit::before { border-top: 1.8px dashed #be123c; }
+  .leg-mean::before { border-top: 1.8px dotted #b45309; }
+  .leg-nom::before { border-top: 1.8px dashed #64748b; }
+  .leg-ok::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: #15803d; }
+  .leg-nok::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: #be123c; }
+  .chart-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px; background: #ffffff; }
+  .chart-body img { width: 100%; height: auto; display: block; margin: 0 auto; }
+  .sidebar { display: grid; gap: 8px; }
+  .side-card { border: 1px solid #d8e0e8; border-radius: 8px; padding: 9px 11px; background: #f8fafc; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .card-title { font-size: 7pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+  .pill { padding: 1.5px 7px; border-radius: 999px; font-size: 7pt; font-weight: 700; background: #e5eaf0; color: #475569; }
+  .pill.is-ok { background: #ecfdf3; color: #146534; border: 1px solid #86efac; }
+  .pill.is-warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+  .pill.is-nok { background: #fff1f2; color: #9f1239; border: 1px solid #fda4af; }
+  .cap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .cap-box { border: 1px solid #d8e0e8; border-radius: 6px; padding: 6px 8px; background: #ffffff; }
+  .cap-box span { display: block; font-size: 7pt; font-weight: 700; color: #64748b; }
+  .cap-box strong { display: block; font-family: Consolas, monospace; font-size: 12pt; font-weight: 800; color: #17202b; margin-top: 1px; }
+  .cap-box.is-ok { background: #ecfdf3; border-color: #86efac; }
+  .cap-box.is-ok strong { color: #146534; }
+  .cap-box.is-warn { background: #fffbeb; border-color: #fcd34d; }
+  .cap-box.is-warn strong { color: #92400e; }
+  .cap-box.is-nok { background: #fff1f2; border-color: #fda4af; }
+  .cap-box.is-nok strong { color: #9f1239; }
+  .pass-block { display: grid; gap: 4px; }
+  .pass-top { display: flex; justify-content: space-between; font-size: 7.8pt; color: #475569; }
+  .pass-top strong { color: #17202b; }
+  .ratio-track { height: 5px; border-radius: 999px; background: #ffe4e6; overflow: hidden; }
+  .ratio-fill { height: 100%; background: #15803d; border-radius: 999px; }
+  .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid #e2e8f0; font-size: 7.9pt; }
+  .kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .kv-row span { color: #475569; }
+  .kv-row strong { font-family: Consolas, monospace; color: #17202b; font-weight: 700; text-align: right; }
+  table { width: 100%; border-collapse: collapse; border: 1px solid #d8e0e8; border-radius: 6px; overflow: hidden; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
-  th { background: #245c91; color: #fff; font-weight: 700; text-align: left; padding: 5px 6px; border: 1px solid #5783ac; font-size: 8.5pt; }
-  td { padding: 5px 6px; border: 1px solid #d8e0e8; font-size: 8.5pt; }
-  tbody tr:nth-child(even) td { background: #f7f9fc; }
-  .result-cell { font-weight: 700; text-align: center; }
-  .cell-ok { background: #e8f5ec !important; color: #176b3a; }
-  .cell-nok { background: #fbeaea !important; color: #a32121; }
-  .footer { margin-top: 12px; font-size: 8pt; color: #526170; display: flex; justify-content: space-between; border-top: 1px solid #d8e0e8; padding-top: 6px; }
+  th { background: #1c2735; color: #f8fafc; font-weight: 700; text-align: left; padding: 5.5px 7px; font-size: 7.6pt; text-transform: uppercase; letter-spacing: 0.03em; }
+  td { padding: 4.5px 7px; border-bottom: 1px solid #e2e8f0; font-size: 8pt; }
+  tbody tr:nth-child(even) td { background: #f8fafc; }
+  tbody tr.row-nok td { background: #fff1f2; }
+  .num-col { color: #64748b; width: 6%; }
+  .mono-col { font-family: Consolas, monospace; font-weight: 600; }
+  .result-col { text-align: center; width: 10%; }
+  .res-badge { display: inline-block; min-width: 38px; padding: 1.5px 7px; border-radius: 999px; font-size: 7.2pt; font-weight: 800; text-align: center; }
+  .res-badge.ok { background: #ecfdf3; color: #146534; border: 1px solid #86efac; }
+  .res-badge.nok { background: #be123c; color: #ffffff; }
+  .footer { margin-top: 10px; font-size: 7.4pt; color: #64748b; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 6px; }
 </style>
 </head>
 <body>
-  <h1>${escapeHtmlText(t("SPC protokol analýzy měření"))}</h1>
-  <p class="sub">${escapeHtmlText(t("Protokol vytvořen {0}", dateText))}</p>
-  <div class="meta-grid">
-    <div><strong>${escapeHtmlText(t("Díl"))}:</strong> ${escapeHtmlText(partName || "—")}</div>
-    <div><strong>${escapeHtmlText(t("Charakteristika"))}:</strong> ${escapeHtmlText([characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—")}</div>
-    <div><strong>${escapeHtmlText(t("Typ charakteristiky"))}:</strong> ${escapeHtmlText(displayCharacteristicType(characteristic.characteristicType) || "—")}</div>
-    <div><strong>${escapeHtmlText(t("Toleranční meze"))}:</strong> ${escapeHtmlText(limitSummary)}</div>
+  <div class="topbar">
+    <div>
+      <div class="topbar-brand">${escapeHtmlText(t("SPC protokol analýzy měření"))}</div>
+      <div class="topbar-sub">${escapeHtmlText(partName || "—")} · ${escapeHtmlText(charTitle)}</div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-app">PlanCheck</div>
+      <div class="topbar-date">${escapeHtmlText(dateText)}</div>
+    </div>
   </div>
-  <div class="stats-grid">${statsHtml}</div>
-  ${chartDataUrl ? `<div class="chart-wrap"><img src="${chartDataUrl}" alt="SPC Chart"></div>` : ""}
+  <div class="meta-bar">
+    <div class="meta-item"><span>${escapeHtmlText(t("Díl"))}</span><strong>${escapeHtmlText(partName || "—")}</strong></div>
+    <div class="meta-item"><span>${escapeHtmlText(t("Charakteristika"))}</span><strong>${escapeHtmlText(charTitle)}</strong></div>
+    <div class="meta-item"><span>${escapeHtmlText(t("Typ charakteristiky"))}</span><strong>${escapeHtmlText(displayCharacteristicType(characteristic.characteristicType) || "—")}</strong></div>
+    <div class="meta-item"><span>${escapeHtmlText(t("Toleranční meze"))}</span><strong>${escapeHtmlText(limitSummary)}</strong></div>
+  </div>
+  <div class="dashboard">
+    <div class="chart-card">
+      <div class="chart-head">
+        <div>
+          <div class="chart-title">${escapeHtmlText(charTitle)}</div>
+          <div class="chart-sub">${escapeHtmlText(partName || "")}</div>
+        </div>
+        <div class="legend">${legendHtml}</div>
+      </div>
+      <div class="chart-body">
+        ${chartDataUrl ? `<img src="${chartDataUrl}" alt="SPC Chart">` : ""}
+      </div>
+    </div>
+    <div class="sidebar">
+      ${capCardHtml}
+      <div class="side-card">
+        <div class="card-head">
+          <span class="card-title">${escapeHtmlText(t("Statistika hodnot"))}</span>
+        </div>
+        ${kvHtml}
+      </div>
+    </div>
+  </div>
   <table>
     <thead>
       <tr>
-        <th style="width: 7%">#</th>
+        <th style="width: 6%">#</th>
         <th style="width: 24%">${escapeHtmlText(t("Datum a čas"))}</th>
         <th style="width: 24%">${escapeHtmlText(t("Sériové číslo"))}</th>
-        <th style="width: 19%">${escapeHtmlText(t("Obsluha"))}</th>
+        <th style="width: 20%">${escapeHtmlText(t("Obsluha"))}</th>
         <th style="width: 16%">${escapeHtmlText(t("Naměřeno"))}</th>
-        <th style="width: 10%">${escapeHtmlText(t("Výsledek"))}</th>
+        <th style="width: 10%; text-align: center">${escapeHtmlText(t("Výsledek"))}</th>
       </tr>
     </thead>
     <tbody>${rowsHtml}</tbody>
   </table>
   <div class="footer">
-    <span>PlanCheck</span>
+    <span>PlanCheck · ${escapeHtmlText(t("SPC protokol analýzy měření"))}</span>
     <span>${escapeHtmlText(dateText)}</span>
   </div>
 </body>
