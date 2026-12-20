@@ -6,7 +6,7 @@
 
 **Kontrola měření a kvality · Measurement and quality control**
 
-![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-1.5.0-2f6fb3)
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-2.0.0-2f6fb3)
 ![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN-orange)
@@ -28,13 +28,14 @@ PlanCheck je desktopová aplikace (Electron) pro zadávání výsledků měřen�
 - **Rychlé zadání měření** – výběr dílu a obsluhy, sériové číslo, naměřené hodnoty; po každé hodnotě okamžité **OK / NOK** podle tolerance. Enter přeskočí na další charakteristiku.
 - **Správa dílů** – hlavička dílu, libovolný počet charakteristik, u každé volba typu (drsnost, vzdálenost, průměr, rádius, úhel), tolerance a nominální hodnoty, seznam obsluh.
 - **Export DFQ** – konfigurovatelné mapování polí K, hodnoty K2009 podle typu charakteristiky, šablona názvu souboru a cílová složka; lze nastavit vlastní podsložku, případně ukládat přímo do cílové složky.
-- **PDF protokol** – záhlaví s logem, úprava nadpisu a podnadpisu, živý náhled před uložením, šablona názvu souboru.
+- **PDF protokol** – vektorový textový PDF protokol (vyhledávatelný a ostrý tisk) se záhlavím a logem, úprava nadpisu a podnadpisu, živý náhled před uložením, šablona názvu souboru.
 - **Volitelné výstupy** – generování souboru DFQ i protokolu PDF lze v nastavení jednotlivě vypnout; měření se pak jen vyhodnotí bez ukládání souborů.
-- **Dotykový režim** – na dotykové obrazovce se zobrazí přehledná numerická klávesnice pro rychlé zadávání hodnot.
+- **Dotykový režim, čtečka kódů a zkratky** – na dotykové obrazovce numerická klávesnice (včetně `±` a `✕`), režim USB čtečky čárových/QR kódů (automatické přepnutí dílu `ČÍSLO_DÍLU|SÉRIOVÉ_Č`), automatické ukládání rozpracovaného konceptu a zkratky (`Ctrl+Enter` uložit, `Ctrl+P` náhled PDF, `Alt+1/2/3` přepínání stránek).
+- **Zámek Nastavení (PIN)** – volitelný 4–12místný PIN uložený lokálně jako SHA-256 otisk chrání Nastavení před nechtěnými zásahy obsluhy.
 - **Dvojjazyčné rozhraní** – čeština a angličtina přepínané jedním tlačítkem; jazyk se promítne i do PDF a manuálu.
 - **Zálohy** – export a import nastavení dílů, obsluh, DFQ, PDF, vzhledu a přepínačů generování výstupů do JSON. Výstupní soubory zálohujte a cílové složky zaznamenejte samostatně.
 - **Světlý a tmavý režim**, vestavěný manuál a licence.
-- **Historie měření** – každé potvrzené měření se automaticky ukládá jako JSON do výchozí složky `Dokumenty/PlanCheck/measurements` (lze změnit v *Nastavení → Záloha*). V záložce **Historie** lze podle dílu procházet jednotlivá měření, otevírat jejich detail, vytvářet z nich PDF protokoly a mazat je; část **Analýza** zobrazuje grafy naměřených hodnot s tolerančními mezemi, nominální hodnotou a statistikami (min/max/průměr, sm. odchylka, Cp/Cpk, počet OK).
+- **Historie měření a SPC analýza** – každé potvrzené měření se automaticky ukládá jako JSON do výchozí složky `Dokumenty/PlanCheck/measurements` (lze změnit v *Nastavení → Záloha*). V záložce **Historie** lze filtrovat, vyhledávat, otevírat detail, exportovat přehled do **CSV (UTF-8 BOM)**, vytvářet PDF protokoly a mazat záznamy; část **Analýza** zobrazuje SPC grafy s tolerancemi, statistikami (`min`, `max`, `průměr`, `s`, `Cp`, `Cpk`), uložením grafu jako **PNG** a tvorbou souhrnného **SPC PDF protokolu**.
 - **Aktualizace** přes GitHub Releases pro instalovanou verzi i nové portable verze – při stahování nové verze instalátoru se zobrazuje okno s průběhem stahování.
 
 ## Ukázky
@@ -94,7 +95,8 @@ Vyžaduje [Node.js](https://nodejs.org/) 22.12.0 nebo novější (doporučena ve
 ```bash
 npm install
 npm start          # spuštění aplikace bez instalátoru
-npm test           # automatická kontrola
+npm test           # automatická kontrola (unit + regrese + překlady)
+npm run test:e2e   # E2E test živé Electron aplikace (na Linuxu s xvfb-run -a)
 npm run dist:win   # Windows instalátor (složka dist/)
 npm run dist:linux # Linux AppImage + tar.gz
 npm run dist:flatpak # Flatpak (flatpak-builder + runtime 25.08)
@@ -110,13 +112,13 @@ npm run portable   # portable ZIP (po dist:win)
 
 | Soubor | Účel |
 |---|---|
-| `index.html` | Uživatelské rozhraní (markup + styly), logika je v modulech níže |
+| `index.html` / `styles.css` | Uživatelské rozhraní (HTML markup + oddělené CSS se striktní CSP bez `'unsafe-inline'`) |
 | `i18n.js` | Slovník a překladové funkce (čeština je zdrojový jazyk, angličtina je ve slovníku `EN`) |
-| `js/` | Logika aplikace rozdělená do modulů: `boot`, `utils`, `settings-load`, `parts`, `state`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (načítají se v tomto pořadí) |
-| `main.cjs` / `preload.cjs` | Hlavní proces Electronu, souborové operace, aktualizace |
+| `js/` | Logika aplikace rozdělená do modulů: `core`, `boot`, `utils`, `settings-load`, `parts`, `state`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (načítají se v tomto pořadí) |
+| `main.cjs` / `preload.cjs` | Hlavní proces Electronu, vektorové PDF (`printToPDF`), souborové operace, aktualizace |
 | `MANUAL.md`, `MANUAL.en.md` | Uživatelský návod (CS / EN) |
 | `docs/` | Školicí PDF příručky (jsou součástí instalace i portable verze) a screenshoty pro README |
-| `tests/app-check.cjs` | Automatická kontrola, včetně úplnosti překladů |
+| `tests/` | Automatické kontroly (`app-check.cjs`, `portable-update-check.cjs`, `core-check.cjs`, `regression-check.cjs`, `e2e-electron.cjs`) |
 
 ### Přidání jazykových textů
 
@@ -203,7 +205,8 @@ Requires [Node.js](https://nodejs.org/) 22.12.0 or later (LTS recommended).
 ```bash
 npm install
 npm start          # run the app without an installer
-npm test           # automated check
+npm test           # automated checks (unit + regression + i18n)
+npm run test:e2e   # live Electron E2E test (on Linux with xvfb-run -a)
 npm run dist:win   # Windows installer (dist/ folder)
 npm run dist:linux # Linux AppImage + tar.gz
 npm run dist:flatpak # Flatpak (flatpak-builder + runtime 25.08)
@@ -219,13 +222,13 @@ npm run portable   # portable ZIP (after dist:win)
 
 | File | Purpose |
 |---|---|
-| `index.html` | User interface (markup + styles); logic lives in the modules below |
+| `index.html` / `styles.css` | User interface (HTML markup + external CSS with strict CSP without `'unsafe-inline'`) |
 | `i18n.js` | Dictionary and translation helpers (Czech is the source language, English lives in the `EN` dictionary) |
-| `js/` | Application logic split into modules: `boot`, `utils`, `settings-load`, `parts`, `state`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (loaded in this order) |
-| `main.cjs` / `preload.cjs` | Electron main process, file operations, updates |
+| `js/` | Application logic split into modules: `core`, `boot`, `utils`, `settings-load`, `parts`, `state`, `directory`, `pdf`, `export`, `settings`, `editors`, `updates`, `history`, `docs`, `app` (loaded in this order) |
+| `main.cjs` / `preload.cjs` | Electron main process, vector PDF (`printToPDF`), file operations, updates |
 | `MANUAL.md`, `MANUAL.en.md` | User guide (CS / EN) |
 | `docs/` | Training PDF guides (included in the installer and portable version) and screenshots for the README |
-| `tests/app-check.cjs` | Automated check, including translation completeness |
+| `tests/` | Automated test suites (`app-check.cjs`, `portable-update-check.cjs`, `core-check.cjs`, `regression-check.cjs`, `e2e-electron.cjs`) |
 
 ### Adding UI texts
 

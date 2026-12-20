@@ -12,6 +12,7 @@ const readText = (filePath) => fs.readFileSync(filePath, "utf8").replace(/\r\n/g
 const jsFiles = fs.readdirSync(jsDir).filter((name) => name.endsWith(".js")).sort();
 const jsSources = jsFiles.map((name) => ({ name, source: readText(path.join(jsDir, name)) }));
 const html = readText(path.join(root, "index.html"))
+  + "\n" + readText(path.join(root, "styles.css"))
   + "\n" + jsSources.map(({ source }) => source).join("\n");
 const main = readText(path.join(root, "main.cjs"));
 const preload = readText(path.join(root, "preload.cjs"));

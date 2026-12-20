@@ -533,43 +533,10 @@
     }
 
     function computeSpcMetrics(values, lower, upper) {
-      const n = values.length;
-      if (n === 0) {
+      if (!values.length) {
         return null;
       }
-      let min = Infinity;
-      let max = -Infinity;
-      let sum = 0;
-      for (const value of values) {
-        if (value < min) min = value;
-        if (value > max) max = value;
-        sum += value;
-      }
-      const average = sum / n;
-      let stdDev = null;
-      let cp = null;
-      let cpk = null;
-      if (n >= 2) {
-        let sumSq = 0;
-        for (const value of values) {
-          const diff = value - average;
-          sumSq += diff * diff;
-        }
-        stdDev = Math.sqrt(sumSq / (n - 1));
-        if (stdDev > 0) {
-          const hasLower = Number.isFinite(lower);
-          const hasUpper = Number.isFinite(upper);
-          if (hasLower && hasUpper && upper > lower) {
-            cp = (upper - lower) / (6 * stdDev);
-            cpk = Math.min((upper - average) / (3 * stdDev), (average - lower) / (3 * stdDev));
-          } else if (hasUpper) {
-            cpk = (upper - average) / (3 * stdDev);
-          } else if (hasLower) {
-            cpk = (average - lower) / (3 * stdDev);
-          }
-        }
-      }
-      return { n, min, max, average, stdDev, cp, cpk };
+      return PlanCheckCore.computeSpcMetrics(values, lower, upper);
     }
 
     async function renderAnalysis() {
@@ -632,6 +599,8 @@
           const ok = String(result.value).trim() === "0";
           points.push({
             savedAt: record.savedAt,
+            serialNumber: record.serialNumber || "",
+            operator: record.operator || "",
             value: ok ? 1 : 0,
             ok
           });
@@ -642,6 +611,8 @@
           }
           points.push({
             savedAt: record.savedAt,
+            serialNumber: record.serialNumber || "",
+            operator: record.operator || "",
             value: numericValue,
             ok: result.ok === true
           });
@@ -656,13 +627,13 @@
         const okCount = points.filter((point) => point.ok).length;
         stats.textContent = t("Binární charakteristika: vyhovuje {0} z {1} měření.", okCount, points.length);
         status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
-        lastAnalysisRender = { characteristic, points, limits };
+        lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics: null };
         drawAnalysisChart(canvas, characteristic, points, limits);
         return;
       }
       if (points.length === 0) {
         status.textContent = t("Pro tuto charakteristiku nejsou žádné numerické hodnoty.");
-        lastAnalysisRender = { characteristic, points: [], limits };
+        lastAnalysisRender = { partName: part.name, characteristic, points: [], limits, metrics: null };
         drawAnalysisChart(canvas, characteristic, [], limits);
         return;
       }
@@ -691,21 +662,28 @@
       }
       stats.textContent = summaryParts.join(" · ");
       status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
-      lastAnalysisRender = { characteristic, points, limits };
+      lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics };
       drawAnalysisChart(canvas, characteristic, points, limits);
     }
 
-    function drawAnalysisChart(canvas, characteristic, points, limits) {
-      const dpr = window.devicePixelRatio || 1;
-      const width = canvas.clientWidth || 900;
+    function drawAnalysisChart(canvas, characteristic, points, limits, forceLight = false) {
+      const dpr = forceLight ? 2 : (window.devicePixelRatio || 1);
+      const width = forceLight ? 900 : (canvas.clientWidth || 900);
       const height = 360;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      canvas.style.height = `${height}px`;
+      if (!forceLight) {
+        canvas.style.height = `${height}px`;
+      }
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      const dark = document.body.dataset.theme === "dark";
+      const dark = !forceLight && document.body.dataset.theme === "dark";
+      if (forceLight) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+      } else {
+        ctx.clearRect(0, 0, width, height);
+      }
       const textColor = dark ? "#cbd6e0" : "#526170";
       const axisColor = dark ? "#587087" : "#aebdca";
       const okColor = dark ? "#77dda7" : "#176b3a";
@@ -880,5 +858,176 @@
       showSettingsSaveToast(document.body.dataset.theme === "dark"
         ? t("Tmavý režim byl zapnut.")
         : t("Světlý režim byl zapnut."));
+    });
+
+    function buildExportDateStamp(date = new Date()) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+    }
+
+    async function saveExportedArtifact(filename, blobOrText, kind) {
+      if (window.electronAPI?.saveExportFile) {
+        const payload = typeof blobOrText === "string"
+          ? blobOrText
+          : new Uint8Array(await blobOrText.arrayBuffer());
+        return window.electronAPI.saveExportFile(filename, payload, kind);
+      }
+      const blob = typeof blobOrText === "string"
+        ? new Blob([blobOrText], { type: "text/csv;charset=utf-8" })
+        : blobOrText;
+      downloadBlob(blob, filename);
+      return { saved: true, name: filename };
+    }
+
+    document.querySelector("#export-history-csv")?.addEventListener("click", async () => {
+      const statusEl = document.querySelector("#history-status");
+      const items = filteredHistoryItems();
+      if (items.length === 0) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Pro aktuální filtr nejsou žádná měření k exportu.");
+        }
+        return;
+      }
+      try {
+        if (statusEl) {
+          statusEl.className = "hint";
+          statusEl.textContent = t("Připravuji export CSV...");
+        }
+        const records = [];
+        for (const item of items) {
+          try {
+            const record = await loadMeasurementRecord(item);
+            records.push({ ...record, allOk: item.allOk });
+          } catch {
+            // Poškozený záznam při exportu přeskočíme.
+          }
+        }
+        const csv = PlanCheckCore.buildHistoryCsv(records, {
+          delimiter: PlanCheckI18n.language === "en" ? "," : ";",
+          formatDate: (iso) => formatHistoryDate(iso),
+          labels: {
+            date: t("Datum a čas"),
+            part: t("Díl"),
+            serialNumber: t("Sériové číslo"),
+            operator: t("Obsluha"),
+            result: t("Výsledek"),
+            ok: "OK",
+            nok: "NOK"
+          }
+        });
+        const filename = `plancheck-historie-${buildExportDateStamp()}.csv`;
+        const outcome = await saveExportedArtifact(filename, csv, "csv");
+        if (statusEl) {
+          if (outcome?.saved) {
+            statusEl.className = "hint success";
+            statusEl.textContent = t("Export CSV byl uložen ({0} měření).", records.length);
+          } else {
+            statusEl.className = "hint";
+            statusEl.textContent = t("Export byl zrušen.");
+          }
+        }
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Export CSV se nepodařil: {0}", error.message);
+        }
+      }
+    });
+
+    document.querySelector("#export-analysis-png")?.addEventListener("click", async () => {
+      const statusEl = document.querySelector("#analysis-status");
+      if (!lastAnalysisRender?.characteristic || !lastAnalysisRender.points?.length) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Nejsou dostupná žádná data pro export grafu.");
+        }
+        return;
+      }
+      try {
+        const exportCanvas = document.createElement("canvas");
+        drawAnalysisChart(exportCanvas, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits, true);
+        const blob = await new Promise((resolve, reject) => {
+          exportCanvas.toBlob((result) => {
+            if (result) resolve(result);
+            else reject(new Error(t("Graf se nepodařilo převést do PNG.")));
+          }, "image/png");
+        });
+        const safePart = sanitizeFilename(lastAnalysisRender.partName || "plancheck").slice(0, 40) || "plancheck";
+        const filename = `plancheck-spc-${safePart}-${buildExportDateStamp()}.png`;
+        const outcome = await saveExportedArtifact(filename, blob, "png");
+        if (statusEl) {
+          if (outcome?.saved) {
+            statusEl.className = "hint success";
+            statusEl.textContent = t("Graf analýzy byl uložen jako PNG.");
+          } else {
+            statusEl.className = "hint";
+            statusEl.textContent = t("Export byl zrušen.");
+          }
+        }
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Export grafu se nepodařil: {0}", error.message);
+        }
+      }
+    });
+
+    document.querySelector("#export-analysis-pdf")?.addEventListener("click", async () => {
+      const statusEl = document.querySelector("#analysis-status");
+      if (!lastAnalysisRender?.characteristic || !lastAnalysisRender.points?.length) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Nejsou dostupná žádná data pro SPC protokol.");
+        }
+        return;
+      }
+      try {
+        if (statusEl) {
+          statusEl.className = "hint";
+          statusEl.textContent = t("Vytvářím SPC protokol PDF...");
+        }
+        const exportCanvas = document.createElement("canvas");
+        drawAnalysisChart(exportCanvas, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits, true);
+        const chartDataUrl = exportCanvas.toDataURL("image/png");
+        const createdAt = new Date();
+        let pdfBlob;
+        if (window.electronAPI?.renderVectorPdf) {
+          const spcHtml = buildSpcReportPdfHtml({
+            partName: lastAnalysisRender.partName,
+            characteristic: lastAnalysisRender.characteristic,
+            limits: lastAnalysisRender.limits,
+            metrics: lastAnalysisRender.metrics,
+            points: lastAnalysisRender.points,
+            chartDataUrl,
+            createdAt
+          });
+          const bytes = await window.electronAPI.renderVectorPdf(spcHtml);
+          pdfBlob = new Blob([bytes], { type: "application/pdf" });
+        } else {
+          // Fallback pro prohlížeč: vloží vyrenderovaný graf jako stránku PDF.
+          const jpegBlob = await new Promise((resolve, reject) => {
+            exportCanvas.toBlob((res) => (res ? resolve(res) : reject(new Error(t("SPC protokol se nepodařilo vytvořit.")))), "image/jpeg", 0.92);
+          });
+          pdfBlob = createPdfBlob([new Uint8Array(await jpegBlob.arrayBuffer())], exportCanvas.width, exportCanvas.height);
+        }
+        const safePart = sanitizeFilename(lastAnalysisRender.partName || "plancheck").slice(0, 40) || "plancheck";
+        const filename = `plancheck-spc-${safePart}-${buildExportDateStamp(createdAt)}.pdf`;
+        const outcome = await saveExportedArtifact(filename, pdfBlob, "pdf");
+        if (statusEl) {
+          if (outcome?.saved) {
+            statusEl.className = "hint success";
+            statusEl.textContent = t("SPC protokol PDF byl uložen.");
+          } else {
+            statusEl.className = "hint";
+            statusEl.textContent = t("Export byl zrušen.");
+          }
+        }
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("SPC protokol PDF se nepodařilo vytvořit: {0}", error.message);
+        }
+      }
     });
 

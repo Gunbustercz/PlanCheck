@@ -66,7 +66,10 @@ const MESSAGES_EN = {
   "Neplatné parametry čištění portable aktualizace.": "Invalid portable update cleanup parameters.",
   "Pomocný proces aktualizace stále běží. Dočasné soubory: {0}": "The update helper is still running. Temporary files: {0}",
   "Neplatné potvrzení spuštění portable aktualizace.": "Invalid portable update startup confirmation.",
-  "Úklid dočasných souborů portable aktualizace selhal: {0}": "Portable update cleanup failed: {0}"
+  "Úklid dočasných souborů portable aktualizace selhal: {0}": "Portable update cleanup failed: {0}",
+  "Neplatný obsah pro vytvoření PDF.": "Invalid content for PDF generation.",
+  "Neplatný typ exportovaného souboru.": "Invalid export file type.",
+  "Uložit exportovaný soubor": "Save exported file"
 };
 
 function L(text, ...args) {
@@ -969,11 +972,95 @@ handleIpc("updates:check", () => checkForUpdates());
 handleIpc("updates:download", () => autoUpdater?.downloadUpdate());
 handleIpc("updates:install", () => autoUpdater?.quitAndInstall());
 handleIpc("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
+const EXPORT_KIND_FILTERS = {
+  csv: { ext: ".csv", name: "CSV", extensions: ["csv"] },
+  png: { ext: ".png", name: "PNG", extensions: ["png"] },
+  pdf: { ext: ".pdf", name: "PDF", extensions: ["pdf"] }
+};
+
+async function renderVectorPdfFromHtml(html) {
+  if (typeof html !== "string" || !html.trim() || Buffer.byteLength(html, "utf8") > 10 * 1024 * 1024) {
+    throw new Error(L("Neplatný obsah pro vytvoření PDF."));
+  }
+  const printWin = new BrowserWindow({
+    show: false,
+    width: 794,
+    height: 1123,
+    webPreferences: {
+      javascript: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true
+    }
+  });
+  try {
+    printWin.webContents.on("will-navigate", (event) => event.preventDefault());
+    printWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const pdfBuffer = await printWin.webContents.printToPDF({
+      printBackground: true,
+      pageSize: "A4",
+      preferCSSPageSize: true,
+      margins: { top: 0, bottom: 0, left: 0, right: 0 }
+    });
+    return new Uint8Array(pdfBuffer);
+  } finally {
+    if (!printWin.isDestroyed()) {
+      printWin.destroy();
+    }
+  }
+}
+
+async function saveExportFile(defaultName, data, kind) {
+  const spec = EXPORT_KIND_FILTERS[kind];
+  if (!spec) {
+    throw new Error(L("Neplatný typ exportovaného souboru."));
+  }
+  const cleanBase = path.basename(String(defaultName || `plancheck-export${spec.ext}`))
+    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "_")
+    .slice(0, 180) || `plancheck-export${spec.ext}`;
+  const suggested = cleanBase.toLowerCase().endsWith(spec.ext) ? cleanBase : `${cleanBase}${spec.ext}`;
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: L("Uložit exportovaný soubor"),
+    defaultPath: path.join(app.getPath("documents"), suggested),
+    filters: [{ name: spec.name, extensions: spec.extensions }]
+  });
+  if (result.canceled || !result.filePath) {
+    return { saved: false };
+  }
+  let targetPath = result.filePath;
+  if (!targetPath.toLowerCase().endsWith(spec.ext)) {
+    targetPath = `${targetPath}${spec.ext}`;
+  }
+  let buffer;
+  if (typeof data === "string") {
+    buffer = Buffer.from(data, "utf8");
+  } else if (ArrayBuffer.isView(data)) {
+    buffer = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  } else if (data instanceof ArrayBuffer) {
+    buffer = Buffer.from(data);
+  } else {
+    buffer = Buffer.from(data);
+  }
+  const tempPath = `${targetPath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  await fs.writeFile(tempPath, buffer);
+  try {
+    await fs.rename(tempPath, targetPath);
+  } catch (error) {
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+  return { saved: true, path: targetPath, name: path.basename(targetPath) };
+}
+
 handleIpc("measurements:directory", async () => measurementsDirectory());
 handleIpc("measurements:save", (_event, record) => saveMeasurementRecord(record));
 handleIpc("measurements:list", () => listMeasurementRecords());
 handleIpc("measurements:load", (_event, filename) => loadMeasurementRecord(filename));
 handleIpc("measurements:delete", (_event, filename) => deleteMeasurementRecord(filename));
+handleIpc("pdf:renderHtml", (_event, html) => renderVectorPdfFromHtml(html));
+handleIpc("export:saveFile", (_event, defaultName, data, kind) => saveExportFile(defaultName, data, kind));
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {

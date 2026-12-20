@@ -66,7 +66,9 @@
       renderCharacteristics();
       renderOperatorList();
       renderMeasurements();
-      restoreLanguageDraft();
+      if (!restoreLanguageDraft()) {
+        restoreMeasurementDraft(selectedPartId);
+      }
       showSettingsTab("parts");
       renderSettings();
       restoreDirectorySelection();

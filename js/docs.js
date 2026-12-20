@@ -655,6 +655,37 @@
         return;
       }
       event.preventDefault();
+      const serialInput = event.currentTarget;
+      const rawValue = serialInput.value;
+      if (isScannerModeEnabled() || /[|;\t]/.test(rawValue)) {
+        const parsed = PlanCheckCore.parseBarcodePayload(rawValue, parts);
+        if (parsed.matchedPartId && parsed.matchedPartId !== selectedPartId) {
+          saveMeasurementDraft(selectedPartId);
+          selectedPartId = parsed.matchedPartId;
+          editedPartId = selectedPartId;
+          persistParts();
+          renderPartOptions();
+          renderPartHeaderFields();
+          renderCharacteristics();
+          renderMeasurements();
+        }
+        if (parsed.partMatchedOnly) {
+          serialInput.value = "";
+          saveMeasurementDraft(selectedPartId);
+          status.className = "hint";
+          status.textContent = t("Vybrán díl „{0}“ podle čtečky. Naskenujte sériové číslo.", parsed.matchedPartName);
+          schedulePdfPreviewRefresh();
+          serialInput.focus();
+          return;
+        }
+        if (parsed.matchedPartId) {
+          serialInput.value = parsed.serialNumber;
+          saveMeasurementDraft(selectedPartId);
+          status.className = "hint";
+          status.textContent = t("Vybrán díl „{0}“ a načteno sériové číslo ze čtečky.", parsed.matchedPartName);
+          schedulePdfPreviewRefresh();
+        }
+      }
       measurements.querySelector('[name^="value-"]')?.focus();
     });
 
@@ -759,6 +790,16 @@
         } catch (archiveError) {
           archiveFailed = true;
           resultMessages.push(t("Historii se nepodařilo uložit: {0}", archiveError.message));
+        }
+        clearMeasurementDraft(part.id);
+        if (isScannerModeEnabled()) {
+          form.elements.serialNumber.value = "";
+          for (const input of measurements.querySelectorAll('[name^="value-"]')) {
+            input.value = "";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          schedulePdfPreviewRefresh();
+          form.elements.serialNumber.focus();
         }
         status.className = archiveFailed ? "error" : "success";
         status.textContent = t("Výsledky byly uloženy. {0}", resultMessages.join(" "));

@@ -1,0 +1,182 @@
+"use strict";
+
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+if (!process.versions.electron) {
+  const electronBinary = require("electron");
+  const result = spawnSync(electronBinary, ["--no-sandbox", "--disable-gpu", __filename], {
+    stdio: "inherit"
+  });
+  process.exit(result.status ?? 1);
+}
+
+const { app } = require("electron");
+const repoRoot = path.resolve(__dirname, "..");
+const outDir = path.join(repoRoot, "docs", "screenshots");
+const tempBase = fs.mkdtempSync(path.join(os.tmpdir(), "plancheck-shots-"));
+const tempUserData = path.join(tempBase, "userdata");
+const tempDocs = path.join(tempBase, "documents");
+fs.mkdirSync(tempUserData, { recursive: true });
+fs.mkdirSync(tempDocs, { recursive: true });
+fs.mkdirSync(outDir, { recursive: true });
+
+app.disableHardwareAcceleration();
+app.setPath("userData", tempUserData);
+app.setPath("documents", tempDocs);
+
+const sampleParts = [
+  {
+    id: "part-demo-1",
+    name: "12345-AB",
+    header: {
+      partName: "Hřídel 12345-AB",
+      articleNumber: "ART-12345",
+      drawingNumber: "VYK-12345",
+      drawingRevision: "C",
+      drawingStatus: "Uvolněno",
+      operationSequence: "OP-10",
+      firstIssueDate: "2026-01-15",
+      changeDate: "",
+      revisionStatus: "0",
+      reportNumber: "PROT-2026-042",
+      machineNumber: "CNC-04",
+      machineName: "DMG MORI NLX",
+      program: "PRG-12345",
+      operator: "Jan Novák"
+    },
+    characteristics: [
+      { number: "1", name: "Průměr otvoru Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00" },
+      { number: "2", name: "Drsnost povrchu", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "B", unit: "µm", lowerLimit: "0", upperLimit: "1.6", nominalValue: "0.8" },
+      { number: "3", name: "Vizuální kontrola", measuredQuantity: "Rozměr OK / NOK", characteristicType: "Rozměr OK / NOK", class: "C", unit: "", lowerLimit: "", upperLimit: "", nominalValue: "" }
+    ]
+  }
+];
+
+let stage = 0;
+
+function cleanupAndExit(code) {
+  try {
+    fs.rmSync(tempBase, { recursive: true, force: true });
+  } catch {
+    // Dočasný adresář uklidí OS.
+  }
+  app.exit(code);
+}
+
+async function capturePng(win, filename, width = 1280, height = 1000) {
+  win.setContentSize(width, height);
+  await new Promise((r) => setTimeout(r, 350));
+  const image = await win.webContents.capturePage();
+  const png = image.toPNG();
+  fs.writeFileSync(path.join(outDir, filename), png);
+  console.log("Captured", filename, `${image.getSize().width}x${image.getSize().height}`);
+}
+
+let attachedMainWin = false;
+
+app.on("browser-window-created", (_event, win) => {
+  if (attachedMainWin) {
+    return;
+  }
+  attachedMainWin = true;
+  win.setContentSize(1280, 1000);
+  win.webContents.on("did-finish-load", async () => {
+    try {
+      await new Promise((r) => setTimeout(r, 700));
+      if (stage === 0) {
+        stage = 1;
+        await win.webContents.executeJavaScript(`(() => {
+          localStorage.setItem("schlote-dfq-parts-v1", ${JSON.stringify(JSON.stringify(sampleParts))});
+          localStorage.setItem("schlote-dfq-parts-v1-selected", "part-demo-1");
+          localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Jan Novák", "Eva Svobodová"]));
+          localStorage.setItem("plancheck-theme", "light");
+          localStorage.setItem("plancheck-language", "cs");
+          window.location.reload();
+        })()`);
+        return;
+      }
+      if (stage === 1) {
+        stage = 2;
+        // Fill realistic measurement values (CS)
+        await win.webContents.executeJavaScript(`(() => {
+          document.getElementById("operator").value = "Jan Novák";
+          document.getElementById("serial-number").value = "SN-0042";
+          const inputs = [...document.querySelectorAll('#measurements [name^="value-"]')];
+          if (inputs[0]) { inputs[0].value = "20.01"; inputs[0].dispatchEvent(new Event("input", { bubbles: true })); }
+          if (inputs[1]) { inputs[1].value = "0.8"; inputs[1].dispatchEvent(new Event("input", { bubbles: true })); }
+          if (inputs[2]) { inputs[2].value = "0"; inputs[2].dispatchEvent(new Event("input", { bubbles: true })); }
+          window.scrollTo(0, 0);
+        })()`);
+        await capturePng(win, "cs-measure.png", 1280, 1000);
+
+        // Dark mode screenshot (CS)
+        await win.webContents.executeJavaScript(`(() => {
+          document.getElementById("toggle-theme").click();
+          window.scrollTo(0, 0);
+        })()`);
+        await capturePng(win, "cs-dark.png", 1280, 1000);
+
+        // Back to light mode + Settings screenshot (CS)
+        await win.webContents.executeJavaScript(`(() => {
+          document.getElementById("toggle-theme").click();
+          document.getElementById("show-settings").click();
+          window.scrollTo(0, 0);
+        })()`);
+        await capturePng(win, "cs-settings.png", 1280, 1000);
+
+        // PDF preview screenshot (CS)
+        await win.webContents.executeJavaScript(`(async () => {
+          document.getElementById("show-measurement").click();
+          document.getElementById("show-pdf-preview").click();
+          await new Promise((r) => setTimeout(r, 900));
+        })()`);
+        await capturePng(win, "cs-pdf.png", 1200, 1300);
+
+        // Switch to EN
+        await win.webContents.executeJavaScript(`(() => {
+          document.getElementById("close-pdf-preview").click();
+          localStorage.setItem("plancheck-language", "en");
+          window.location.reload();
+        })()`);
+        return;
+      }
+      if (stage === 2) {
+        stage = 3;
+        await win.webContents.executeJavaScript(`(() => {
+          document.getElementById("show-measurement").click();
+          document.getElementById("operator").value = "Jan Novák";
+          document.getElementById("serial-number").value = "SN-0042";
+          const inputs = [...document.querySelectorAll('#measurements [name^="value-"]')];
+          if (inputs[0]) { inputs[0].value = "20.01"; inputs[0].dispatchEvent(new Event("input", { bubbles: true })); }
+          if (inputs[1]) { inputs[1].value = "0.8"; inputs[1].dispatchEvent(new Event("input", { bubbles: true })); }
+          if (inputs[2]) { inputs[2].value = "0"; inputs[2].dispatchEvent(new Event("input", { bubbles: true })); }
+          window.scrollTo(0, 0);
+        })()`);
+        await capturePng(win, "en-measure.png", 1280, 1000);
+
+        await win.webContents.executeJavaScript(`(() => {
+          document.getElementById("show-settings").click();
+          window.scrollTo(0, 0);
+        })()`);
+        await capturePng(win, "en-settings.png", 1280, 1000);
+
+        await win.webContents.executeJavaScript(`(async () => {
+          document.getElementById("show-measurement").click();
+          document.getElementById("show-pdf-preview").click();
+          await new Promise((r) => setTimeout(r, 900));
+        })()`);
+        await capturePng(win, "en-pdf.png", 1200, 1300);
+
+        cleanupAndExit(0);
+      }
+    } catch (error) {
+      console.error("Screenshot capture failed:", error);
+      cleanupAndExit(1);
+    }
+  });
+});
+
+require(path.join(repoRoot, "main.cjs"));

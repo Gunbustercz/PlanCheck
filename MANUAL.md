@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 1.5.0
+Verze 2.0.0
 
 ## 1. K čemu aplikace slouží
 
@@ -60,7 +60,11 @@ Nastavení otevřete tlačítkem **Nastavení**. Je určeno pro správu číseln
 - **Nastavení PDF:** upravte hlavní nadpis a podnadpis hlavičky protokolu, šablonu názvu PDF a cílovou složku. Hlavička se zobrazuje nad údaji o dílu; tabulka výsledků obsahuje i třídu charakteristiky. Změnu lze zkontrolovat v náhledu PDF.
 - **Záloha:** vyberte složku, do které se budou zálohy ukládat, nebo použijte výchozí složku vedle spouštěcího souboru aplikace.
 
-Změny konfigurace je potřeba uložit příslušným tlačítkem v dané části. Přepnutí vybraného dílu na stránce měření smaže aktuální sériové číslo a zadané hodnoty.
+Změny konfigurace je potřeba uložit příslušným tlačítkem v dané části. Rozpracované měření se automaticky ukládá jako koncept pro každý díl zvlášť a při návratu k dílu nebo po znovuotevření aplikace se obnoví (koncept smažete uložením výsledků nebo tlačítkem **Vyčistit formulář**).
+
+Pro rychlejší práci na pracovišti lze využít **Režim čtečky kódů** (USB čtečka pošle `ČÍSLO_DÍLU|SÉRIOVÉ_Č` + Enter a po uložení se formulář automaticky připraví na další kus) a klávesové zkratky: `Ctrl+Enter` uložit měření, `Ctrl+P` náhled PDF, `Alt+1` / `Alt+2` / `Alt+3` přepínání stránek Měření / Historie / Nastavení.
+
+V části **Nastavení → Záloha → Zámek nastavení (PIN)** lze nastavit volitelný 4–12místný PIN (uložený lokálně jako SHA-256 otisk), který chrání Nastavení před nechtěnými zásahy obsluhy.
 
 Před odebráním dílu, charakteristiky, obsluhy nebo pole DFQ aplikace zobrazí potvrzovací upozornění. Po smazání je několik sekund dostupné tlačítko **Vrátit zpět**, které obnoví původní položku.
 
@@ -89,7 +93,7 @@ Aplikace je dvojjazyčná – česky a anglicky. Jazyk přepnete tlačítkem se 
 
 ## 4.4 Historie měření a analýza
 
-Každé potvrzené měření se automaticky ukládá do archivu měření a zobrazí se na stránce **Historie** — seznam měření vybraného dílu, detail měření a analýza. Z detailu měření lze přímo **vytvořit PDF protokol** (tlačítko *Vytvořit PDF protokol*) nebo měření smazat. V grafu analýzy jsou naměřené hodnoty vykresleny v čase s tolerančním pásmem, nominálem a mezemi; osa X ukazuje pořadové číslo měření (1, 2, 3…) a osa Y se automaticky přizpůsobí toleranci na zaokrouhlené hodnoty.
+Každé potvrzené měření se automaticky ukládá do archivu měření a zobrazí se na stránce **Historie** — seznam měření s vyhledáváním a filtrem OK/NOK, detail měření a analýza. Vyfiltrovaný seznam lze jedním tlačítkem vyexportovat do **CSV (UTF-8 BOM)** pro Excel. Z detailu měření lze přímo **vytvořit vektorový PDF protokol** (tlačítko *Vytvořit PDF protokol*) nebo měření smazat. V grafu analýzy jsou naměřené hodnoty vykresleny v čase s tolerančním pásmem, nominálem, mezemi a SPC statistikami (`s`, `Cp`, `Cpk`); graf lze uložit jako **PNG** nebo vyexportovat jako souhrnný **SPC protokol PDF**.
 
 ## 4.5 Archiv měření — umístění
 

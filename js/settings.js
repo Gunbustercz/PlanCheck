@@ -1,6 +1,10 @@
 "use strict";
 
     function setPage(page) {
+      if (page === "settings" && isSettingsPinConfigured() && !settingsUnlocked) {
+        requestSettingsUnlock(() => setPage("settings"));
+        return;
+      }
       const showSettings = page === "settings";
       const showHistory = page === "history";
       measurementPage.hidden = showSettings || showHistory;
@@ -10,6 +14,7 @@
       document.querySelector("#show-settings").setAttribute("aria-pressed", String(showSettings));
       document.querySelector("#show-history").setAttribute("aria-pressed", String(showHistory));
       if (showSettings) {
+        updatePinLockUi();
         resetDfqEditorDraft();
         renderPartOptions();
         renderPartHeaderFields();

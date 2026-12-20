@@ -251,11 +251,25 @@
     }
 
     document.querySelector("#refresh-pdf-preview").addEventListener("click", refreshPdfPreview);
-    document.querySelector("#serial-number").addEventListener("input", schedulePdfPreviewRefresh);
-    document.querySelector("#operator").addEventListener("change", schedulePdfPreviewRefresh);
-    document.querySelector("#measurements").addEventListener("input", schedulePdfPreviewRefresh);
+    document.querySelector("#serial-number").addEventListener("input", () => {
+      saveMeasurementDraft(selectedPartId);
+      schedulePdfPreviewRefresh();
+    });
+    document.querySelector("#operator").addEventListener("change", () => {
+      saveMeasurementDraft(selectedPartId);
+      schedulePdfPreviewRefresh();
+    });
+    document.querySelector("#measurements").addEventListener("input", () => {
+      saveMeasurementDraft(selectedPartId);
+      schedulePdfPreviewRefresh();
+    });
 
     document.querySelector("#part-select").addEventListener("change", (event) => {
+      const previousPartId = selectedPartId;
+      const hadUnsaved = hasUnsavedMeasurementData();
+      if (previousPartId && previousPartId !== event.target.value) {
+        saveMeasurementDraft(previousPartId);
+      }
       selectedPartId = event.target.value;
       editedPartId = selectedPartId;
       persistParts();
@@ -266,6 +280,11 @@
       form.elements.serialNumber.value = "";
       status.textContent = "";
       status.className = "";
+      const restored = restoreMeasurementDraft(selectedPartId);
+      if (!restored && hadUnsaved && previousPartId !== selectedPartId) {
+        status.className = "hint";
+        status.textContent = t("Rozpracované měření pro předchozí díl zůstalo uloženo jako koncept.");
+      }
       schedulePdfPreviewRefresh();
     });
 
@@ -638,6 +657,7 @@
         input.value = "";
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
+      clearMeasurementDraft(selectedPartId);
       status.textContent = "";
       status.className = "";
       schedulePdfPreviewRefresh();
