@@ -8,12 +8,13 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const jsDir = path.join(root, "js");
+const readText = (filePath) => fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
 const jsFiles = fs.readdirSync(jsDir).filter((name) => name.endsWith(".js")).sort();
-const jsSources = jsFiles.map((name) => ({ name, source: fs.readFileSync(path.join(jsDir, name), "utf8") }));
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
+const jsSources = jsFiles.map((name) => ({ name, source: readText(path.join(jsDir, name)) }));
+const html = readText(path.join(root, "index.html"))
   + "\n" + jsSources.map(({ source }) => source).join("\n");
-const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
-const preload = fs.readFileSync(path.join(root, "preload.cjs"), "utf8");
+const main = readText(path.join(root, "main.cjs"));
+const preload = readText(path.join(root, "preload.cjs"));
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const defaultSettings = JSON.parse(fs.readFileSync(path.join(root, "default-settings.json"), "utf8"));
 const inlineScript = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]

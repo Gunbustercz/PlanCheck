@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm ci --no-audit --no-fund
-      - run: npm run dist:win
+      - run: npm run dist:win -- --publish never
       - run: npm run portable
       - uses: actions/upload-artifact@v4
         with:
@@ -75,8 +75,8 @@ jobs:
             org.freedesktop.Sdk//25.08 \
             org.electronjs.Electron2.BaseApp//25.08
       - run: npm ci --no-audit --no-fund
-      - run: npm run dist:linux
-      - run: npm run dist:flatpak
+      - run: npm run dist:linux -- --publish never
+      - run: npm run dist:flatpak -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: linux-artifacts

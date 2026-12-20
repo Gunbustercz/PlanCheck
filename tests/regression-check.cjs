@@ -6,20 +6,21 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const main = fs.readFileSync(path.join(root, "main.cjs"), "utf8");
-const preload = fs.readFileSync(path.join(root, "preload.cjs"), "utf8");
-const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const readText = (filePath) => fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
+const html = readText(path.join(root, "index.html"));
+const main = readText(path.join(root, "main.cjs"));
+const preload = readText(path.join(root, "preload.cjs"));
+const pkg = JSON.parse(readText(path.join(root, "package.json")));
 const i18n = require(path.join(root, "i18n.js"));
-const bootJs = fs.readFileSync(path.join(root, "js", "boot.js"), "utf8");
-const utilsJs = fs.readFileSync(path.join(root, "js", "utils.js"), "utf8");
-const directoryJs = fs.readFileSync(path.join(root, "js", "directory.js"), "utf8");
-const exportJs = fs.readFileSync(path.join(root, "js", "export.js"), "utf8");
-const historyJs = fs.readFileSync(path.join(root, "js", "history.js"), "utf8");
-const pdfJs = fs.readFileSync(path.join(root, "js", "pdf.js"), "utf8");
-const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
-const manualCs = fs.readFileSync(path.join(root, "MANUAL.md"), "utf8");
-const manualEn = fs.readFileSync(path.join(root, "MANUAL.en.md"), "utf8");
+const bootJs = readText(path.join(root, "js", "boot.js"));
+const utilsJs = readText(path.join(root, "js", "utils.js"));
+const directoryJs = readText(path.join(root, "js", "directory.js"));
+const exportJs = readText(path.join(root, "js", "export.js"));
+const historyJs = readText(path.join(root, "js", "history.js"));
+const pdfJs = readText(path.join(root, "js", "pdf.js"));
+const readme = readText(path.join(root, "README.md"));
+const manualCs = readText(path.join(root, "MANUAL.md"));
+const manualEn = readText(path.join(root, "MANUAL.en.md"));
 
 function extractFunction(source, name) {
   const regex = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`);
