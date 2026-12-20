@@ -84,7 +84,8 @@ const MESSAGES_EN = {
   "Úklid dočasných souborů portable aktualizace selhal: {0}": "Portable update cleanup failed: {0}",
   "Neplatný obsah pro vytvoření PDF.": "Invalid content for PDF generation.",
   "Neplatný typ exportovaného souboru.": "Invalid export file type.",
-  "Uložit exportovaný soubor": "Save exported file"
+  "Uložit exportovaný soubor": "Save exported file",
+  "Aktualizační služba není připravena. Zkontrolujte aktualizace znovu.": "Update service is not ready. Please check for updates again."
 };
 
 const MESSAGES_DE = {
@@ -142,7 +143,8 @@ const MESSAGES_DE = {
   "Úklid dočasných souborů portable aktualizace selhal: {0}": "Bereinigung temporärer Dateien des Portable-Updates fehlgeschlagen: {0}",
   "Neplatný obsah pro vytvoření PDF.": "Ungültiger Inhalt für die PDF-Erstellung.",
   "Neplatný typ exportovaného souboru.": "Ungültiger Exportdateityp.",
-  "Uložit exportovaný soubor": "Exportdatei speichern"
+  "Uložit exportovaný soubor": "Exportdatei speichern",
+  "Aktualizační služba není připravena. Zkontrolujte aktualizace znovu.": "Der Update-Dienst ist nicht bereit. Bitte prüfen Sie erneut auf Updates."
 };
 
 function L(text, ...args) {
@@ -165,6 +167,55 @@ function assertDirectoryKind(kind) {
 
 function settingsPath() {
   return path.join(app.getPath("userData"), SETTINGS_FILENAME);
+}
+
+const UI_PREFS_FILENAME = "ui-prefs.json";
+const ALLOWED_PALETTES = new Set(["teal", "steel", "indigo", "amber", "emerald"]);
+let uiPrefs = { language: null, theme: "light", palette: "teal" };
+
+function uiPrefsPath() {
+  return path.join(app.getPath("userData"), UI_PREFS_FILENAME);
+}
+
+function loadUiPrefsSync() {
+  try {
+    const raw = rawFs.readFileSync(uiPrefsPath(), "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      if (parsed.language === "cs" || parsed.language === "en" || parsed.language === "de") {
+        uiPrefs.language = parsed.language;
+        language = parsed.language;
+      }
+      if (parsed.theme === "light" || parsed.theme === "dark") {
+        uiPrefs.theme = parsed.theme;
+      }
+      if (typeof parsed.palette === "string" && ALLOWED_PALETTES.has(parsed.palette)) {
+        uiPrefs.palette = parsed.palette;
+      }
+    }
+  } catch {
+    // Soubor preferencí zatím neexistuje nebo není čitelný.
+  }
+  return uiPrefs;
+}
+
+async function saveUiPrefs(patch) {
+  if (!patch || typeof patch !== "object") return;
+  if (patch.language === "cs" || patch.language === "en" || patch.language === "de") {
+    uiPrefs.language = patch.language;
+    language = patch.language;
+  }
+  if (patch.theme === "light" || patch.theme === "dark") {
+    uiPrefs.theme = patch.theme;
+  }
+  if (typeof patch.palette === "string" && ALLOWED_PALETTES.has(patch.palette)) {
+    uiPrefs.palette = patch.palette;
+  }
+  try {
+    await fs.writeFile(uiPrefsPath(), JSON.stringify(uiPrefs, null, 2), { encoding: "utf8", mode: 0o600 });
+  } catch {
+    // Uložení UI preferencí pro start není kritické.
+  }
 }
 
 async function readDirectories() {
@@ -508,7 +559,7 @@ function portableUrl(version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error(L("Neplatná verze portable aktualizace."));
   }
-  return `https://github.com/Gunbustercz/PlanCheck-Updates/releases/latest/download/plancheck-portable-safe-${version}.zip`;
+  return `https://github.com/Gunbustercz/PlanCheck-Updates/releases/download/v${version}/plancheck-portable-safe-${version}.zip`;
 }
 
 function getResponse(url, redirects = 0) {
@@ -595,6 +646,7 @@ async function downloadPortableUpdate(latestVersion) {
       throw new Error(L("Balíček aktualizace překračuje maximální povolenou velikost."));
     }
     let zipTransferred = 0;
+    let lastProgressAt = 0;
     sendToMainWindow("updates:progress", { percent: 0, transferred: 0, total: zipTotal, bytesPerSecond: 0 });
     zipResponse.on("data", (chunk) => {
       zipTransferred += chunk.length;
@@ -602,12 +654,16 @@ async function downloadPortableUpdate(latestVersion) {
         zipResponse.destroy(new Error(L("Balíček aktualizace překračuje maximální povolenou velikost.")));
         return;
       }
-      sendToMainWindow("updates:progress", {
-        percent: zipTotal > 0 ? (zipTransferred / zipTotal) * 100 : 0,
-        transferred: zipTransferred,
-        total: zipTotal,
-        bytesPerSecond: 0
-      });
+      const now = Date.now();
+      if (now - lastProgressAt >= 100) {
+        lastProgressAt = now;
+        sendToMainWindow("updates:progress", {
+          percent: zipTotal > 0 ? (zipTransferred / zipTotal) * 100 : 0,
+          transferred: zipTransferred,
+          total: zipTotal,
+          bytesPerSecond: 0
+        });
+      }
     });
     await pipeline(zipResponse, require("node:fs").createWriteStream(zipPath));
     sendToMainWindow("updates:progress", { percent: 100, transferred: zipTransferred, total: zipTransferred, bytesPerSecond: 0 });
@@ -764,6 +820,7 @@ async function downloadFlatpakUpdate() {
       throw new Error(L("Balíček aktualizace překračuje maximální povolenou velikost."));
     }
     let transferred = 0;
+    let lastProgressAt = 0;
     sendToMainWindow("updates:progress", { percent: 0, transferred: 0, total, bytesPerSecond: 0 });
     response.on("data", (chunk) => {
       transferred += chunk.length;
@@ -771,12 +828,16 @@ async function downloadFlatpakUpdate() {
         response.destroy(new Error(L("Balíček aktualizace překračuje maximální povolenou velikost.")));
         return;
       }
-      sendToMainWindow("updates:progress", {
-        percent: total > 0 ? (transferred / total) * 100 : 0,
-        transferred,
-        total,
-        bytesPerSecond: 0
-      });
+      const now = Date.now();
+      if (now - lastProgressAt >= 100) {
+        lastProgressAt = now;
+        sendToMainWindow("updates:progress", {
+          percent: total > 0 ? (transferred / total) * 100 : 0,
+          transferred,
+          total,
+          bytesPerSecond: 0
+        });
+      }
     });
     await pipeline(response, rawFs.createWriteStream(tempPath));
     sendToMainWindow("updates:progress", { percent: 100, transferred, total: transferred, bytesPerSecond: 0 });
@@ -919,14 +980,16 @@ async function checkForUpdates() {
 }
 
 function createWindow() {
+  loadUiPrefsSync();
   const splashStartedAt = createSplashWindow();
+  const mainBg = uiPrefs.theme === "dark" ? "#0f151c" : "#eef1f5";
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 900,
     minWidth: 760,
     minHeight: 600,
     show: false,
-    backgroundColor: "#1c2735",
+    backgroundColor: mainBg,
     autoHideMenuBar: true,
     title: "PlanCheck",
     icon: path.join(__dirname, "app-icon.png"),
@@ -981,6 +1044,10 @@ function createWindow() {
     closeSplashWindow();
     mainWindow = null;
   });
+  mainWindow.webContents.on("will-prevent-unload", (event) => {
+    // Rozepsaný koncept měření se ukládá automaticky v beforeunload; nezablokujeme zavření okna ani aktualizace.
+    event.preventDefault();
+  });
   mainWindow.webContents.on("will-navigate", (event, url) => {
     if (url !== APP_INDEX_URL) {
       event.preventDefault();
@@ -1023,6 +1090,7 @@ function closeSplashWindow() {
 
 function createSplashWindow() {
   closeSplashWindow();
+  const splashBg = uiPrefs.theme === "light" ? "#f4f7fa" : "#141f2c";
   splashWindow = new BrowserWindow({
     width: 440,
     height: 286,
@@ -1033,7 +1101,7 @@ function createSplashWindow() {
     center: true,
     alwaysOnTop: true,
     show: false,
-    backgroundColor: "#141f2c",
+    backgroundColor: splashBg,
     title: "PlanCheck",
     icon: path.join(__dirname, "app-icon.png"),
     webPreferences: {
@@ -1058,11 +1126,13 @@ function createSplashWindow() {
       splashWindow.show();
     }
   });
-  const startupLocale = (typeof app.getLocale === "function" ? app.getLocale() : "cs") || "cs";
+  const startupLocale = uiPrefs.language || (typeof app.getLocale === "function" ? app.getLocale() : "cs") || "cs";
   splashWindow.loadFile(path.join(__dirname, "splash.html"), {
     query: {
       v: app.getVersion(),
-      lang: startupLocale
+      lang: startupLocale,
+      theme: uiPrefs.theme,
+      palette: uiPrefs.palette
     }
   }).catch(() => {});
   return Date.now();
@@ -1249,7 +1319,7 @@ async function deleteMeasurementRecord(filename) {
 
 function handleIpc(channel, handler) {
   ipcMain.handle(channel, (event, ...args) => {
-    if (mainWindow && !mainWindow.isDestroyed() && event.senderFrame !== mainWindow.webContents.mainFrame) {
+    if (!mainWindow || mainWindow.isDestroyed() || event.senderFrame !== mainWindow.webContents.mainFrame) {
       throw new Error("Unauthorized IPC sender");
     }
     return handler(event, ...args);
@@ -1266,7 +1336,12 @@ handleIpc("backup:selectDirectory", (_event, defaultPath) => selectBackupDirecto
 handleIpc("backup:save", (_event, filename, content) => saveBackupFile(filename, content));
 handleIpc("backup:resetDirectory", () => resetBackupDirectory());
 handleIpc("app:setLanguage", (_event, nextLanguage) => {
-  language = nextLanguage === "en" ? "en" : nextLanguage === "de" ? "de" : "cs";
+  const resolved = nextLanguage === "en" ? "en" : nextLanguage === "de" ? "de" : "cs";
+  language = resolved;
+  saveUiPrefs({ language: resolved });
+});
+handleIpc("app:setUiPrefs", (_event, prefs) => {
+  saveUiPrefs(prefs);
 });
 handleIpc("documentation:read", (_event, kind) => readDocumentation(kind));
 const PDF_GUIDES = [
@@ -1283,7 +1358,7 @@ handleIpc("docs:openPdf", async (_event, name) => {
   const target = path.join(cacheDir, name);
   const sourceStat = await fs.stat(source);
   const targetStat = await fs.stat(target).catch(() => null);
-  if (!targetStat || targetStat.size !== sourceStat.size) {
+  if (!targetStat || targetStat.size !== sourceStat.size || targetStat.mtimeMs < sourceStat.mtimeMs) {
     await fs.copyFile(source, target);
   }
   const openError = await shell.openPath(target);
@@ -1294,8 +1369,24 @@ handleIpc("docs:openPdf", async (_event, name) => {
 });
 handleIpc("settings:getDefault", () => readDefaultSettings());
 handleIpc("updates:check", () => checkForUpdates());
-handleIpc("updates:download", () => (process.env && process.env.FLATPAK_ID ? downloadFlatpakUpdate() : autoUpdater?.downloadUpdate()));
-handleIpc("updates:install", () => (process.env && process.env.FLATPAK_ID ? installFlatpakUpdate() : autoUpdater?.quitAndInstall()));
+handleIpc("updates:download", async () => {
+  if (process.env && process.env.FLATPAK_ID) {
+    return downloadFlatpakUpdate();
+  }
+  if (!autoUpdater) {
+    throw new Error(L("Aktualizační služba není připravena. Zkontrolujte aktualizace znovu."));
+  }
+  return autoUpdater.downloadUpdate();
+});
+handleIpc("updates:install", async () => {
+  if (process.env && process.env.FLATPAK_ID) {
+    return installFlatpakUpdate();
+  }
+  if (!autoUpdater) {
+    throw new Error(L("Aktualizační služba není připravena. Zkontrolujte aktualizace znovu."));
+  }
+  return autoUpdater.quitAndInstall();
+});
 handleIpc("updates:portable", (_event, latestVersion) => downloadPortableUpdate(latestVersion));
 const EXPORT_KIND_FILTERS = {
   csv: { ext: ".csv", name: "CSV", extensions: ["csv"] },
@@ -1303,26 +1394,49 @@ const EXPORT_KIND_FILTERS = {
   pdf: { ext: ".pdf", name: "PDF", extensions: ["pdf"] }
 };
 
+let pdfPrintSessionConfigured = false;
+
 async function renderVectorPdfFromHtml(html) {
   if (typeof html !== "string" || !html.trim() || Buffer.byteLength(html, "utf8") > 10 * 1024 * 1024) {
     throw new Error(L("Neplatný obsah pro vytvoření PDF."));
   }
-  const tempHtmlPath = path.join(os.tmpdir(), `plancheck-pdf-${crypto.randomBytes(8).toString("hex")}.html`);
-  await fs.writeFile(tempHtmlPath, html, "utf8");
-  const printWin = new BrowserWindow({
-    show: false,
-    width: 794,
-    height: 1123,
-    webPreferences: {
-      javascript: false,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true
-    }
-  });
+  const printDir = path.join(app.getPath("userData"), "pdf-render-tmp");
+  await fs.mkdir(printDir, { recursive: true, mode: 0o700 });
+  const tempHtmlPath = path.join(printDir, `plancheck-pdf-${crypto.randomBytes(8).toString("hex")}.html`);
+  const allowedFileUrl = pathToFileURL(tempHtmlPath).href;
+  const printPartition = "plancheck-pdf-print";
+  const printSession = session.fromPartition(printPartition, { cache: false });
+  if (!pdfPrintSessionConfigured) {
+    pdfPrintSessionConfigured = true;
+    printSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
+    printSession.setPermissionCheckHandler(() => false);
+    printSession.webRequest.onBeforeRequest((details, callback) => {
+      const url = details.url || "";
+      const isData = url.startsWith("data:image/");
+      const isTempHtml = url.startsWith(pathToFileURL(printDir).href);
+      callback({ cancel: !(isData || isTempHtml) });
+    });
+  }
+  let printWin = null;
   try {
-    printWin.webContents.on("will-navigate", (event) => event.preventDefault());
+    await fs.writeFile(tempHtmlPath, html, { encoding: "utf8", mode: 0o600 });
+    printWin = new BrowserWindow({
+      show: false,
+      width: 794,
+      height: 1123,
+      webPreferences: {
+        partition: printPartition,
+        javascript: false,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true
+      }
+    });
+    printWin.webContents.on("will-navigate", (event, url) => {
+      if (url !== allowedFileUrl) event.preventDefault();
+    });
+    printWin.webContents.on("will-attach-webview", (event) => event.preventDefault());
     printWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     await printWin.loadFile(tempHtmlPath);
     const pdfBuffer = await printWin.webContents.printToPDF({
@@ -1333,7 +1447,7 @@ async function renderVectorPdfFromHtml(html) {
     });
     return new Uint8Array(pdfBuffer);
   } finally {
-    if (!printWin.isDestroyed()) {
+    if (printWin && !printWin.isDestroyed()) {
       printWin.destroy();
     }
     await fs.unlink(tempHtmlPath).catch(() => {});
@@ -1369,11 +1483,11 @@ async function saveExportFile(defaultName, data, kind) {
   } else if (data instanceof ArrayBuffer) {
     buffer = Buffer.from(data);
   } else {
-    buffer = Buffer.from(data);
+    throw new Error(L("Obsah souboru má neplatný formát."));
   }
   const tempPath = `${targetPath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
-  await fs.writeFile(tempPath, buffer);
   try {
+    await fs.writeFile(tempPath, buffer);
     await fs.rename(tempPath, targetPath);
   } catch (error) {
     await fs.rm(tempPath, { force: true }).catch(() => {});

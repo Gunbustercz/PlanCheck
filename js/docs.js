@@ -398,7 +398,8 @@
           operators,
           generateDfq,
           generatePdf,
-          theme: document.body.dataset.theme === "dark" ? "dark" : "light"
+          theme: document.body.dataset.theme === "dark" ? "dark" : "light",
+          palette: document.body.dataset.palette || "teal"
         };
         const content = JSON.stringify(backup, null, 2);
         const now = new Date();
@@ -635,6 +636,9 @@
         if (backup.theme) {
           applyTheme(backup.theme);
         }
+        if (backup.palette) {
+          applyPalette(backup.palette);
+        }
         editedPartId = selectedPartId;
         renderOperatorList();
         renderPartOptions();
@@ -698,14 +702,46 @@
           schedulePdfPreviewRefresh();
         }
       }
-      measurements.querySelector('[name^="value-"]')?.focus();
+      const firstField = measurements.querySelector('[name^="value-"]');
+      if (firstField?.tagName === "SELECT") {
+        firstField.closest?.(".measurement")?.querySelector(".binary-choice-ok")?.focus();
+      } else {
+        firstField?.focus();
+      }
     });
+
+    let isSubmittingMeasurement = false;
+
+    async function hasDuplicateSerialInHistory(partId, serialNumber) {
+      const targetSerial = String(serialNumber || "").trim().toLowerCase();
+      if (!partId || !targetSerial) return false;
+      try {
+        if (window.electronAPI?.listMeasurements) {
+          const response = await window.electronAPI.listMeasurements();
+          return (response?.items || []).some(
+            (item) => item.partId === partId && String(item.serialNumber || "").trim().toLowerCase() === targetSerial
+          );
+        }
+        if (typeof loadLocalMeasurementArchive === "function") {
+          return loadLocalMeasurementArchive().some(
+            (record) => record.partId === partId && String(record.serialNumber || "").trim().toLowerCase() === targetSerial
+          );
+        }
+      } catch {
+        // Chyba čtení archivu nesmí zablokovat uložení měření.
+      }
+      return false;
+    }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (isSubmittingMeasurement) {
+        return;
+      }
       window.clearTimeout(statusTimeout);
       status.className = "";
       status.textContent = "";
+      const submitBtn = form.querySelector('button[type="submit"]');
       const dfqSubfolderNameForOutput = dfqSubfolderName;
       let dfqSaved = false;
       let pdfSaved = false;
@@ -721,6 +757,20 @@
         validateCharacteristics(validatedCharacteristics);
         const header = readHeaderValues();
         const rows = readMeasurements();
+        const nokRows = rows.filter((row) => measurementRowOk(row) === false);
+        if (nokRows.length > 0) {
+          const nokList = nokRows.map((row) => [row.number, row.name].filter(Boolean).join(" ")).join(", ");
+          if (!window.confirm(t("Měření obsahuje nevyhovující hodnoty (NOK): {0}. Opravdu chcete měření uložit?", nokList))) {
+            return;
+          }
+        }
+        if (await hasDuplicateSerialInHistory(part.id, header.serialNumber)) {
+          if (!window.confirm(t("Sériové číslo „{0}“ již pro tento díl existuje v historii. Chcete měření přesto uložit znovu?", header.serialNumber))) {
+            return;
+          }
+        }
+        isSubmittingMeasurement = true;
+        if (submitBtn) submitBtn.disabled = true;
         const createdAt = new Date();
         const resultMessages = [];
         if (generateDfq) {
@@ -782,7 +832,8 @@
               unit: characteristic.unit,
               lowerLimit: characteristic.lowerLimit,
               upperLimit: characteristic.upperLimit,
-              nominalValue: characteristic.nominalValue
+              nominalValue: characteristic.nominalValue,
+              cpkTarget: normalizeCpkTarget(characteristic.cpkTarget)
             })),
             results: rows.map((row) => ({
               index: row.index,
@@ -805,15 +856,13 @@
         }
         clearMeasurementDraft(part.id);
         lastAutoSwitchedDmcSerial = "";
-        if (isScannerModeEnabled()) {
-          form.elements.serialNumber.value = "";
-          for (const input of measurements.querySelectorAll('[name^="value-"]')) {
-            input.value = "";
-            input.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          schedulePdfPreviewRefresh();
-          form.elements.serialNumber.focus();
+        form.elements.serialNumber.value = "";
+        for (const input of measurements.querySelectorAll('[name^="value-"]')) {
+          input.value = "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
         }
+        schedulePdfPreviewRefresh();
+        form.elements.serialNumber.focus();
         status.className = archiveFailed ? "error" : "success";
         status.textContent = t("Výsledky byly uloženy. {0}", resultMessages.join(" "));
         statusTimeout = window.setTimeout(() => {
@@ -825,6 +874,9 @@
         status.textContent = dfqSaved || pdfSaved
           ? t("Část výstupních souborů byla uložena, ale další krok se nezdařil: {0}", error.message)
           : t("Soubory DFQ/PDF se nepodařilo vytvořit nebo uložit: {0}", error.message);
+      } finally {
+        isSubmittingMeasurement = false;
+        if (submitBtn) updateMeasurementAvailability();
       }
     });
 

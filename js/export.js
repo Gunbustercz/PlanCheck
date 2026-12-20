@@ -9,12 +9,17 @@
       });
     }
 
-    function createDfq(rows, createdAt) {
+    function createDfq(rows, createdAt, headerOverride = null) {
       if (dfqSettingsLoadError) {
         throw new Error(t("Nastavení DFQ je poškozené. Obnovte zálohu nebo výchozí nastavení: {0}", dfqSettingsLoadError));
       }
       validateDfqTypeSettings(dfqTypeSettings, characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
-      const headerValues = readHeaderValues();
+      const rawHeaderValues = headerOverride || readHeaderValues();
+      const headerValues = {
+        program: "",
+        reportNumber: "",
+        ...rawHeaderValues
+      };
       const timestamp = formatTimestamp(createdAt);
       const headerSettings = dfqSettings.filter((setting) => setting.group === "header");
       const renderSetting = (setting, values) =>
@@ -29,6 +34,13 @@
             characteristicCount: rows.length
           }))
       ];
+      const safeDeviation = (limitStr, nominalStr) => {
+        if (String(limitStr ?? "").trim() === "" || String(nominalStr ?? "").trim() === "") {
+          return "";
+        }
+        const diff = Number(limitStr) - Number(nominalStr);
+        return Number.isFinite(diff) ? formatDfqDecimal(diff) : "";
+      };
       const renderRowSettings = (row, group, measuredValues = false) => {
         if (!Object.hasOwn(dfqTypeSettings, row.characteristicType)) {
           throw new Error(t("Chybí nastavení DFQ pro typ „{0}“.", row.characteristicType));
@@ -40,18 +52,18 @@
           index: row.index,
           characteristicNumber: row.number,
           characteristicName: row.name,
-          characteristicDescription: row.description,
+          characteristicDescription: row.description ?? row.name ?? "",
           characteristicType: row.characteristicType,
           characteristicClass: row.class,
           unit: row.unit,
           characteristicTolerance: row.tolerance,
-          characteristicLowerLimit: row.lowerLimit,
-          characteristicUpperLimit: row.upperLimit,
-          characteristicLowerDeviation: formatDfqDecimal(Number(row.lowerLimit) - Number(row.nominalValue)),
-          characteristicUpperDeviation: formatDfqDecimal(Number(row.upperLimit) - Number(row.nominalValue)),
-          characteristicNominal: row.nominalValue,
+          characteristicLowerLimit: row.lowerLimit ?? "",
+          characteristicUpperLimit: row.upperLimit ?? "",
+          characteristicLowerDeviation: safeDeviation(row.lowerLimit, row.nominalValue),
+          characteristicUpperDeviation: safeDeviation(row.upperLimit, row.nominalValue),
+          characteristicNominal: row.nominalValue ?? "",
           characteristicTypeK2009: characteristicTypeK2009[row.characteristicType],
-          measuredQuantity: row.measuredQuantity,
+          measuredQuantity: row.measuredQuantity ?? "",
           measurementValue: row.value
         };
         const fields = dfqTypeSettings[row.characteristicType]

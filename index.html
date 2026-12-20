@@ -11,7 +11,7 @@
   <main>
     <header class="app-topbar">
       <div class="company">
-        <img class="company-logo" src="app-icon.png" alt="" width="54" height="54">
+        <img class="company-logo" src="app-icon.png" alt="" width="68" height="68">
         <span>PlanCheck<small>Kontrola měření a kvality</small></span>
       </div>
 
@@ -204,6 +204,7 @@
         <div class="actions">
           <div class="actions-inner">
             <button id="clear-measurement-form" class="danger" type="button">Vyčistit formulář</button>
+            <span id="measurement-progress" class="measurement-progress" aria-live="polite"></span>
             <button type="submit">Potvrdit výsledky</button>
           </div>
         </div>
@@ -289,7 +290,6 @@
         <h2>Správa dílů</h2>
         <div class="part-actions">
           <button id="add-part" type="button">Založit nový díl</button>
-          <button id="save-parts" class="secondary" type="button">Uložit seznam dílů</button>
         </div>
         <div id="part-list" class="part-list"></div>
         <p id="parts-status" class="hint" role="status" aria-live="polite"></p>
@@ -312,7 +312,7 @@
       </section>
       <section id="characteristics-panel" class="settings-panel" hidden>
         <h2>Měřené charakteristiky a tolerance: <span id="characteristics-part-name"></span></h2>
-        <p class="hint">U každé charakteristiky nastavte její identifikaci, měřenou veličinu a toleranční meze. Hodnota mimo toleranci se označí, ale lze ji uložit.</p>
+        <p class="hint">U každé charakteristiky nastavte její identifikaci, měřenou veličinu a toleranční meze (u jednostranných tolerancí lze dolní nebo horní mez nechat prázdnou). Hodnota mimo toleranci se označí, ale lze ji uložit.</p>
         <div class="settings-toolbar">
           <button id="add-characteristic" type="button">Přidat charakteristiku</button>
           <button id="save-characteristics" class="secondary" type="button">Uložit charakteristiky</button>
@@ -330,7 +330,6 @@
             <input id="new-operator" autocomplete="off" placeholder="Novák Jan (Příjmení Jméno)">
           </div>
           <button id="add-operator" type="button">Přidat obsluhu</button>
-          <button id="save-operators" class="secondary" type="button">Uložit seznam obsluh</button>
         </div>
         <div id="operator-list" class="operator-list"></div>
         <p id="operators-status" class="hint" role="status" aria-live="polite"></p>
@@ -633,6 +632,14 @@
               <option value="nok">Pouze NOK</option>
             </select>
           </div>
+          <div class="field">
+            <label for="history-date-from">Datum od</label>
+            <input id="history-date-from" type="date">
+          </div>
+          <div class="field">
+            <label for="history-date-to">Datum do</label>
+            <input id="history-date-to" type="date">
+          </div>
         </div>
         <div id="history-summary-bar" class="history-summary-bar" aria-live="polite"></div>
         <div id="history-measurement-list" class="history-measurement-list" role="list"></div>
@@ -645,12 +652,22 @@
       <section id="history-analysis-panel" class="settings-panel" hidden>
         <div class="header-grid">
           <div class="field">
-            <label for="analysis-part-select" data-i18n="part">Díl</label>
+            <label for="analysis-part-select">Díl</label>
             <select id="analysis-part-select"></select>
           </div>
           <div class="field">
-            <label for="analysis-characteristic-select" data-i18n="characteristic">Charakteristika</label>
+            <label for="analysis-characteristic-select">Charakteristika</label>
             <select id="analysis-characteristic-select"></select>
+          </div>
+          <div class="field">
+            <label for="analysis-sample-limit">Rozsah vzorků</label>
+            <select id="analysis-sample-limit">
+              <option value="25">Posledních 25</option>
+              <option value="50">Posledních 50</option>
+              <option value="100">Posledních 100</option>
+              <option value="200" selected>Posledních 200</option>
+              <option value="all">Všechna měření</option>
+            </select>
           </div>
         </div>
         <div class="spc-dashboard">
@@ -687,13 +704,14 @@
   <section id="measurement-detail-modal" class="preview-modal" role="dialog" aria-modal="true" aria-labelledby="measurement-detail-title" hidden>
     <div class="preview-dialog about-dialog">
       <div class="preview-dialog-header">
-        <h2 id="measurement-detail-title" data-i18n="measurementDetail">Detail měření</h2>
+        <h2 id="measurement-detail-title">Detail měření</h2>
         <button id="close-measurement-detail" class="secondary" type="button">Zavřít</button>
       </div>
       <div id="measurement-detail-content"></div>
       <div class="settings-toolbar">
-        <button id="create-pdf-from-history" type="button" data-i18n="createPdfFromHistory">Vytvořit PDF protokol</button>
-        <button id="delete-measurement" class="danger" type="button" data-i18n="deleteMeasurement">Smazat z historie</button>
+        <button id="create-pdf-from-history" type="button">Vytvořit PDF protokol</button>
+        <button id="create-dfq-from-history" class="secondary" type="button">Znovu vytvořit DFQ</button>
+        <button id="delete-measurement" class="danger" type="button">Smazat z historie</button>
       </div>
       <p id="measurement-detail-status" class="hint" role="status" aria-live="polite"></p>
     </div>

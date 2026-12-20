@@ -119,11 +119,17 @@ async function runCoreChecks() {
       savedAt: "2026-12-20T10:00:00.000Z",
       partName: "Díl; \"A\"",
       serialNumber: "=CMD('calc')",
-      operator: "Jan Novák",
+      operator: "Novák Jan",
       allOk: true,
+      characteristics: [
+        { number: "1", name: "Průměr", characteristicType: "Průměr" },
+        { number: "2", name: "Odchylka", characteristicType: "Vzdálenost" },
+        { number: "3", name: "Vizuální", characteristicType: "Rozměr OK / NOK" }
+      ],
       results: [
         { number: "1", name: "Průměr", value: "10.050", rawValue: "10.05", ok: true },
-        { number: "2", name: "Odchylka", value: "-0.250", rawValue: "-0.25", ok: true }
+        { number: "2", name: "Odchylka", value: "-0.250", rawValue: "-0.25", ok: true },
+        { number: "3", name: "Vizuální", value: "0", rawValue: "0", ok: true }
       ]
     },
     {
@@ -132,16 +138,22 @@ async function runCoreChecks() {
       serialNumber: "SN-02",
       operator: "+SUM(A1:A2)",
       allOk: false,
+      characteristics: [
+        { number: "1", name: "Průměr", characteristicType: "Průměr" },
+        { number: "3", name: "Vizuální", characteristicType: "Rozměr OK / NOK" }
+      ],
       results: [
-        { number: "1", name: "Průměr", value: "12.500", rawValue: "12.5", ok: false }
+        { number: "1", name: "Průměr", value: "12.500", rawValue: "12.5", ok: false },
+        { number: "3", name: "Vizuální", value: "1", rawValue: "1", ok: false }
       ]
     }
-  ], { delimiter: ";" });
+  ], { delimiter: ";", decimalSeparator: ",", binaryType: "Rozměr OK / NOK" });
   assert.ok(csv.startsWith("\uFEFF"), "CSV musí začínat UTF-8 BOM pro Excel.");
   assert.ok(csv.includes('"Díl; ""A"""'), "CSV musí správně escapovat středník a uvozovky.");
   assert.ok(csv.includes("'=CMD('calc')"), "CSV musí neutralizovat vzorce začínající =.");
   assert.ok(csv.includes("'+SUM(A1:A2)"), "CSV musí neutralizovat vzorce začínající +.");
-  assert.ok(csv.includes(";-0.25\r\n"), "Záporná čísla se nesmí přepisovat apostrofem.");
+  assert.ok(csv.includes(";10,05;-0,25;OK\r\n"), "CS/DE CSV musí používat desetinnou čárku, nezapisovat apostrof před záporná čísla a atributy vypsat jako OK.");
+  assert.ok(csv.includes(";12,5;;NOK\r\n"), "Atributivní NOK hodnota se musí v CSV vypsat jako NOK místo 1.");
 
   // 4. SPC metrics (including one-sided tolerances)
   const spc = core.computeSpcMetrics([10.0, 10.2, 9.8, 10.1, 9.9], 9.0, 11.0);

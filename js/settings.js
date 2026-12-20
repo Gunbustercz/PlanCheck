@@ -7,6 +7,7 @@
       }
       const showSettings = page === "settings";
       const showHistory = page === "history";
+      document.body.dataset.page = showSettings ? "settings" : showHistory ? "history" : "measurement";
       measurementPage.hidden = showSettings || showHistory;
       settingsPage.hidden = !showSettings;
       historyPage.hidden = !showHistory;
@@ -20,6 +21,9 @@
       if (showSettings) {
         updatePinLockUi();
         resetDfqEditorDraft();
+        if (typeof resetCharacteristicsDraft === "function") {
+          resetCharacteristicsDraft();
+        }
         renderPartOptions();
         renderPartHeaderFields();
         renderCharacteristics();
@@ -315,6 +319,9 @@
       if (data.theme !== undefined && !["light", "dark"].includes(data.theme)) {
         throw new Error(t("Záloha obsahuje neplatné nastavení vzhledu."));
       }
+      if (data.palette !== undefined && !SUPPORTED_PALETTES.includes(data.palette)) {
+        throw new Error(t("Záloha obsahuje neplatné nastavení vzhledu."));
+      }
       if (data.generateDfq !== undefined && typeof data.generateDfq !== "boolean") {
         throw new Error(t("Záloha obsahuje neplatné nastavení generování výstupů."));
       }
@@ -477,7 +484,10 @@
         [GENERATE_PDF_STORAGE_KEY, data.generatePdf === false ? "false" : "true"]
       ];
       if (data.theme !== undefined) {
-        entries.push(["schlote-theme", data.theme]);
+        entries.push([THEME_STORAGE_KEY, data.theme]);
+      }
+      if (data.palette !== undefined) {
+        entries.push([PALETTE_STORAGE_KEY, data.palette]);
       }
       let previousValues;
       try {

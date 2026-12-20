@@ -53,21 +53,25 @@
     <screenshot type="default">
       <caption>Main measurement entry screen with live OK/NOK tolerance evaluation</caption>
       <caption xml:lang="cs">Hlavní obrazovka zadávání měření s okamžitým vyhodnocením OK/NOK</caption>
+      <caption xml:lang="de">Hauptbildschirm zur Messwerterfassung mit sofortiger OK/NOK-Prüfung</caption>
       <image type="source" width="1280" height="1000">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-measure.png</image>
     </screenshot>
     <screenshot>
       <caption>Interactive SPC trend chart with Cp/Cpk process capability analysis</caption>
       <caption xml:lang="cs">Interaktivní SPC graf s analýzou způsobilosti procesu Cp/Cpk</caption>
+      <caption xml:lang="de">Interaktives SPC-Diagramm mit Cp/Cpk-Prozessfähigkeitsanalyse</caption>
       <image type="source" width="1280" height="900">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-spc.png</image>
     </screenshot>
     <screenshot>
       <caption>Part, tolerance, DFQ, PDF, and administrator PIN settings</caption>
       <caption xml:lang="cs">Nastavení dílů, tolerancí, exportu DFQ/PDF a zámku nastavení PIN</caption>
+      <caption xml:lang="de">Einstellungen für Teile, Toleranzen, DFQ/PDF-Export und Admin-PIN</caption>
       <image type="source" width="1280" height="1000">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-settings.png</image>
     </screenshot>
     <screenshot>
       <caption>Dark mode designed for dimly lit production workshops</caption>
       <caption xml:lang="cs">Tmavý režim vhodný pro výrobní provozy se sníženým osvětlením</caption>
+      <caption xml:lang="de">Dunkelmodus für Werkstätten mit geringer Beleuchtung</caption>
       <image type="source" width="1280" height="1000">https://raw.githubusercontent.com/Gunbustercz/PlanCheck/main/docs/screenshots/cs-dark.png</image>
     </screenshot>
   </screenshots>
@@ -75,7 +79,7 @@
   <url type="homepage">https://github.com/Gunbustercz/PlanCheck</url>
   <url type="bugtracker">https://github.com/Gunbustercz/PlanCheck/issues</url>
   <url type="vcs-browser">https://github.com/Gunbustercz/PlanCheck</url>
-  <url type="donation">https://ko-fi.com/gunbustercz</url>
+  <url type="donation">https://ko-fi.com/V1A12C5ZHD</url>
 
   <categories>
     <category>Utility</category>
@@ -106,6 +110,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.0.0" date="2026-12-20">
+      <description>
+        <p>Major 3.0.0 release: true one-sided tolerances, characteristic reordering, part duplication, live measurement progress indicator, NOK and duplicate serial-number save confirmations, History date-range filters and DFQ re-export, selectable SPC sample window (25/50/100/200/all) with zero-variance handling and palette-synced trend chart, overall OK/NOK verdict badge and nominal/quantity columns in PDF reports, localized CSV decimals and OK/NOK attribute export, theme/palette/language-synced startup splash screen, WCAG AA dark-mode contrast and compact touch-mode header, and hardened Electron IPC and PDF rendering.</p>
+        <p xml:lang="cs">Velké vydání 3.0.0: podpora jednostranných tolerancí, změna pořadí charakteristik, duplikování dílů, živý ukazatel průběhu měření, potvrzení při NOK a duplicitním sériovém čísle, datumové filtry v Historii a zpětný export DFQ, volitelný rozsah vzorků v SPC (25/50/100/200/vše) s ošetřením nulového rozptylu a grafem v barvě palety, celkový výsledek OK/NOK a sloupce Nominál/veličina v PDF protokolech, lokalizovaná desetinná čárka a OK/NOK v CSV exportu, úvodní splash obrazovka v aktivním motivu/paletě/jazyku, lepší kontrast tmavého režimu a kompaktní hlavička v dotykovém režimu, plus bezpečnostní a stabilitní opravy Electronu.</p>
+        <p xml:lang="de">Großes Release 3.0.0: echte einseitige Toleranzen, Neuordnung von Merkmalen, Duplizieren von Teilen, Live-Fortschrittsanzeige beim Messen, Bestätigung bei NOK und doppelter Seriennummer, Datumsfilter im Verlauf und erneuter DFQ-Export, wählbarer SPC-Stichprobenumfang (25/50/100/200/alle) inkl. Behandlung ohne Streuung und Diagramm in Palettenfarbe, Gesamtergebnis OK/NOK sowie Nennwert/Messgröße in PDF-Protokollen, lokalisierter CSV-Export mit Dezimalkomma und OK/NOK, Startbildschirm in gewähltem Design/Farbschema/Sprache, verbesserter Dunkelmodus-Kontrast und kompakte Touch-Kopfzeile sowie Sicherheits- und Stabilitätsverbesserungen.</p>
+      </description>
+    </release>
     <release version="2.5.0" date="2026-12-20">
       <description>
         <p>Startup loading splash screen, 5 selectable color palettes in Appearance settings, language dropdown menu (CS/EN/DE), context-aware PDF preview (including SPC protocol preview), fixed CSV history export and update status check, improved prefix/suffix/wildcard Master DMC recognition, automatic first-issue and change dates on parts, taller brand header, refreshed icons, GitHub link in About, and streamlined part header &amp; PDF fields.</p>

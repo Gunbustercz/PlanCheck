@@ -178,6 +178,28 @@
         };
         typeSelect.addEventListener("change", updateToleranceFields);
         updateToleranceFields();
+        const actionsGroup = document.createElement("div");
+        actionsGroup.className = "characteristic-row-actions";
+        for (const [direction, offset, symbol] of [["up", -1, "↑"], ["down", 1, "↓"]]) {
+          const moveButton = document.createElement("button");
+          moveButton.type = "button";
+          moveButton.className = "secondary characteristic-move-btn";
+          moveButton.textContent = symbol;
+          moveButton.disabled = (offset < 0 && index === 0) || (offset > 0 && index === draft.length - 1);
+          moveButton.setAttribute("aria-label", direction === "up"
+            ? t("Posunout charakteristiku na řádku {0} nahoru", index + 1)
+            : t("Posunout charakteristiku na řádku {0} dolů", index + 1));
+          moveButton.addEventListener("click", () => {
+            const next = collectCharacteristics();
+            const targetIndex = index + offset;
+            if (targetIndex < 0 || targetIndex >= next.length) return;
+            [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+            characteristicsDraftPartId = part.id;
+            characteristicsDraft = next;
+            renderCharacteristics();
+          });
+          actionsGroup.append(moveButton);
+        }
         const removeButton = document.createElement("button");
         removeButton.type = "button";
         removeButton.className = "danger characteristic-remove-btn";
@@ -220,7 +242,8 @@
             characteristicsStatus.className = "hint success";
           });
         });
-        bottomBar.append(toleranceBlock, removeButton);
+        actionsGroup.append(removeButton);
+        bottomBar.append(toleranceBlock, actionsGroup);
         row.append(bottomBar);
         list.append(row);
       }
@@ -264,15 +287,26 @@
           if (!characteristic.unit?.trim()) {
             throw new Error(t("Vyplňte jednotku pro {0}.", label));
           }
+          const rawLower = String(characteristic.lowerLimit ?? "").trim();
+          const rawUpper = String(characteristic.upperLimit ?? "").trim();
+          if (rawLower === "" && rawUpper === "") {
+            throw new Error(t("Vyplňte alespoň dolní nebo horní toleranční mez pro {0}.", label));
+          }
           for (const key of ["lowerLimit", "upperLimit", "nominalValue"]) {
-            const normalized = characteristic[key].replace(",", ".");
+            const rawVal = String(characteristic[key] ?? "").trim();
+            if (rawVal === "") {
+              characteristic[key] = "";
+              continue;
+            }
+            const normalized = rawVal.replace(",", ".");
             const parsed = Number(normalized);
             if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) || !Number.isFinite(parsed) || Math.abs(parsed) >= 1e15) {
               throw new Error(t("Pole „{0}“ u {1} musí být číslo.", characteristicFields.find(([field]) => field === key)[1], label));
             }
             characteristic[key] = formatDfqDecimal(normalized);
           }
-          if (Number(characteristic.lowerLimit) > Number(characteristic.upperLimit)) {
+          if (characteristic.lowerLimit !== "" && characteristic.upperLimit !== "" &&
+              Number(characteristic.lowerLimit) > Number(characteristic.upperLimit)) {
             throw new Error(t("Dolní toleranční mez u {0} nesmí být vyšší než horní toleranční mez.", label));
           }
           const rawCpk = String(characteristic.cpkTarget ?? "").trim().replace(",", ".");
@@ -358,9 +392,10 @@
       persistParts();
       renderPartOptions();
       renderPartHeaderFields();
-      renderCharacteristics();
+      renderCharacteristics(true);
       renderMeasurements();
       form.elements.serialNumber.value = "";
+      restoreMeasurementDraft(selectedPartId);
       status.textContent = "";
       status.className = "";
       schedulePdfPreviewRefresh();
@@ -370,7 +405,7 @@
       button.addEventListener("click", () => showSettingsTab(button.dataset.settingsTab));
     });
 
-    document.querySelector("#save-parts").addEventListener("click", () => {
+    document.querySelector("#save-parts")?.addEventListener("click", () => {
       try {
         persistParts();
         partsStatus.textContent = t("Seznam dílů byl uložen.");
@@ -383,7 +418,7 @@
       }
     });
 
-    document.querySelector("#save-operators").addEventListener("click", () => {
+    document.querySelector("#save-operators")?.addEventListener("click", () => {
       try {
         persistOperators();
         operatorsStatus.textContent = t("Seznam obsluh byl uložen.");
@@ -542,7 +577,10 @@
         operatorsStatus.textContent = t("Obsluha „{0}“ byla odebrána.", removedName);
         operatorsStatus.className = "hint success";
         showSettingsSaveToast(t("Obsluha „{0}“ byla odebrána.", removedName), false, () => {
-          operators = [...nextOperators.slice(0, index), removedName, ...nextOperators.slice(index)];
+          if (!operators.some((existing) => existing.toLocaleLowerCase("cs") === removedName.toLocaleLowerCase("cs"))) {
+            const insertAt = Math.min(index, operators.length);
+            operators = [...operators.slice(0, insertAt), removedName, ...operators.slice(insertAt)];
+          }
           persistOperators();
           renderOperatorList();
           renderOperatorOptions(currentPart()?.header.operator || "");
@@ -572,7 +610,6 @@
         if (!cleanName) {
           throw new Error(t("Zadejte označení nového dílu."));
         }
-        const source = editedPart();
         const id = `part-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const today = formatPartDate();
         const part = {
@@ -581,16 +618,12 @@
           dmcSample: "",
           header: {
             ...Object.fromEntries(headerFields.map(([key]) => [key, ""])),
-            ...(source?.header || {}),
             partName: cleanName,
-            articleNumber: "",
-            drawingNumber: "",
-            drawingRevision: "",
-            drawingStatus: "",
             firstIssueDate: today,
-            changeDate: today
+            changeDate: today,
+            operator: operators[0] || ""
           },
-          characteristics: structuredClone(source?.characteristics || [])
+          characteristics: []
         };
         const nextParts = [...parts, part];
         persistParts(nextParts, id);
@@ -813,7 +846,8 @@
       }
       try {
         const result = await window.electronAPI.checkForUpdates();
-        updateStatus.className = result.status === "error" ? "hint error" : "hint";
+        const isAvailable = result.status === "available" || result.status === "portable-available" || result.status === "flatpak-available";
+        updateStatus.className = result.status === "error" ? "hint error" : (isAvailable ? "hint success" : "hint");
         updateStatus.textContent = result.message;
         if (result.status === "portable-available" && window.confirm(t("Je dostupná portable aktualizace {0}. Aplikace se zavře a neuložené údaje budou ztraceny. Aktualizace potřebuje místo pro kopii celé složky; po úspěšném spuštění nové verze se původní kopie odstraní. Pokračovat?", result.version))) {
           updateStatus.textContent = t("Stahuji portable aktualizaci…");

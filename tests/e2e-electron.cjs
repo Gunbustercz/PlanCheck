@@ -124,11 +124,9 @@ app.on("browser-window-created", (_event, win) => {
                 firstIssueDate: "2026-01-01",
                 changeDate: "",
                 revisionStatus: "0",
-                reportNumber: "PROT-1",
                 machineNumber: "M-01",
                 machineName: "CNC 1",
-                program: "PRG-100",
-                operator: "Jan Novák"
+                operator: "Novák Jan"
               },
               characteristics: [
                 { number: "1", name: "Průměr Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00", cpkTarget: "1.67" },
@@ -148,14 +146,12 @@ app.on("browser-window-created", (_event, win) => {
                 firstIssueDate: "2026-01-01",
                 changeDate: "",
                 revisionStatus: "0",
-                reportNumber: "PROT-2",
                 machineNumber: "M-02",
                 machineName: "CNC 2",
-                program: "PRG-200",
-                operator: "Jan Novák"
+                operator: "Novák Jan"
               },
               characteristics: [
-                { number: "1", name: "Drsnost Ra", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "A", unit: "µm", lowerLimit: "0", upperLimit: "1.6", nominalValue: "0.8", cpkTarget: "1.33" }
+                { number: "1", name: "Drsnost Ra", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "A", unit: "µm", lowerLimit: "", upperLimit: "1.6", nominalValue: "", cpkTarget: "1.33" }
               ]
             }
           ];
@@ -267,6 +263,20 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 400));
           const csvStatusOk = document.getElementById("history-status").classList.contains("success");
 
+          // Verify History date filter & measurement detail DFQ re-export button
+          const dateFromEl = document.getElementById("history-date-from");
+          dateFromEl.value = "2099-01-01";
+          dateFromEl.dispatchEvent(new Event("change", { bubbles: true }));
+          const dateFilterHidesAll = document.querySelectorAll("#history-measurement-list .history-item").length === 0;
+          dateFromEl.value = "";
+          dateFromEl.dispatchEvent(new Event("change", { bubbles: true }));
+          const dateFilterRestored = document.querySelectorAll("#history-measurement-list .history-item").length >= 3;
+          document.querySelector("#history-measurement-list .history-item")?.click();
+          await new Promise((r) => setTimeout(r, 200));
+          const hasDfqReexportBtn = Boolean(document.getElementById("create-dfq-from-history")) &&
+            !document.getElementById("measurement-detail-modal").hidden;
+          document.getElementById("close-measurement-detail").click();
+
           // Verify History -> List PDF preview opens measurement protocol preview
           document.getElementById("show-pdf-preview").click();
           await new Promise((r) => setTimeout(r, 450));
@@ -274,11 +284,14 @@ app.on("browser-window-created", (_event, win) => {
             document.getElementById("main-pdf-preview-status").classList.contains("success");
           document.getElementById("close-pdf-preview").click();
 
-          // Verify SPC Analysis computes Cp/Cpk & context-aware PDF preview renders SPC sheet
+          // Verify SPC Analysis computes Cp/Cpk, supports sample limit selector & context-aware PDF preview renders SPC sheet
           document.querySelector('[data-history-tab="analysis"]').click();
           const analysisPartSelect = document.getElementById("analysis-part-select");
           analysisPartSelect.value = "part-e2e-1";
           analysisPartSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          const sampleLimitEl = document.getElementById("analysis-sample-limit");
+          sampleLimitEl.value = "25";
+          sampleLimitEl.dispatchEvent(new Event("change", { bubbles: true }));
           await new Promise((r) => setTimeout(r, 350));
           const spcText = document.getElementById("analysis-stats").textContent || "";
           const hasSpcCpCpk = spcText.includes("Cp") && spcText.includes("Cpk");
@@ -296,7 +309,7 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 600));
           const spcPngStatusOk = document.getElementById("analysis-status").classList.contains("success");
 
-          // Verify Barcode scanner mode switches part & fills serial on Enter
+          // Verify Barcode scanner mode switches part & fills serial on Enter + one-sided pill + progress badge
           document.getElementById("show-measurement").click();
           await new Promise((r) => setTimeout(r, 150));
           const previewVisibleOnMeasurement = !document.getElementById("show-pdf-preview").hidden;
@@ -308,14 +321,25 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 150));
           const switchedPart = document.getElementById("part-select").value === "part-e2e-2";
           const parsedSerial = document.getElementById("serial-number").value === "SN-SCAN-77";
+          const oneSidedPillOk = (document.querySelector(".measurement-tolerance-pill")?.textContent || "").includes("≤ 1.6 µm");
+          const val1 = document.querySelector('#measurements [name="value-1"]');
+          if (val1) {
+            val1.value = "0.9";
+            val1.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          const progressBadgeOk = (document.getElementById("measurement-progress")?.textContent || "").includes("1 / 1") &&
+            document.getElementById("measurement-progress")?.classList.contains("is-complete");
 
           // Verify Draft autosave stored in localStorage
           const drafts = JSON.parse(localStorage.getItem("plancheck-measurement-drafts") || "{}");
           const draftSaved = drafts["part-e2e-2"]?.serialNumber === "SN-SCAN-77";
 
-          // Verify Settings hides PDF preview button + Appearance palette picker works & persists
+          // Verify Settings hides PDF preview button + Duplicate part & Characteristic reorder buttons + Appearance palette picker
           document.getElementById("show-settings").click();
           const previewHiddenOnSettings = document.getElementById("show-pdf-preview").hidden === true;
+          const hasDuplicatePartBtn = [...document.querySelectorAll("#part-list .part-row-actions button")].some((b) => (b.textContent || "").includes("Duplicate"));
+          document.querySelector('[data-settings-tab="characteristics"]').click();
+          const hasReorderBtns = document.querySelectorAll("#characteristic-list .characteristic-move-btn").length >= 2;
           document.querySelector('[data-settings-tab="appearance"]').click();
           document.querySelector('.palette-card[data-palette="steel"]').click();
           const paletteApplied = document.body.dataset.palette === "steel" &&
@@ -369,10 +393,13 @@ app.on("browser-window-created", (_event, win) => {
           return {
             langIsEn, darkPersisted, stayedOnHistory,
             historyItemsOk: historyItemsCount >= 3,
-            previewVisibleOnHistory, csvStatusOk, historyListPdfPreviewOk,
+            previewVisibleOnHistory, csvStatusOk,
+            dateFilterHidesAll, dateFilterRestored, hasDfqReexportBtn,
+            historyListPdfPreviewOk,
             hasSpcCpCpk, spcPreviewRendered, spcPdfStatusOk, spcPngStatusOk,
             previewVisibleOnMeasurement, scannerOn, switchedPart, parsedSerial,
-            draftSaved, previewHiddenOnSettings, paletteApplied,
+            oneSidedPillOk, progressBadgeOk,
+            draftSaved, previewHiddenOnSettings, hasDuplicatePartBtn, hasReorderBtns, paletteApplied,
             removedReportAndProgram, datesReadOnly, autoDatesUpdated,
             dmcSampleSaved, dmcAutoSwitched, dmcKeptSerial, dmcManualOverrideKeptSerial,
             aboutOpened, githubLinkOk, aboutClosed
@@ -395,10 +422,17 @@ app.on("browser-window-created", (_event, win) => {
         for (const [k, v] of Object.entries(result3)) {
           assert.equal(v, true, `E2E krok 3 (DE) selhal na: ${k}`);
         }
+        const uiPrefsPath = path.join(tempUserData, "ui-prefs.json");
+        assert.ok(fs.existsSync(uiPrefsPath), "ui-prefs.json musí být uložen pro synchronizaci splash obrazovky.");
+        const uiPrefs = JSON.parse(fs.readFileSync(uiPrefsPath, "utf8"));
+        assert.equal(uiPrefs.language, "de", "ui-prefs.json musí obsahovat aktuální jazyk.");
+        assert.equal(uiPrefs.theme, "dark", "ui-prefs.json musí obsahovat aktuální motiv.");
+        assert.equal(uiPrefs.palette, "steel", "ui-prefs.json musí obsahovat aktuální barevnou paletu.");
         const exportedCsvPath = exportedFiles.find((filePath) => filePath.endsWith(".csv"));
         assert.ok(exportedCsvPath && fs.existsSync(exportedCsvPath), "CSV soubor historie musí být reálně uložen.");
         const exportedCsvText = fs.readFileSync(exportedCsvPath, "utf8");
         assert.ok(exportedCsvText.includes("SN-01") && exportedCsvText.includes("SN-02") && exportedCsvText.includes("SN-03"), "Exportované CSV musí obsahovat všechna 3 měření.");
+        assert.ok(exportedCsvText.includes(",19.99,OK\r\n"), "Exportované CSV musí pro atributivní znak vypsat OK místo 0.");
         const exportedPdfPath = exportedFiles.find((filePath) => filePath.endsWith(".pdf"));
         const exportedPngPath = exportedFiles.find((filePath) => filePath.endsWith(".png"));
         assert.ok(exportedPdfPath && fs.existsSync(exportedPdfPath), "SPC PDF soubor musí být reálně uložen.");

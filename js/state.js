@@ -59,7 +59,7 @@
     const displayPdfHeaderText = (value) => (value === DEFAULT_PDF_HEADER_TITLE || value === DEFAULT_PDF_HEADER_SUBTITLE) ? t(value) : value;
     const DEFAULT_DFQ_PARENT_PATH = "D:\\zetraler_upload_in";
     const FILENAME_TEMPLATE_VARIABLES = new Set([
-      "partName", "program", "operator", "serialNumber", "reportNumber", "machineNumber", "timestamp"
+      "partName", "operator", "serialNumber", "machineNumber", "timestamp"
     ]);
 
     const headerFields = [

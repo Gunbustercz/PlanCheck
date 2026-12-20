@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   saveBackup: (filename, content) => ipcRenderer.invoke("backup:save", filename, content),
   resetBackupDirectory: () => ipcRenderer.invoke("backup:resetDirectory"),
   setLanguage: (language) => ipcRenderer.invoke("app:setLanguage", language),
+  setUiPrefs: (prefs) => ipcRenderer.invoke("app:setUiPrefs", prefs),
   readDocumentation: (kind) => ipcRenderer.invoke("documentation:read", kind),
   openPdfGuide: (name) => ipcRenderer.invoke("docs:openPdf", name),
   getDefaultSettings: () => ipcRenderer.invoke("settings:getDefault"),

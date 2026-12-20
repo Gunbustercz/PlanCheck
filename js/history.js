@@ -80,15 +80,27 @@
     let historyPartFilter = "";
     let historySearchQuery = "";
     let historyStatusFilter = "all";
+    let historyDateFrom = "";
+    let historyDateTo = "";
     let historyVisibleLimit = HISTORY_PAGE_SIZE;
     let analysisPartFilter = "";
     let analysisCharacteristicKey = "";
+    let analysisSampleLimit = "200";
     let analysisRequestToken = 0;
     let lastAnalysisRender = null;
     let analysisResizeFrame = 0;
     let historyTab = "list";
     let detailRecord = null;
     let detailSource = null;
+
+    function toLocalDateKey(iso) {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) {
+        return "";
+      }
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
 
     async function refreshHistoryPage() {
       const info = document.querySelector("#history-archive-info");
@@ -105,7 +117,7 @@
       await loadHistoryMeasurements();
       renderHistoryPartOptions();
       renderHistoryList();
-      renderAnalysisCharacteristicOptions();
+      await renderAnalysisCharacteristicOptions();
       if (historyTab === "analysis") {
         renderAnalysis();
       }
@@ -207,6 +219,18 @@
         }
         if (historyStatusFilter === "nok" && item.allOk) {
           return false;
+        }
+        if (historyDateFrom || historyDateTo) {
+          const dayKey = toLocalDateKey(item.savedAt);
+          if (!dayKey) {
+            return false;
+          }
+          if (historyDateFrom && dayKey < historyDateFrom) {
+            return false;
+          }
+          if (historyDateTo && dayKey > historyDateTo) {
+            return false;
+          }
         }
         if (query) {
           const haystack = `${item.serialNumber || ""} ${item.operator || ""} ${item.partName || ""}`.toLocaleLowerCase();
@@ -392,7 +416,7 @@
           ? ""
           : binary
             ? "—"
-            : `${formatHistoryNumber(characteristic.lowerLimit)} – ${formatHistoryNumber(characteristic.upperLimit)}${characteristic.unit ? ` ${characteristic.unit}` : ""}`;
+            : formatToleranceDisplay(characteristic, true);
         const cells = [label, formattedValue, toleranceText, ok ? "OK" : "NOK"];
         cells.forEach((text, cellIndex) => {
           const td = document.createElement("td");
@@ -426,7 +450,7 @@
           class: characteristic.class ?? "",
           measuredQuantity: characteristic.measuredQuantity ?? "",
           index,
-          tolerance: binary ? "" : `${characteristic.lowerLimit}–${characteristic.upperLimit}`,
+          tolerance: binary ? "" : formatToleranceDisplay(characteristic, false),
           value: result ? String(result.value) : "",
           rawValue: result ? String(result.rawValue ?? result.value) : ""
         };
@@ -464,6 +488,33 @@
       } catch (error) {
         detailStatus.className = "hint error";
         detailStatus.textContent = t("PDF protokol se nepodařilo vytvořit: {0}", error.message);
+      }
+    });
+    document.querySelector("#create-dfq-from-history")?.addEventListener("click", async () => {
+      const detailStatus = document.querySelector("#measurement-detail-status");
+      if (!detailRecord) {
+        return;
+      }
+      try {
+        detailStatus.className = "hint";
+        detailStatus.textContent = t("Vytvářím soubor DFQ…");
+        const { rows, createdAt, header: headerOverride } = buildPdfPayloadFromRecord(detailRecord);
+        const dfqText = createDfq(rows, createdAt, headerOverride);
+        const dfqBlob = new Blob([encodeWindows1250(dfqText)], { type: "text/plain;charset=windows-1250" });
+        const dfqFilename = createDfqFilename(createdAt, headerOverride);
+        const partForSubfolder = parts.find((part) => part.id === detailRecord.partId) || null;
+        const subfolderName = validateDfqSubfolderName(partForSubfolder?.dfqSubfolder || "");
+        const savedToDirectory = await saveToSelectedDirectory(dfqBlob, dfqFilename, targetDirectory, "dfq", subfolderName);
+        if (!savedToDirectory) {
+          downloadBlob(dfqBlob, dfqFilename);
+        }
+        detailStatus.className = "hint success";
+        detailStatus.textContent = savedToDirectory
+          ? t("Soubor DFQ byl uložen do složky „{0}“.", subfolderName ? `${targetDirectory.name}/${subfolderName}` : targetDirectory.name)
+          : t("Soubor DFQ byl stažen.");
+      } catch (error) {
+        detailStatus.className = "hint error";
+        detailStatus.textContent = t("Soubor DFQ se nepodařilo vytvořit: {0}", error.message);
       }
     });
     document.querySelector("#delete-measurement").addEventListener("click", async () => {
@@ -521,6 +572,16 @@
       historyVisibleLimit = HISTORY_PAGE_SIZE;
       renderHistoryList();
     });
+    document.querySelector("#history-date-from")?.addEventListener("change", (event) => {
+      historyDateFrom = event.target.value;
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
+      renderHistoryList();
+    });
+    document.querySelector("#history-date-to")?.addEventListener("change", (event) => {
+      historyDateTo = event.target.value;
+      historyVisibleLimit = HISTORY_PAGE_SIZE;
+      renderHistoryList();
+    });
     document.querySelector("#history-load-more")?.addEventListener("click", () => {
       historyVisibleLimit += HISTORY_PAGE_SIZE;
       renderHistoryList();
@@ -532,6 +593,10 @@
     });
     document.querySelector("#analysis-characteristic-select").addEventListener("change", (event) => {
       analysisCharacteristicKey = event.target.value;
+      renderAnalysis();
+    });
+    document.querySelector("#analysis-sample-limit")?.addEventListener("change", (event) => {
+      analysisSampleLimit = event.target.value || "200";
       renderAnalysis();
     });
 
@@ -555,6 +620,7 @@
 
     async function renderAnalysisCharacteristicOptions() {
       const select = document.querySelector("#analysis-characteristic-select");
+      const previousKey = analysisCharacteristicKey;
       archivedPartCharacteristics = [];
       archivedPartName = "";
       let part = parts.find((entry) => entry.id === analysisPartFilter) || null;
@@ -578,17 +644,31 @@
         analysisCharacteristicKey = "";
         return;
       }
+      const optionValues = [];
       part.characteristics.forEach((characteristic, index) => {
         const option = document.createElement("option");
-        option.value = characteristicKey(characteristic, index);
+        const key = characteristicKey(characteristic, index);
+        option.value = key;
         option.textContent = `${characteristic.number ? `${characteristic.number} ` : ""}${characteristic.name || ""}`.trim();
+        optionValues.push(key);
         select.append(option);
       });
+      if (previousKey && optionValues.includes(previousKey)) {
+        select.value = previousKey;
+      }
       analysisCharacteristicKey = select.value || "";
     }
 
+    function sliceAnalysisItems(items) {
+      if (analysisSampleLimit === "all") {
+        return items;
+      }
+      const limit = Number.parseInt(analysisSampleLimit, 10);
+      return Number.isFinite(limit) && limit > 0 ? items.slice(-limit) : items.slice(-200);
+    }
+
     async function loadRecordsForItems(items) {
-      const sliced = items.slice(-200);
+      const sliced = sliceAnalysisItems(items);
       const localArchiveCache = sliced.some((item) => item.local) ? loadLocalMeasurementArchive() : null;
       const loaded = await Promise.all(sliced.map(async (item) => {
         try {
@@ -597,7 +677,7 @@
           return null;
         }
       }));
-      return loaded.filter(Boolean);
+      return { records: loaded.filter(Boolean), shownCount: sliced.length };
     }
 
     function computeSpcMetrics(values, lower, upper) {
@@ -638,11 +718,16 @@
         drawAnalysisChart(canvas, characteristic, [], {});
         return;
       }
-      const records = await loadRecordsForItems(items);
+      const { records, shownCount } = await loadRecordsForItems(items);
       if (token !== analysisRequestToken) {
         return;
       }
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+      const limits = {
+        lower: toNumberOrNull(characteristic.lowerLimit),
+        upper: toNumberOrNull(characteristic.upperLimit),
+        nominal: toNumberOrNull(characteristic.nominalValue)
+      };
       const points = [];
       for (const record of records) {
         const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
@@ -677,20 +762,16 @@
           if (numericValue === null) {
             continue;
           }
+          const evalOk = measurementPasses(characteristic, numericValue);
           points.push({
             savedAt: record.savedAt,
             serialNumber: record.serialNumber || "",
             operator: record.operator || "",
             value: numericValue,
-            ok: result.ok === true
+            ok: evalOk === null ? result.ok === true : evalOk
           });
         }
       }
-      const limits = {
-        lower: toNumberOrNull(characteristic.lowerLimit),
-        upper: toNumberOrNull(characteristic.upperLimit),
-        nominal: toNumberOrNull(characteristic.nominalValue)
-      };
       const chartTitleEl = document.querySelector("#analysis-chart-title");
       const chartSubEl = document.querySelector("#analysis-chart-subtitle");
       const chartLegendEl = document.querySelector("#analysis-chart-legend");
@@ -779,6 +860,10 @@
         return card;
       };
 
+      const truncatedStatusText = items.length > shownCount
+        ? t("Zobrazeno posledních {0} z {1} měření.", shownCount, items.length)
+        : "";
+
       if (binary) {
         const okCount = points.filter((point) => point.ok).length;
         const nokCount = points.length - okCount;
@@ -801,7 +886,7 @@
             ]
           })
         );
-        status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
+        status.textContent = truncatedStatusText;
         lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics: null };
         drawAnalysisChart(canvas, characteristic, points, limits);
         return;
@@ -820,14 +905,9 @@
       const unitSuffix = characteristic.unit ? ` ${characteristic.unit}` : "";
       const cpkTargetStr = typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(characteristic.cpkTarget) : (characteristic.cpkTarget || "1.33");
       const cpkTarget = Number(cpkTargetStr) || 1.33;
-      const capTone = (val) => (val === null ? "" : (val >= cpkTarget ? "ok" : (val >= 1.0 ? "warn" : "nok")));
-      const cpkStatus = metrics.cpk === null
-        ? { label: t("Málo dat"), tone: "" }
-        : (metrics.cpk >= cpkTarget
-          ? { label: t("Způsobilý"), tone: "ok" }
-          : (metrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" }));
+      const capState = resolveSpcCapabilityStatus(metrics, cpkTarget, okCount, metrics.n);
       const rangeVal = metrics.max - metrics.min;
-      const tolText = `${Number.isFinite(limits.lower) ? formatHistoryNumber(limits.lower) : "—"} – ${Number.isFinite(limits.upper) ? formatHistoryNumber(limits.upper) : "—"}${unitSuffix}`;
+      const tolText = formatToleranceDisplay(characteristic, true);
 
       const legendItems = [
         ["is-line", t("Naměřeno")],
@@ -840,11 +920,11 @@
       stats.replaceChildren(
         renderSummaryCard({
           title: t("Způsobilost procesu"),
-          headerBadge: cpkStatus.label,
-          headerTone: cpkStatus.tone,
+          headerBadge: capState.label,
+          headerTone: capState.tone,
           bigMetrics: [
-            { label: "Cpk", value: metrics.cpk !== null ? formatHistoryNumber(Number(metrics.cpk.toFixed(2))) : "—", tone: capTone(metrics.cpk) },
-            { label: "Cp", value: metrics.cp !== null ? formatHistoryNumber(Number(metrics.cp.toFixed(2))) : "—", tone: capTone(metrics.cp) }
+            { label: "Cpk", value: capState.cpkDisplay, tone: capState.cpkTone },
+            { label: "Cp", value: capState.cpDisplay, tone: capState.cpTone }
           ],
           progress: { label: t("Vyhovuje"), text: `${okCount} / ${metrics.n} (${pct} %)`, pct }
         }),
@@ -862,13 +942,32 @@
           ]
         })
       );
-      status.textContent = items.length > 200 ? t("Zobrazeno posledních 200 z {0} měření.", items.length) : "";
+      status.textContent = truncatedStatusText;
       lastAnalysisRender = { partName: part.name, characteristic, points, limits, metrics, cpkTarget };
       drawAnalysisChart(canvas, characteristic, points, limits);
     }
 
     let lastChartHitPoints = [];
     let hoveredChartIndex = -1;
+
+    function hexToRgba(hex, alpha, fallback) {
+      const cleaned = String(hex || "").trim();
+      const match = /^#([0-9a-f]{6})$/i.exec(cleaned);
+      if (!match) {
+        return fallback;
+      }
+      const num = Number.parseInt(match[1], 16);
+      return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+    }
+
+    function redrawActiveAnalysisChart() {
+      if (typeof historyPage !== "undefined" && !historyPage.hidden && historyTab === "analysis" && lastAnalysisRender?.characteristic) {
+        const canvas = document.querySelector("#analysis-chart");
+        if (canvas) {
+          drawAnalysisChart(canvas, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits);
+        }
+      }
+    }
 
     function drawAnalysisChart(canvas, characteristic, points, limits, forceLight = false, highlightIndex = -1) {
       const dpr = forceLight ? 2 : (window.devicePixelRatio || 1);
@@ -888,17 +987,20 @@
       } else {
         ctx.clearRect(0, 0, width, height);
       }
+      const computedAccent = !forceLight
+        ? getComputedStyle(document.body).getPropertyValue("--accent").trim()
+        : "";
       const textColor = dark ? "#9fb0c3" : "#526071";
       const labelBoldColor = dark ? "#e2e8f0" : "#1e293b";
       const axisColor = dark ? "rgba(148, 163, 184, 0.28)" : "rgba(30, 41, 59, 0.18)";
-      const lineColor = dark ? "#2dd4bf" : "#0f766e";
-      const areaTopColor = dark ? "rgba(45, 212, 191, 0.20)" : "rgba(15, 118, 110, 0.14)";
-      const areaBottomColor = dark ? "rgba(45, 212, 191, 0.00)" : "rgba(15, 118, 110, 0.00)";
+      const lineColor = forceLight ? "#0f766e" : (computedAccent || (dark ? "#2dd4bf" : "#0f766e"));
+      const areaTopColor = hexToRgba(lineColor, dark ? 0.20 : 0.14, dark ? "rgba(45, 212, 191, 0.20)" : "rgba(15, 118, 110, 0.14)");
+      const areaBottomColor = hexToRgba(lineColor, 0, dark ? "rgba(45, 212, 191, 0.00)" : "rgba(15, 118, 110, 0.00)");
       const okColor = dark ? "#34d399" : "#15803d";
       const nokColor = dark ? "#fb7185" : "#be123c";
       const meanColor = dark ? "#f59e0b" : "#b45309";
       const nominalColor = dark ? "#94a3b8" : "#475569";
-      const bandColor = dark ? "rgba(20, 184, 166, 0.11)" : "rgba(15, 118, 110, 0.075)";
+      const bandColor = hexToRgba(lineColor, dark ? 0.11 : 0.075, dark ? "rgba(20, 184, 166, 0.11)" : "rgba(15, 118, 110, 0.075)");
       const gridColor = dark ? "rgba(148, 163, 184, 0.10)" : "rgba(15, 23, 42, 0.065)";
       const pointStroke = dark ? "#161e28" : "#ffffff";
 
@@ -992,10 +1094,10 @@
         : xPad + (index / (points.length - 1)) * (plotWidth - xPad * 2));
       const yAt = (value) => margin.top + plotHeight - ((value - yMin) / (yMax - yMin)) * plotHeight;
 
-      // Tolerance band
-      if (!binary && Number.isFinite(limits.lower) && Number.isFinite(limits.upper)) {
-        const yTop = yAt(limits.upper);
-        const yBot = yAt(limits.lower);
+      // Tolerance band (two-sided or one-sided)
+      if (!binary && (Number.isFinite(limits.lower) || Number.isFinite(limits.upper))) {
+        const yTop = Number.isFinite(limits.upper) ? yAt(limits.upper) : margin.top;
+        const yBot = Number.isFinite(limits.lower) ? yAt(limits.lower) : (margin.top + plotHeight);
         ctx.fillStyle = bandColor;
         ctx.fillRect(margin.left, yTop, plotWidth, Math.max(1, yBot - yTop));
       }
@@ -1309,6 +1411,8 @@
         }
         const csv = PlanCheckCore.buildHistoryCsv(records, {
           delimiter: PlanCheckI18n.language === "en" ? "," : ";",
+          decimalSeparator: PlanCheckI18n.language === "en" ? "." : ",",
+          binaryType: BINARY_CHARACTERISTIC_TYPE,
           formatDate: (iso) => formatHistoryDate(iso),
           labels: {
             date: t("Datum a čas"),
@@ -1320,7 +1424,7 @@
             nok: "NOK"
           }
         });
-        const filename = `plancheck-historie-${buildExportDateStamp()}.csv`;
+        const filename = t("plancheck-historie-{0}.csv", buildExportDateStamp());
         const outcome = await saveExportedArtifact(filename, csv, "csv");
         if (statusEl) {
           if (outcome?.saved) {
@@ -1405,22 +1509,15 @@
       const okCount = points.filter((p) => p.ok).length;
       const nokCount = points.length - okCount;
       const pct = points.length > 0 ? Math.round((okCount / points.length) * 100) : 0;
-      const capTone = (val) => (val === null ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
-      const statusBadge = binary
+      const capState = binary
         ? { label: points.length ? `${pct} % OK` : "—", tone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : "") }
-        : (safeMetrics.cpk === null
-          ? { label: t("Málo dat"), tone: "" }
-          : (safeMetrics.cpk >= targetCpk
-            ? { label: t("Způsobilý"), tone: "ok" }
-            : (safeMetrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" })));
+        : resolveSpcCapabilityStatus(safeMetrics, targetCpk, okCount, points.length);
 
       const exportCanvas = document.createElement("canvas");
       drawAnalysisChart(exportCanvas, characteristic, points, limits, true);
       const chartDataUrl = exportCanvas.toDataURL("image/png");
       const charTitle = [characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—";
-      const limitSummary = binary
-        ? "OK / NOK"
-        : `${Number.isFinite(limits?.lower) ? formatHistoryNumber(limits.lower) : "—"} – ${Number.isFinite(limits?.upper) ? formatHistoryNumber(limits.upper) : "—"}${unitSuffix}`;
+      const limitSummary = binary ? "OK / NOK" : formatToleranceDisplay(characteristic, true);
 
       const el = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -1433,11 +1530,19 @@
 
       // Header bar
       const topbar = el("div", "spc-pv-topbar");
-      const topLeft = el("div");
-      topLeft.append(
-        el("div", "spc-pv-title", t("SPC protokol analýzy")),
+      const topLeft = el("div", "spc-pv-left");
+      const logoImg = document.createElement("img");
+      logoImg.className = "spc-pv-logo";
+      logoImg.src = "app-icon.png";
+      logoImg.alt = "PlanCheck";
+      logoImg.width = 40;
+      logoImg.height = 40;
+      const topLeftText = el("div");
+      topLeftText.append(
+        el("div", "spc-pv-title", t("SPC protokol analýzy měření")),
         el("div", "spc-pv-sub", `${partName || "—"} · ${charTitle}`)
       );
+      topLeft.append(logoImg, topLeftText);
       const topRight = el("div", "spc-pv-right");
       topRight.append(
         el("div", "spc-pv-brand", "PlanCheck"),
@@ -1446,13 +1551,13 @@
       topbar.append(topLeft, topRight);
       sheet.append(topbar);
 
-      // Meta grid
+      // Meta grid (aligned 1:1 with exported SPC PDF)
       const meta = el("div", "spc-pv-meta");
       const metaEntries = [
         [t("Díl"), partName || "—"],
         [t("Charakteristika"), charTitle],
-        [binary ? t("Hodnocení") : t("Toleranční meze"), limitSummary],
-        [t("Počet měření"), String(points.length)]
+        [t("Typ charakteristiky"), displayCharacteristicType(characteristic.characteristicType) || "—"],
+        [t("Toleranční meze"), limitSummary]
       ];
       for (const [k, v] of metaEntries) {
         const item = el("div", "spc-pv-meta-item");
@@ -1495,20 +1600,20 @@
       const capHead = el("div", "spc-pv-card-head");
       capHead.append(
         el("span", "spc-pv-card-title", binary ? t("Výsledek") : t("Způsobilost procesu")),
-        el("span", `spc-pv-pill${statusBadge.tone ? ` is-${statusBadge.tone}` : ""}`, statusBadge.label)
+        el("span", `spc-pv-pill${capState.tone ? ` is-${capState.tone}` : ""}`, capState.label)
       );
       capCard.append(capHead);
       if (!binary) {
         const pair = el("div", "spc-pv-cap-pair");
-        const cpkBox = el("div", `spc-pv-cap-box${capTone(safeMetrics.cpk) ? ` is-${capTone(safeMetrics.cpk)}` : ""}`);
+        const cpkBox = el("div", `spc-pv-cap-box${capState.cpkTone ? ` is-${capState.cpkTone}` : ""}`);
         cpkBox.append(
           el("span", "", "Cpk"),
-          el("strong", "", safeMetrics.cpk !== null ? formatHistoryNumber(Number(safeMetrics.cpk.toFixed(2))) : "—")
+          el("strong", "", capState.cpkDisplay)
         );
-        const cpBox = el("div", `spc-pv-cap-box${capTone(safeMetrics.cp) ? ` is-${capTone(safeMetrics.cp)}` : ""}`);
+        const cpBox = el("div", `spc-pv-cap-box${capState.cpTone ? ` is-${capState.cpTone}` : ""}`);
         cpBox.append(
           el("span", "", "Cp"),
-          el("strong", "", safeMetrics.cp !== null ? formatHistoryNumber(Number(safeMetrics.cp.toFixed(2))) : "—")
+          el("strong", "", capState.cpDisplay)
         );
         pair.append(cpkBox, cpBox);
         capCard.append(pair);
@@ -1526,7 +1631,7 @@
 
       const statsCard = el("div", "spc-pv-side-card");
       const statsHead = el("div", "spc-pv-card-head");
-      statsHead.append(el("span", "spc-pv-card-title", t("Statistika")));
+      statsHead.append(el("span", "spc-pv-card-title", t("Statistika hodnot")));
       statsCard.append(statsHead);
       const rangeVal = (safeMetrics.max !== null && safeMetrics.min !== null) ? safeMetrics.max - safeMetrics.min : null;
       const kvRows = binary
@@ -1542,7 +1647,8 @@
             [t("Sm. odchylka (s)"), safeMetrics.stdDev !== null ? formatHistoryNumber(Number(safeMetrics.stdDev.toFixed(4))) : "—"],
             [t("Minimum"), safeMetrics.min !== null ? `${formatHistoryNumber(safeMetrics.min)}${unitSuffix}` : "—"],
             [t("Maximum"), safeMetrics.max !== null ? `${formatHistoryNumber(safeMetrics.max)}${unitSuffix}` : "—"],
-            [t("Rozpětí (R)"), rangeVal !== null ? `${formatHistoryNumber(Number(rangeVal.toFixed(4)))}${unitSuffix}` : "—"]
+            [t("Rozpětí (R)"), rangeVal !== null ? `${formatHistoryNumber(Number(rangeVal.toFixed(4)))}${unitSuffix}` : "—"],
+            [t("Toleranční meze"), limitSummary]
           ];
       for (const [k, v] of kvRows) {
         const row = el("div", "spc-pv-kv-row");
@@ -1553,11 +1659,11 @@
       dash.append(chartCard, sidebar);
       sheet.append(dash);
 
-      // Measurement rows table
+      // Measurement rows table (aligned 1:1 with exported SPC PDF)
       const table = el("table", "spc-pv-table");
       const thead = document.createElement("thead");
       const headTr = document.createElement("tr");
-      for (const heading of ["#", t("Datum a čas"), t("Sériové číslo"), t("Obsluha"), t("Naměřená hodnota"), t("Stav")]) {
+      for (const heading of ["#", t("Datum a čas"), t("Sériové číslo"), t("Obsluha"), t("Naměřeno"), t("Výsledek")]) {
         headTr.append(el("th", "", heading));
       }
       thead.append(headTr);
@@ -1621,11 +1727,27 @@
           const bytes = await window.electronAPI.renderVectorPdf(spcHtml);
           pdfBlob = new Blob([bytes], { type: "application/pdf" });
         } else {
-          // Fallback pro prohlížeč: vloží vyrenderovaný graf jako stránku PDF.
+          // Fallback pro prohlížeč: vloží graf na A4 stránku bez deformace poměru stran.
+          const a4Canvas = document.createElement("canvas");
+          a4Canvas.width = 1240;
+          a4Canvas.height = 1754;
+          const a4Ctx = a4Canvas.getContext("2d");
+          a4Ctx.fillStyle = "#ffffff";
+          a4Ctx.fillRect(0, 0, a4Canvas.width, a4Canvas.height);
+          a4Ctx.fillStyle = "#17202b";
+          a4Ctx.font = "bold 28px system-ui, sans-serif";
+          a4Ctx.fillText(t("SPC protokol analýzy měření"), 60, 72);
+          const charTitle = [lastAnalysisRender.characteristic.number, lastAnalysisRender.characteristic.name].filter(Boolean).join(" – ");
+          a4Ctx.fillStyle = "#526071";
+          a4Ctx.font = "18px system-ui, sans-serif";
+          a4Ctx.fillText(`${lastAnalysisRender.partName || "—"} · ${charTitle}`, 60, 108);
+          const targetW = a4Canvas.width - 120;
+          const targetH = Math.round((exportCanvas.height / exportCanvas.width) * targetW);
+          a4Ctx.drawImage(exportCanvas, 60, 140, targetW, targetH);
           const jpegBlob = await new Promise((resolve, reject) => {
-            exportCanvas.toBlob((res) => (res ? resolve(res) : reject(new Error(t("SPC protokol se nepodařilo vytvořit.")))), "image/jpeg", 0.92);
+            a4Canvas.toBlob((res) => (res ? resolve(res) : reject(new Error(t("SPC protokol se nepodařilo vytvořit.")))), "image/jpeg", 0.92);
           });
-          pdfBlob = createPdfBlob([new Uint8Array(await jpegBlob.arrayBuffer())], exportCanvas.width, exportCanvas.height);
+          pdfBlob = createPdfBlob([new Uint8Array(await jpegBlob.arrayBuffer())], a4Canvas.width, a4Canvas.height);
         }
         const safePart = sanitizeExportSegment(lastAnalysisRender.partName);
         const filename = `plancheck-spc-${safePart}-${buildExportDateStamp(createdAt)}.pdf`;

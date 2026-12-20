@@ -48,6 +48,9 @@
         if (backup.theme) {
           applyTheme(backup.theme);
         }
+        if (backup.palette) {
+          applyPalette(backup.palette);
+        }
         editedPartId = selectedPartId;
       } catch (error) {
         console.warn(t("Výchozí zálohu se nepodařilo použít:"), error);

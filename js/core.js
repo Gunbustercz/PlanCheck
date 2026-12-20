@@ -364,6 +364,8 @@
 
   function buildHistoryCsv(records, options = {}) {
     const delimiter = options.delimiter || ";";
+    const decimalSeparator = options.decimalSeparator || ".";
+    const binaryType = options.binaryType || "Rozměr OK / NOK";
     const labels = options.labels || {
       date: "Datum a čas",
       part: "Díl",
@@ -396,6 +398,7 @@
     ];
     const lines = [headerRow.map((cell) => escapeCsvCell(cell, delimiter)).join(delimiter)];
     for (const record of records) {
+      const snapshot = Array.isArray(record?.characteristics) ? record.characteristics : [];
       const results = Array.isArray(record?.results) ? record.results : [];
       const rowValues = new Array(charColumns.length).fill("");
       let allOk = true;
@@ -406,7 +409,17 @@
         const key = `${row?.number ?? index}|${row?.name ?? ""}`;
         const colIndex = seenCols.get(key);
         if (colIndex !== undefined) {
-          const val = row?.rawValue ?? row?.value ?? "";
+          const byOffset = snapshot[index];
+          const matchedChar = (byOffset && (!row?.number || byOffset.number === row.number))
+            ? byOffset
+            : (snapshot.find((c) => c && ((row?.number && c.number === row.number) || (row?.name && c.name === row.name))) || null);
+          const isBinary = matchedChar?.characteristicType === binaryType;
+          let val = String(row?.rawValue ?? row?.value ?? "").trim();
+          if (isBinary) {
+            val = val === "0" ? labels.ok : val === "1" ? labels.nok : val;
+          } else if (decimalSeparator !== "." && /^[+-]?\d+\.\d+$/.test(val)) {
+            val = val.replace(".", decimalSeparator);
+          }
           rowValues[colIndex] = val;
         }
       });

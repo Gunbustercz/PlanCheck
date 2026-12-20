@@ -38,19 +38,17 @@ const sampleParts = [
       drawingRevision: "C",
       drawingStatus: "Uvolněno",
       operationSequence: "OP-10",
-      firstIssueDate: "2026-01-15",
-      changeDate: "",
+      firstIssueDate: "15.01.2026",
+      changeDate: "20.12.2026",
       revisionStatus: "0",
-      reportNumber: "PROT-2026-042",
       machineNumber: "CNC-04",
       machineName: "DMG MORI NLX",
-      program: "PRG-12345",
-      operator: "Jan Novák"
+      operator: "Novák Jan"
     },
     characteristics: [
-      { number: "1", name: "Průměr otvoru Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00" },
-      { number: "2", name: "Drsnost povrchu", measuredQuantity: "Drsnost", characteristicType: "Drsnost", class: "B", unit: "µm", lowerLimit: "0", upperLimit: "1.6", nominalValue: "0.8" },
-      { number: "3", name: "Vizuální kontrola", measuredQuantity: "Rozměr OK / NOK", characteristicType: "Rozměr OK / NOK", class: "C", unit: "", lowerLimit: "", upperLimit: "", nominalValue: "" }
+      { number: "1", name: "Průměr otvoru Ø20", measuredQuantity: "Průměr", characteristicType: "Průměr", class: "A", unit: "mm", lowerLimit: "19.95", upperLimit: "20.05", nominalValue: "20.00", cpkTarget: "1.33" },
+      { number: "2", name: "Drsnost povrchu", measuredQuantity: "Rz 6,3", characteristicType: "Drsnost", class: "B", unit: "µm", lowerLimit: "", upperLimit: "1.6", nominalValue: "0.8", cpkTarget: "1.33" },
+      { number: "3", name: "Vizuální kontrola", measuredQuantity: "Rozměr OK / NOK", characteristicType: "Rozměr OK / NOK", class: "C", unit: "", lowerLimit: "", upperLimit: "", nominalValue: "", cpkTarget: "1.33" }
     ]
   }
 ];
@@ -78,12 +76,14 @@ async function capturePng(win, filename, width = 1280, height = 1000) {
 let attachedMainWin = false;
 
 app.on("browser-window-created", (_event, win) => {
-  if (attachedMainWin) {
-    return;
-  }
-  attachedMainWin = true;
-  win.setContentSize(1280, 1000);
   win.webContents.on("did-finish-load", async () => {
+    if (!win.webContents.getURL().includes("index.html")) {
+      return;
+    }
+    if (!attachedMainWin) {
+      attachedMainWin = true;
+      win.setContentSize(1280, 1000);
+    }
     try {
       await new Promise((r) => setTimeout(r, 700));
       if (stage === 0) {
@@ -91,9 +91,10 @@ app.on("browser-window-created", (_event, win) => {
         await win.webContents.executeJavaScript(`(() => {
           localStorage.setItem("schlote-dfq-parts-v1", ${JSON.stringify(JSON.stringify(sampleParts))});
           localStorage.setItem("schlote-dfq-parts-v1-selected", "part-demo-1");
-          localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Jan Novák", "Eva Svobodová"]));
+          localStorage.setItem("schlote-dfq-operators-v1", JSON.stringify(["Novák Jan", "Svobodová Eva"]));
           localStorage.setItem("plancheck-setup-completed", "1");
           localStorage.setItem("plancheck-theme", "light");
+          localStorage.setItem("plancheck-palette", "teal");
           localStorage.setItem("plancheck-language", "cs");
           window.location.reload();
         })()`);
@@ -103,12 +104,13 @@ app.on("browser-window-created", (_event, win) => {
         stage = 2;
         // Fill realistic measurement values (CS)
         await win.webContents.executeJavaScript(`(() => {
-          document.getElementById("operator").value = "Jan Novák";
+          document.getElementById("operator").value = "Novák Jan";
           document.getElementById("serial-number").value = "SN-0042";
           const inputs = [...document.querySelectorAll('#measurements [name^="value-"]')];
           if (inputs[0]) { inputs[0].value = "20.01"; inputs[0].dispatchEvent(new Event("input", { bubbles: true })); }
           if (inputs[1]) { inputs[1].value = "0.8"; inputs[1].dispatchEvent(new Event("input", { bubbles: true })); }
           if (inputs[2]) { inputs[2].value = "0"; inputs[2].dispatchEvent(new Event("input", { bubbles: true })); }
+          document.getElementById("status").textContent = "";
           window.scrollTo(0, 0);
         })()`);
         await capturePng(win, "cs-measure.png", 1280, 1000);
@@ -116,6 +118,7 @@ app.on("browser-window-created", (_event, win) => {
         // Dark mode screenshot (CS)
         await win.webContents.executeJavaScript(`(() => {
           document.getElementById("toggle-theme").click();
+          document.getElementById("settings-save-toast")?.classList.remove("visible");
           window.scrollTo(0, 0);
         })()`);
         await capturePng(win, "cs-dark.png", 1280, 1000);
@@ -123,6 +126,7 @@ app.on("browser-window-created", (_event, win) => {
         // Back to light mode + Settings screenshot (CS)
         await win.webContents.executeJavaScript(`(() => {
           document.getElementById("toggle-theme").click();
+          document.getElementById("settings-save-toast")?.classList.remove("visible");
           document.getElementById("show-settings").click();
           window.scrollTo(0, 0);
         })()`);
@@ -140,7 +144,7 @@ app.on("browser-window-created", (_event, win) => {
               partId: part.id,
               partName: part.name,
               header: part.header,
-              operator: i % 2 === 0 ? "Jan Novák" : "Eva Svobodová",
+              operator: i % 2 === 0 ? "Novák Jan" : "Svobodová Eva",
               serialNumber: "SN-" + String(101 + i),
               characteristics: part.characteristics,
               results: [
@@ -178,12 +182,13 @@ app.on("browser-window-created", (_event, win) => {
         stage = 3;
         await win.webContents.executeJavaScript(`(() => {
           document.getElementById("show-measurement").click();
-          document.getElementById("operator").value = "Jan Novák";
+          document.getElementById("operator").value = "Novák Jan";
           document.getElementById("serial-number").value = "SN-0042";
           const inputs = [...document.querySelectorAll('#measurements [name^="value-"]')];
           if (inputs[0]) { inputs[0].value = "20.01"; inputs[0].dispatchEvent(new Event("input", { bubbles: true })); }
           if (inputs[1]) { inputs[1].value = "0.8"; inputs[1].dispatchEvent(new Event("input", { bubbles: true })); }
           if (inputs[2]) { inputs[2].value = "0"; inputs[2].dispatchEvent(new Event("input", { bubbles: true })); }
+          document.getElementById("status").textContent = "";
           window.scrollTo(0, 0);
         })()`);
         await capturePng(win, "en-measure.png", 1280, 1000);

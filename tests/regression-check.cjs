@@ -22,6 +22,7 @@ const pdfJs = readText(path.join(root, "js", "pdf.js"));
 const readme = readText(path.join(root, "README.md"));
 const manualCs = readText(path.join(root, "MANUAL.md"));
 const manualEn = readText(path.join(root, "MANUAL.en.md"));
+const manualDe = readText(path.join(root, "MANUAL.de.md"));
 
 function extractFunction(source, name) {
   const regex = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`);
@@ -73,6 +74,7 @@ assert.match(stylesCss, /\.settings-save-toast\.visible\s*\{[^}]*pointer-events:
 assert.match(html, /data-key="sign"/, "Dotyková klávesnice musí mít klávesu pro znaménko (±).");
 assert.match(html, /data-key="close"/, "Dotyková klávesnice musí mít tlačítko pro skrytí.");
 assert.match(main, /on\("will-navigate",\s*\(event,\s*url\)\s*=>\s*\{\s*if\s*\(url !== APP_INDEX_URL\)\s*\{\s*event\.preventDefault\(\);/, "Electron musí blokovat nechtěnou navigaci okna mimo index.html.");
+assert.match(main, /on\("will-prevent-unload"/, "Electron musí povolit zavření okna bez tichého zaseknutí na beforeunload.");
 assert.match(main, /on\("will-attach-webview"/, "Electron musí blokovat webview.");
 assert.match(main, /setPermissionRequestHandler/, "Electron musí zamítat nevyžádaná oprávnění.");
 assert.match(main, /requestSingleInstanceLock/, "Aplikace musí mít jednoinstanční zámek.");
@@ -84,6 +86,7 @@ assert.match(bootJs, new RegExp(`APP_VERSION = "${version.replace(/\./g, "\\.")}
 assert.match(readme, new RegExp(`version-${version.replace(/\./g, "\\.")}`), "README.md badge musí odpovídat verzi z package.json.");
 assert.match(manualCs, new RegExp(`Verze\\s+${version.replace(/\./g, "\\.")}`), "MANUAL.md musí odpovídat verzi z package.json.");
 assert.match(manualEn, new RegExp(`Version\\s+${version.replace(/\./g, "\\.")}`), "MANUAL.en.md musí odpovídat verzi z package.json.");
+assert.match(manualDe, new RegExp(`Version\\s+${version.replace(/\./g, "\\.")}`), "MANUAL.de.md musí odpovídat verzi z package.json.");
 
 // 3. Binary & numeric tolerance evaluation in History (regression for inverted OK/NOK & 3-decimal mismatch)
 {
@@ -109,6 +112,11 @@ assert.match(manualEn, new RegExp(`Version\\s+${version.replace(/\./g, "\\.")}`)
     measurementRowOk({ characteristicType: "Drsnost", value: "1.000", rawValue: "1.000", lowerLimit: "0.000", upperLimit: "1.000" }),
     true
   );
+  // One-sided tolerances
+  assert.equal(measurementPasses({ characteristicType: "Drsnost", lowerLimit: "", upperLimit: "1.6" }, "0.8"), true);
+  assert.equal(measurementPasses({ characteristicType: "Drsnost", lowerLimit: "", upperLimit: "1.6" }, "1.7"), false);
+  assert.equal(measurementPasses({ characteristicType: "Vzdálenost", lowerLimit: "10.0", upperLimit: "" }, "10.5"), true);
+  assert.equal(measurementPasses({ characteristicType: "Vzdálenost", lowerLimit: "10.0", upperLimit: "" }, "9.9"), false);
   // Negative zero normalization & scientific notation rejection
   assert.equal(formatDfqDecimal("-0.0001"), "0.000");
   assert.equal(formatDfqDecimal("1,25"), "1.250");

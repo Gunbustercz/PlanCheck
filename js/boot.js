@@ -80,9 +80,26 @@
       });
 
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && menu && !menu.hidden) {
+        if (!menu || menu.hidden) return;
+        if (event.key === "Escape") {
           event.preventDefault();
           closeMenu(true);
+          return;
+        }
+        if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+          const items = [...menu.querySelectorAll(".lang-option")];
+          if (items.length === 0) return;
+          event.preventDefault();
+          const currentIndex = items.indexOf(document.activeElement);
+          let nextIndex = 0;
+          if (event.key === "ArrowDown") {
+            nextIndex = currentIndex >= 0 ? (currentIndex + 1) % items.length : 0;
+          } else if (event.key === "ArrowUp") {
+            nextIndex = currentIndex >= 0 ? (currentIndex - 1 + items.length) % items.length : items.length - 1;
+          } else if (event.key === "End") {
+            nextIndex = items.length - 1;
+          }
+          items[nextIndex]?.focus();
         }
       });
     }
@@ -145,6 +162,13 @@
     function closeAppModal(modal) {
       if (!modal || modal.hidden) return;
       modal.hidden = true;
+      if (modal.id === "first-run-modal") {
+        try {
+          localStorage.setItem("plancheck-setup-completed", "1");
+        } catch {
+          // Ignorujeme nedostupné úložiště.
+        }
+      }
       const trigger = modalTriggerMap.get(modal);
       modalTriggerMap.delete(modal);
       if (trigger && trigger.isConnected && typeof trigger.focus === "function") {
@@ -203,7 +227,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "2.5.0";
+    const APP_VERSION = "3.0.0";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
@@ -326,6 +350,10 @@
       } catch {
         // Uložení motivu může selhat při plném nebo blokovaném úložišti.
       }
+      window.electronAPI?.setUiPrefs?.({ theme: mode });
+      if (typeof redrawActiveAnalysisChart === "function") {
+        redrawActiveAnalysisChart();
+      }
     }
 
     const PALETTE_STORAGE_KEY = "plancheck-palette";
@@ -359,10 +387,19 @@
           // Ignorujeme nedostupné úložiště.
         }
       }
+      window.electronAPI?.setUiPrefs?.({ palette: resolved });
+      if (typeof redrawActiveAnalysisChart === "function") {
+        redrawActiveAnalysisChart();
+      }
     }
 
     applyTheme(loadSavedTheme());
     applyPalette(loadSavedPalette(), false);
+    window.electronAPI?.setUiPrefs?.({
+      language: PlanCheckI18n.language,
+      theme: loadSavedTheme(),
+      palette: loadSavedPalette()
+    });
 
     document.querySelectorAll(".palette-card[data-palette]").forEach((card) => {
       card.addEventListener("click", () => {
@@ -536,6 +573,9 @@
         if (value.startsWith("-")) {
           nextValue = value.slice(1);
           nextCursor = Math.max(0, start - 1);
+        } else if (value.startsWith("+")) {
+          nextValue = `-${value.slice(1)}`;
+          nextCursor = start;
         } else {
           nextValue = `-${value}`;
           nextCursor = start + 1;
@@ -563,6 +603,17 @@
         // Některé typy vstupů nepodporují setSelectionRange.
       }
     }
+
+    const keypadDecimalBtn = touchKeypad?.querySelector('.keypad-key[data-key=","]');
+    if (keypadDecimalBtn && PlanCheckI18n.language === "en") {
+      keypadDecimalBtn.textContent = ".";
+      keypadDecimalBtn.setAttribute("aria-label", t("Desetinná tečka"));
+    }
+
+    touchKeypad.addEventListener("mousedown", (event) => {
+      // Klepnutí do okraje klávesnice nesmí vzít fokus aktivnímu vstupu.
+      event.preventDefault();
+    });
 
     touchKeypad.addEventListener("click", (event) => {
       const keyButton = event.target.closest(".keypad-key");
@@ -736,7 +787,7 @@
       if (typeof selectedPartId !== "undefined" && selectedPartId) {
         saveMeasurementDraft(selectedPartId);
       }
-      if (hasUnsavedMeasurementData()) {
+      if (!window.electronAPI && hasUnsavedMeasurementData()) {
         event.preventDefault();
         event.returnValue = "";
       }

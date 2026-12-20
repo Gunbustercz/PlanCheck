@@ -5,6 +5,15 @@
   const version = (params.get("v") || "").trim();
   const rawLang = (params.get("lang") || "").toLowerCase();
   const lang = rawLang.startsWith("de") ? "de" : rawLang.startsWith("en") ? "en" : "cs";
+  const theme = params.get("theme") === "light" ? "light" : "dark";
+  const rawPalette = (params.get("palette") || "teal").toLowerCase();
+  const palette = ["teal", "steel", "indigo", "amber", "emerald"].includes(rawPalette) ? rawPalette : "teal";
+
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.palette = palette;
+  document.body.dataset.theme = theme;
+  document.body.dataset.palette = palette;
 
   const copy = {
     cs: {
@@ -20,8 +29,6 @@
       status: "Anwendung wird gestartet…"
     }
   }[lang];
-
-  document.documentElement.lang = lang;
 
   const versionEl = document.querySelector("#splash-version");
   if (versionEl && version) {

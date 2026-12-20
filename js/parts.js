@@ -281,6 +281,12 @@
         editButton.textContent = t("Upravit");
         editButton.setAttribute("aria-label", t("Upravit díl {0}", part.name));
         editButton.addEventListener("click", () => editPart(part.id));
+        const duplicateButton = document.createElement("button");
+        duplicateButton.type = "button";
+        duplicateButton.className = "secondary";
+        duplicateButton.textContent = t("Duplikovat");
+        duplicateButton.setAttribute("aria-label", t("Duplikovat díl {0}", part.name));
+        duplicateButton.addEventListener("click", () => duplicatePart(part.id));
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.className = "danger";
@@ -288,9 +294,58 @@
         deleteButton.disabled = false;
         deleteButton.setAttribute("aria-label", t("Smazat díl {0}", part.name));
         deleteButton.addEventListener("click", () => deletePart(part.id));
-        actions.append(editButton, deleteButton);
+        actions.append(editButton, duplicateButton, deleteButton);
         row.append(info, actions);
         list.append(row);
+      }
+    }
+
+    async function duplicatePart(partId) {
+      const source = parts.find((item) => item.id === partId);
+      if (!source) {
+        return;
+      }
+      partsStatus.className = "hint";
+      try {
+        const defaultCopyName = t("{0} (kopie)", source.name);
+        const name = await requestTextInput(t("Duplikovat díl"), t("Označení kopie dílu"), defaultCopyName);
+        if (name === null) {
+          return;
+        }
+        const cleanName = safeLine(name, t("Označení dílu"));
+        if (!cleanName) {
+          throw new Error(t("Zadejte označení nového dílu."));
+        }
+        const today = typeof formatPartDate === "function" ? formatPartDate() : "";
+        const id = `part-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const copy = {
+          id,
+          name: cleanName,
+          dmcSample: "",
+          header: {
+            ...structuredClone(source.header || {}),
+            partName: cleanName,
+            firstIssueDate: today,
+            changeDate: today
+          },
+          characteristics: structuredClone(source.characteristics || [])
+        };
+        const nextParts = [...parts, copy];
+        persistParts(nextParts, id);
+        parts = nextParts;
+        selectedPartId = id;
+        editedPartId = id;
+        renderPartOptions();
+        renderPartHeaderFields();
+        renderCharacteristics(true);
+        renderMeasurements();
+        partsStatus.textContent = t("Díl „{0}“ byl duplikován jako „{1}“.", source.name, cleanName);
+        partsStatus.className = "hint success";
+        showSettingsSaveToast(t("Díl byl duplikován."));
+        showSettingsTab("header");
+      } catch (error) {
+        partsStatus.textContent = t("Díl se nepodařilo duplikovat: {0}", error.message);
+        partsStatus.className = "hint error";
       }
     }
 
@@ -303,20 +358,23 @@
       persistParts();
       renderPartOptions();
       renderPartHeaderFields();
-      renderCharacteristics();
+      renderCharacteristics(true);
       renderMeasurements();
       form.elements.serialNumber.value = "";
+      restoreMeasurementDraft(selectedPartId);
       showSettingsTab("header");
     }
 
     function deletePart(partId) {
-      const part = parts.find((item) => item.id === partId);
+      const partIndex = parts.findIndex((item) => item.id === partId);
+      const part = partIndex >= 0 ? parts[partIndex] : null;
       if (!part) {
         return;
       }
       if (!window.confirm(t("Opravdu smazat díl „{0}“?", part.name))) {
         return;
       }
+      const deletedSnapshot = structuredClone(part);
       const previousParts = parts;
       const previousSelectedPartId = selectedPartId;
       const previousEditedPartId = editedPartId;
@@ -331,7 +389,7 @@
         persistParts();
         renderPartOptions();
         renderPartHeaderFields();
-        renderCharacteristics();
+        renderCharacteristics(true);
         renderMeasurements();
         if (parts.length === 0) {
           showSettingsTab("parts");
@@ -339,18 +397,18 @@
         partsStatus.textContent = t("Díl „{0}“ byl smazán.", part.name);
         partsStatus.className = "hint success";
         showSettingsSaveToast(t("Díl „{0}“ byl smazán.", part.name), false, () => {
-          parts = previousParts;
-          selectedPartId = previousSelectedPartId;
-          editedPartId = previousEditedPartId;
+          if (!parts.some((item) => item.id === deletedSnapshot.id)) {
+            const insertAt = Math.min(partIndex, parts.length);
+            parts = [...parts.slice(0, insertAt), deletedSnapshot, ...parts.slice(insertAt)];
+          }
+          selectedPartId = deletedSnapshot.id;
+          editedPartId = deletedSnapshot.id;
           persistParts();
           renderPartOptions();
           renderPartHeaderFields();
-          renderCharacteristics();
+          renderCharacteristics(true);
           renderMeasurements();
-          if (parts.length === 0) {
-            showSettingsTab("parts");
-          }
-          partsStatus.textContent = t("Smazání dílu „{0}“ bylo vráceno zpět.", part.name);
+          partsStatus.textContent = t("Smazání dílu „{0}“ bylo vráceno zpět.", deletedSnapshot.name);
           partsStatus.className = "hint success";
         });
       } catch (error) {
@@ -394,10 +452,12 @@
         }
         head.append(title);
 
-        if (!binary && (characteristic.lowerLimit || characteristic.upperLimit)) {
+        if (!binary && (String(characteristic.lowerLimit ?? "").trim() !== "" || String(characteristic.upperLimit ?? "").trim() !== "")) {
           const tolPill = document.createElement("span");
           tolPill.className = "measurement-tolerance-pill";
-          tolPill.textContent = `${characteristic.lowerLimit}–${characteristic.upperLimit}${characteristic.unit ? ` ${characteristic.unit}` : ""}`;
+          tolPill.textContent = typeof formatToleranceDisplay === "function"
+            ? formatToleranceDisplay(characteristic, true)
+            : `${characteristic.lowerLimit}–${characteristic.upperLimit}${characteristic.unit ? ` ${characteristic.unit}` : ""}`;
           head.append(tolPill);
         }
 
@@ -478,10 +538,18 @@
             return;
           }
           event.preventDefault();
-          const valueInputs = Array.from(measurements.querySelectorAll('[name^="value-"]'));
-          const currentPosition = valueInputs.indexOf(valueInput);
-          if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
-            valueInputs[currentPosition + 1].focus();
+          if (typeof moveMeasurementField === "function") {
+            if (!moveMeasurementField(valueInput, 1)) {
+              form.querySelector('button[type="submit"]')?.focus();
+            }
+          } else {
+            const valueInputs = Array.from(measurements.querySelectorAll('[name^="value-"]'));
+            const currentPosition = valueInputs.indexOf(valueInput);
+            if (currentPosition >= 0 && currentPosition < valueInputs.length - 1) {
+              valueInputs[currentPosition + 1].focus();
+            } else {
+              form.querySelector('button[type="submit"]')?.focus();
+            }
           }
         });
 
@@ -491,7 +559,14 @@
         }
         measurements.append(row);
       }
-      renderOperatorOptions(part.header.operator || "");
+      const activeOperator = (form.elements.operator?.value || "").trim();
+      const preferredOperator = activeOperator && operators.includes(activeOperator)
+        ? activeOperator
+        : (part.header.operator || "");
+      renderOperatorOptions(preferredOperator);
       updateMeasurementAvailability(part);
+      if (typeof updateMeasurementProgress === "function") {
+        updateMeasurementProgress();
+      }
     }
 

@@ -194,7 +194,9 @@
         return {
           ...definition,
           index,
-          tolerance: `${definition.lowerLimit}–${definition.upperLimit}`,
+          tolerance: typeof formatToleranceDisplay === "function"
+            ? formatToleranceDisplay(definition, false)
+            : `${definition.lowerLimit}–${definition.upperLimit}`,
           value: formatDfqDecimal(normalized),
           rawValue: normalized
         };
@@ -255,6 +257,7 @@
         statusElement.textContent = "";
         statusElement.removeAttribute("aria-label");
         card?.classList.remove("is-pass", "is-fail");
+        updateMeasurementProgress();
         return;
       }
       statusElement.className = `tolerance-status ${passes ? "pass" : "fail"}`;
@@ -262,6 +265,64 @@
       statusElement.removeAttribute("aria-label");
       card?.classList.toggle("is-pass", passes === true);
       card?.classList.toggle("is-fail", passes === false);
+      updateMeasurementProgress();
+    }
+
+    function formatLocalizedDecimal(value) {
+      const text = String(value ?? "").trim();
+      if (!text || text === "—") return text || "—";
+      if (PlanCheckI18n.language !== "en" && /^[+-]?\d+\.\d+$/.test(text)) {
+        return text.replace(".", ",");
+      }
+      return text;
+    }
+
+    function formatToleranceDisplay(definition, includeUnit = true) {
+      if (!definition || definition.characteristicType === BINARY_CHARACTERISTIC_TYPE) {
+        return "—";
+      }
+      const lower = String(definition.lowerLimit ?? "").trim();
+      const upper = String(definition.upperLimit ?? "").trim();
+      const unitSuffix = includeUnit && definition.unit ? ` ${definition.unit}` : "";
+      if (lower !== "" && upper !== "") {
+        return `${formatLocalizedDecimal(lower)}–${formatLocalizedDecimal(upper)}${unitSuffix}`;
+      }
+      if (upper !== "") {
+        return `≤ ${formatLocalizedDecimal(upper)}${unitSuffix}`;
+      }
+      if (lower !== "") {
+        return `≥ ${formatLocalizedDecimal(lower)}${unitSuffix}`;
+      }
+      return "—";
+    }
+
+    function updateMeasurementProgress() {
+      const el = document.querySelector("#measurement-progress");
+      if (!el) return;
+      const part = typeof currentPart === "function" ? currentPart() : null;
+      if (!part || !part.characteristics.length) {
+        el.textContent = "";
+        el.className = "measurement-progress";
+        return;
+      }
+      const total = part.characteristics.length;
+      let filled = 0;
+      let nok = 0;
+      for (const [offset, def] of part.characteristics.entries()) {
+        const input = form.elements[`value-${offset + 1}`];
+        const raw = String(input?.value ?? "").trim();
+        if (raw !== "") {
+          const passes = measurementPasses(def, raw);
+          if (passes !== null) {
+            filled += 1;
+            if (passes === false) nok += 1;
+          }
+        }
+      }
+      el.className = `measurement-progress${nok > 0 ? " has-nok" : filled === total ? " is-complete" : ""}`;
+      el.textContent = nok > 0
+        ? t("Vyplněno {0} / {1} · {2} NOK", filled, total, nok)
+        : t("Vyplněno {0} / {1}", filled, total);
     }
 
     function formatTimestamp(date) {
@@ -299,10 +360,12 @@
         : cleaned;
     }
 
-    function createDfqFilename(createdAt) {
+    function createDfqFilename(createdAt, headerOverride = null) {
       const values = {
-        ...readHeaderValues(),
-        partName: getFilenameProductName(),
+        program: "",
+        reportNumber: "",
+        ...(headerOverride || readHeaderValues()),
+        partName: (headerOverride && headerOverride.partName) || getFilenameProductName(),
         timestamp: formatFilenameTimestamp(createdAt)
       };
       const safeName = sanitizeOutputFilenameBase(renderTemplate(filenameTemplate, values), /\.dfq$/i);
@@ -314,6 +377,8 @@
 
     function createPdfFilename(createdAt, headerOverride = null) {
       const values = {
+        program: "",
+        reportNumber: "",
         ...(headerOverride || readHeaderValues()),
         partName: (headerOverride && headerOverride.partName) || getFilenameProductName(),
         timestamp: formatFilenameTimestamp(createdAt)

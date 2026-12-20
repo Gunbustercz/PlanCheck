@@ -37,6 +37,46 @@
         .replace(/'/g, "&#39;");
     }
 
+    function resolveSpcCapabilityStatus(metrics, targetCpk, okCount, totalCount) {
+      const fmtCap = (val) => {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+        const rounded = Number(Number(val).toFixed(2));
+        return typeof formatHistoryNumber === "function" ? formatHistoryNumber(rounded) : String(rounded);
+      };
+      const capTone = (val) => (val === null || val === undefined ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
+      if (metrics && metrics.n >= 2 && metrics.stdDev === 0) {
+        const allPass = totalCount > 0 && okCount === totalCount;
+        return {
+          label: allPass ? t("Bez rozptylu") : t("Nezpůsobilý"),
+          tone: allPass ? "ok" : "nok",
+          cpkDisplay: allPass ? "∞" : "0",
+          cpDisplay: allPass ? "∞" : "—",
+          cpkTone: allPass ? "ok" : "nok",
+          cpTone: allPass ? "ok" : ""
+        };
+      }
+      if (!metrics || metrics.cpk === null || metrics.cpk === undefined) {
+        return {
+          label: t("Málo dat"),
+          tone: "",
+          cpkDisplay: "—",
+          cpDisplay: fmtCap(metrics?.cp),
+          cpkTone: "",
+          cpTone: capTone(metrics?.cp)
+        };
+      }
+      return {
+        label: metrics.cpk >= targetCpk
+          ? t("Způsobilý")
+          : (metrics.cpk >= 1.0 ? t("Hraniční") : t("Nezpůsobilý")),
+        tone: capTone(metrics.cpk),
+        cpkDisplay: fmtCap(metrics.cpk),
+        cpDisplay: fmtCap(metrics.cp),
+        cpkTone: capTone(metrics.cpk),
+        cpTone: capTone(metrics.cp)
+      };
+    }
+
     function buildMeasurementPdfHtml(rows, createdAt, header) {
       const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
         dateStyle: "long",
@@ -57,25 +97,43 @@
       const resolveHeader = (text) => (typeof displayPdfHeaderText === "function" ? displayPdfHeaderText(text) : t(text));
       const titleText = resolveHeader(pdfHeaderTitle);
       const subtitleText = pdfHeaderSubtitle ? resolveHeader(pdfHeaderSubtitle) : "";
+      const evaluated = rows.map((row) => measurementPasses(row, row.rawValue ?? row.value)).filter((result) => result !== null);
+      const overallPass = evaluated.length > 0 ? evaluated.every(Boolean) : null;
+      const verdictHtml = overallPass === null
+        ? ""
+        : `<div class="banner-verdict ${overallPass ? "is-ok" : "is-nok"}">
+            <span>${escapeHtmlText(t("Celkový výsledek"))}</span>
+            <strong>${overallPass ? "OK" : "NOK"}</strong>
+          </div>`;
       const detailHtml = details.map(([label, value]) =>
         `<div class="meta-item"><span class="meta-label">${escapeHtmlText(label)}:</span> <span class="meta-val">${escapeHtmlText(value || "—")}</span></div>`
       ).join("");
+      const fmtDec = (val) => (typeof formatLocalizedDecimal === "function" ? formatLocalizedDecimal(val) : String(val ?? "—"));
       const tableRowsHtml = rows.map((row) => {
         const binary = row.characteristicType === BINARY_CHARACTERISTIC_TYPE;
         const passes = measurementPasses(row, row.rawValue ?? row.value);
-        const toleranceText = binary ? "—" : `${row.lowerLimit}–${row.upperLimit} ${row.unit || ""}`.trim();
+        const toleranceText = binary
+          ? "—"
+          : (typeof formatToleranceDisplay === "function" ? formatToleranceDisplay(row, true) : `${row.lowerLimit}–${row.upperLimit} ${row.unit || ""}`.trim());
+        const nominalText = binary || String(row.nominalValue ?? "").trim() === ""
+          ? "—"
+          : `${fmtDec(row.nominalValue)}${row.unit ? ` ${row.unit}` : ""}`;
         const measuredText = binary
           ? (row.value === "0" ? "OK" : row.value === "1" ? "NOK" : "—")
-          : (row.value === "—" || row.value === "" ? "—" : `${row.value} ${row.unit || ""}`.trim());
+          : (row.value === "—" || row.value === "" ? "—" : `${fmtDec(row.value)}${row.unit ? ` ${row.unit}` : ""}`);
         const resultLabel = passes === null ? "—" : (passes ? "OK" : "NOK");
         const resultClass = passes === null ? "" : (passes ? "cell-ok" : "cell-nok");
+        const nameHtml = row.measuredQuantity
+          ? `${escapeHtmlText(row.name || "—")}<div class="sub-qty">${escapeHtmlText(row.measuredQuantity)}</div>`
+          : escapeHtmlText(row.name || "—");
         return `<tr>
           <td>${escapeHtmlText(row.number || "—")}</td>
-          <td>${escapeHtmlText(row.name || "—")}</td>
+          <td>${nameHtml}</td>
           <td>${escapeHtmlText(displayCharacteristicType(row.characteristicType) || "—")}</td>
           <td>${escapeHtmlText(row.class || "—")}</td>
-          <td>${escapeHtmlText(toleranceText)}</td>
-          <td>${escapeHtmlText(measuredText)}</td>
+          <td class="mono-val">${escapeHtmlText(nominalText)}</td>
+          <td class="mono-val">${escapeHtmlText(toleranceText)}</td>
+          <td class="mono-val">${escapeHtmlText(measuredText)}</td>
           <td class="result-cell ${resultClass}">${escapeHtmlText(resultLabel)}</td>
         </tr>`;
       }).join("");
@@ -84,38 +142,46 @@
 <head>
 <meta charset="utf-8">
 <style>
-  @page { size: A4 portrait; margin: 14mm 13mm 15mm 13mm; }
+  @page { size: A4 portrait; margin: 14mm 12mm 14mm 12mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, "Segoe UI", system-ui, sans-serif; color: #17212b; font-size: 9.5pt; line-height: 1.35; }
+  body { margin: 0; font-family: Arial, "Segoe UI", system-ui, sans-serif; color: #17212b; font-size: 9pt; line-height: 1.35; }
   .banner { display: flex; align-items: stretch; border: 1.5px solid #aeb8c2; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-right: 1.5px solid #aeb8c2; width: 34%; background: #f8fbff; }
-  .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: #dceafb; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .brand-name { font-size: 16pt; font-weight: 700; color: #17324d; line-height: 1.1; }
-  .brand-sub { font-size: 7.5pt; color: #526170; margin-top: 2px; }
-  .banner-title { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 10px 14px; }
-  .banner-title h1 { margin: 0; font-size: 15pt; color: #164b78; }
-  .banner-title p { margin: 4px 0 0; font-size: 9.5pt; color: #526170; }
-  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 10px 12px; border: 1px solid #d8e0e8; border-radius: 4px; background: #fbfcfe; margin-bottom: 14px; }
-  .meta-item { font-size: 8.8pt; word-break: break-word; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-right: 1.5px solid #aeb8c2; width: 32%; background: #f8fbff; }
+  .brand-mark { width: 42px; height: 42px; border-radius: 12px; background: transparent; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .brand-name { font-size: 15pt; font-weight: 700; color: #17324d; line-height: 1.1; }
+  .brand-sub { font-size: 7.4pt; color: #526170; margin-top: 2px; }
+  .banner-title { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 10px 12px; }
+  .banner-title h1 { margin: 0; font-size: 14.5pt; color: #164b78; }
+  .banner-title p { margin: 4px 0 0; font-size: 9pt; color: #526170; }
+  .banner-verdict { width: 17%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 8px 10px; border-left: 1.5px solid #aeb8c2; text-align: center; }
+  .banner-verdict span { font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; opacity: 0.85; }
+  .banner-verdict strong { font-size: 15pt; font-weight: 800; line-height: 1.1; margin-top: 2px; }
+  .banner-verdict.is-ok { background: #e8f5ec; color: #146534; }
+  .banner-verdict.is-nok { background: #fbeaea; color: #a32121; }
+  .section-heading { font-size: 10pt; font-weight: 700; color: #164b78; margin: 0 0 6px; }
+  .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 9px 12px; border: 1px solid #d8e0e8; border-radius: 4px; background: #fbfcfe; margin-bottom: 13px; }
+  .meta-item { font-size: 8.6pt; word-break: break-word; }
   .meta-label { font-weight: 700; color: #2d4356; }
   .meta-val { color: #17212b; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; page-break-inside: avoid; }
-  th { background: #245c91; color: #fff; font-weight: 700; text-align: left; padding: 6px 6px; border: 1px solid #5783ac; font-size: 8.5pt; }
-  td { padding: 6px 6px; border: 1px solid #d8e0e8; font-size: 8.5pt; vertical-align: top; word-break: break-word; }
+  th { background: #245c91; color: #fff; font-weight: 700; text-align: left; padding: 5.5px 5px; border: 1px solid #5783ac; font-size: 8pt; }
+  td { padding: 5.5px 5px; border: 1px solid #d8e0e8; font-size: 8.2pt; vertical-align: top; word-break: break-word; }
   tbody tr:nth-child(even) td { background: #f7f9fc; }
+  .sub-qty { font-size: 7.2pt; color: #526170; margin-top: 2px; }
+  .mono-val { font-variant-numeric: tabular-nums; }
   .result-cell { font-weight: 700; text-align: center; }
   .cell-ok { background: #e8f5ec !important; color: #176b3a; }
   .cell-nok { background: #fbeaea !important; color: #a32121; }
-  .footer { margin-top: 12px; font-size: 8pt; color: #526170; display: flex; justify-content: space-between; border-top: 1px solid #d8e0e8; padding-top: 6px; }
+  .footer { margin-top: 12px; font-size: 7.8pt; color: #526170; display: flex; justify-content: space-between; border-top: 1px solid #d8e0e8; padding-top: 6px; }
 </style>
 </head>
 <body>
   <div class="banner">
     <div class="brand">
-      <div class="brand-mark" style="background: transparent; width: 44px; height: 44px;">
-        <svg width="44" height="44" viewBox="0 0 256 256">
+      <div class="brand-mark">
+        <svg width="42" height="42" viewBox="0 0 256 256">
           <rect x="34" y="28" width="174" height="206" rx="24" fill="#202e3e"/>
           <rect x="34" y="20" width="174" height="204" rx="24" fill="#415a77"/>
           <rect x="44" y="30" width="154" height="184" rx="16" fill="#354b65" stroke="#243447" stroke-width="2"/>
@@ -136,18 +202,22 @@
       <h1>${escapeHtmlText(titleText || "PlanCheck")}</h1>
       ${subtitleText ? `<p>${escapeHtmlText(subtitleText)}</p>` : ""}
     </div>
+    ${verdictHtml}
   </div>
+  <h2 class="section-heading">${escapeHtmlText(t("Údaje o dílu a měření"))}</h2>
   <div class="meta-grid">${detailHtml}</div>
+  <h2 class="section-heading">${escapeHtmlText(t("Naměřené hodnoty"))}</h2>
   <table>
     <thead>
       <tr>
-        <th style="width: 8%">${escapeHtmlText(t("Číslo"))}</th>
-        <th style="width: 21%">${escapeHtmlText(t("Charakteristika"))}</th>
-        <th style="width: 17%">${escapeHtmlText(t("Typ charakteristiky"))}</th>
-        <th style="width: 8%">${escapeHtmlText(t("Třída"))}</th>
-        <th style="width: 17%">${escapeHtmlText(t("Toleranční meze"))}</th>
-        <th style="width: 17%">${escapeHtmlText(t("Naměřeno"))}</th>
-        <th style="width: 12%">${escapeHtmlText(t("Výsledek"))}</th>
+        <th style="width: 7%">${escapeHtmlText(t("Číslo"))}</th>
+        <th style="width: 20%">${escapeHtmlText(t("Charakteristika"))}</th>
+        <th style="width: 15%">${escapeHtmlText(t("Typ charakteristiky"))}</th>
+        <th style="width: 7%">${escapeHtmlText(t("Třída"))}</th>
+        <th style="width: 11%">${escapeHtmlText(t("Nominál"))}</th>
+        <th style="width: 16%">${escapeHtmlText(t("Toleranční meze"))}</th>
+        <th style="width: 14%">${escapeHtmlText(t("Naměřeno"))}</th>
+        <th style="width: 10%">${escapeHtmlText(t("Výsledek"))}</th>
       </tr>
     </thead>
     <tbody>${tableRowsHtml}</tbody>
@@ -178,18 +248,15 @@
       const okCount = points.filter((p) => p.ok).length;
       const nokCount = points.length - okCount;
       const pct = points.length > 0 ? Math.round((okCount / points.length) * 100) : 0;
-      const capTone = (val) => (val === null ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
-      const statusBadge = binary
+      const capState = binary
         ? { label: points.length ? `${pct} % OK` : "—", tone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : "") }
-        : (safeMetrics.cpk === null
-          ? { label: t("Málo dat"), tone: "" }
-          : (safeMetrics.cpk >= targetCpk
-            ? { label: t("Způsobilý"), tone: "ok" }
-            : (safeMetrics.cpk >= 1.0 ? { label: t("Hraniční"), tone: "warn" } : { label: t("Nezpůsobilý"), tone: "nok" })));
+        : resolveSpcCapabilityStatus(safeMetrics, targetCpk, okCount, points.length);
 
       const limitSummary = binary
         ? "OK / NOK"
-        : `${Number.isFinite(limits?.lower) ? fmtNum(limits.lower) : "—"} – ${Number.isFinite(limits?.upper) ? fmtNum(limits.upper) : "—"}${unitSuffix}`;
+        : (typeof formatToleranceDisplay === "function"
+          ? formatToleranceDisplay(characteristic, true)
+          : `${Number.isFinite(limits?.lower) ? fmtNum(limits.lower) : "—"} – ${Number.isFinite(limits?.upper) ? fmtNum(limits.upper) : "—"}${unitSuffix}`);
 
       const rangeVal = (safeMetrics.max !== null && safeMetrics.min !== null) ? safeMetrics.max - safeMetrics.min : null;
       const kvRows = binary
@@ -216,7 +283,7 @@
         ? `<div class="side-card">
             <div class="card-head">
               <span class="card-title">${escapeHtmlText(t("Výsledek"))}</span>
-              <span class="pill ${statusBadge.tone ? `is-${statusBadge.tone}` : ""}">${escapeHtmlText(statusBadge.label)}</span>
+              <span class="pill ${capState.tone ? `is-${capState.tone}` : ""}">${escapeHtmlText(capState.label)}</span>
             </div>
             <div class="pass-block">
               <div class="pass-top"><span>${escapeHtmlText(t("Vyhovuje"))}</span><strong>${okCount} / ${points.length} (${pct} %)</strong></div>
@@ -226,16 +293,16 @@
         : `<div class="side-card">
             <div class="card-head">
               <span class="card-title">${escapeHtmlText(t("Způsobilost procesu"))}</span>
-              <span class="pill ${statusBadge.tone ? `is-${statusBadge.tone}` : ""}">${escapeHtmlText(statusBadge.label)}</span>
+              <span class="pill ${capState.tone ? `is-${capState.tone}` : ""}">${escapeHtmlText(capState.label)}</span>
             </div>
             <div class="cap-pair">
-              <div class="cap-box ${capTone(safeMetrics.cpk) ? `is-${capTone(safeMetrics.cpk)}` : ""}">
+              <div class="cap-box ${capState.cpkTone ? `is-${capState.cpkTone}` : ""}">
                 <span>Cpk</span>
-                <strong>${safeMetrics.cpk !== null ? escapeHtmlText(fmtNum(Number(safeMetrics.cpk.toFixed(2)))) : "—"}</strong>
+                <strong>${escapeHtmlText(capState.cpkDisplay)}</strong>
               </div>
-              <div class="cap-box ${capTone(safeMetrics.cp) ? `is-${capTone(safeMetrics.cp)}` : ""}">
+              <div class="cap-box ${capState.cpTone ? `is-${capState.cpTone}` : ""}">
                 <span>Cp</span>
-                <strong>${safeMetrics.cp !== null ? escapeHtmlText(fmtNum(Number(safeMetrics.cp.toFixed(2)))) : "—"}</strong>
+                <strong>${escapeHtmlText(capState.cpDisplay)}</strong>
               </div>
             </div>
             <div class="pass-block">
@@ -269,10 +336,12 @@
   @page { size: A4 portrait; margin: 11mm 11mm 12mm 11mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", Arial, system-ui, sans-serif; color: #17202b; background: #ffffff; font-size: 8.6pt; line-height: 1.35; }
-  .topbar { background: #1c2735; color: #f1f5f9; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 3px solid #0f766e; }
+  .topbar { background: #1c2735; color: #f1f5f9; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; border-bottom: 3px solid #0f766e; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-logo { width: 42px; height: 42px; flex-shrink: 0; display: block; }
   .topbar-brand { font-size: 13pt; font-weight: 800; letter-spacing: -0.02em; }
   .topbar-sub { font-size: 8pt; color: #9eb0c4; margin-top: 2px; }
-  .topbar-right { text-align: right; }
+  .topbar-right { text-align: right; flex-shrink: 0; }
   .topbar-app { font-size: 10pt; font-weight: 800; color: #5eead4; }
   .topbar-date { font-size: 7.6pt; color: #cbd5e1; margin-top: 2px; }
   .meta-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; border: 1px solid #d8e0e8; border-radius: 7px; background: #f4f6f9; margin-bottom: 10px; }
@@ -338,9 +407,22 @@
 </head>
 <body>
   <div class="topbar">
-    <div>
-      <div class="topbar-brand">${escapeHtmlText(t("SPC protokol analýzy měření"))}</div>
-      <div class="topbar-sub">${escapeHtmlText(partName || "—")} · ${escapeHtmlText(charTitle)}</div>
+    <div class="topbar-left">
+      <svg class="topbar-logo" width="42" height="42" viewBox="0 0 256 256">
+        <rect x="34" y="28" width="174" height="206" rx="24" fill="#202e3e"/>
+        <rect x="34" y="20" width="174" height="204" rx="24" fill="#415a77"/>
+        <rect x="44" y="30" width="154" height="184" rx="16" fill="#354b65" stroke="#243447" stroke-width="2"/>
+        <path d="M62 82 L68 62 L76 62 L76 82 L82 82 L82 146 L70 146 L62 126 Z" fill="#dce4ee"/>
+        <rect x="62" y="88" width="136" height="22" rx="3" fill="#eef3f8"/>
+        <path d="M98 82 L104 64 L112 64 L112 82 L128 82 L128 114 L112 114 L106 146 L96 146 L96 114 L92 114 L92 82 Z" fill="#dce4ee"/>
+        <circle cx="184" cy="184" r="46" fill="#1b7a4e"/>
+        <circle cx="184" cy="179" r="46" fill="#26a269"/>
+        <path d="M162 180l15 15 30-32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="topbar-brand">${escapeHtmlText(t("SPC protokol analýzy měření"))}</div>
+        <div class="topbar-sub">${escapeHtmlText(partName || "—")} · ${escapeHtmlText(charTitle)}</div>
+      </div>
     </div>
     <div class="topbar-right">
       <div class="topbar-app">PlanCheck</div>
@@ -433,9 +515,11 @@
       const pageHeight = 1754;
       const renderScale = 2;
       const margin = 80;
-      const columns = [80, 200, 185, 90, 175, 180, 170];
+      const columns = [74, 214, 158, 72, 114, 174, 156, 118];
       const pageBottom = 1640;
       const pages = [];
+      const evaluated = rows.map((row) => measurementPasses(row, row.rawValue ?? row.value)).filter((result) => result !== null);
+      const overallPass = evaluated.length > 0 ? evaluated.every(Boolean) : null;
 
       // Logo shodné s novou ikonou aplikace: měřicí plán s posuvkou a zelenou fajfkou.
       const drawBrandLogo = (context, x, y, size) => {
@@ -487,43 +571,68 @@
         context.strokeRect(margin, 65, pageWidth - 2 * margin, 145);
         drawBrandLogo(context, margin + 24, 65 + (145 - 86) / 2, 86);
         const brandTextX = margin + 24 + 86 + 18;
-        const brandTextWidth = margin + 365 - 14 - brandTextX;
+        const dividerX = margin + 350;
+        const brandTextWidth = dividerX - 14 - brandTextX;
         context.textAlign = "left";
         context.textBaseline = "top";
         context.fillStyle = "#17324d";
-        context.font = "bold 38px Arial, sans-serif";
+        context.font = "bold 36px Arial, sans-serif";
         context.fillText("PlanCheck", brandTextX, 96, brandTextWidth);
         context.fillStyle = "#61798f";
         context.font = "16px Arial, sans-serif";
         context.fillText(t("Kontrola měření a kvality"), brandTextX, 146, brandTextWidth);
-        const dividerX = margin + 365;
         context.beginPath();
         context.moveTo(dividerX, 65);
         context.lineTo(dividerX, 210);
         context.stroke();
-        const headerCenterX = dividerX + (pageWidth - margin - dividerX) / 2;
-        const headerWidth = pageWidth - margin - dividerX - 36;
+        const verdictWidth = overallPass !== null ? 180 : 0;
+        const titleRightX = pageWidth - margin - verdictWidth;
+        const headerCenterX = dividerX + (titleRightX - dividerX) / 2;
+        const headerWidth = titleRightX - dividerX - 30;
         context.textAlign = "center";
         const resolveHeader = (text) => (typeof displayPdfHeaderText === "function" ? displayPdfHeaderText(text) : t(text));
         const resolvedTitle = resolveHeader(pdfHeaderTitle);
         const title = continuation && resolvedTitle ? t("{0} – pokračování", resolvedTitle) : resolvedTitle;
         context.fillStyle = "#164b78";
-        context.font = "bold 34px Arial, sans-serif";
+        context.font = "bold 32px Arial, sans-serif";
         if (title) {
           context.fillText(title, headerCenterX, 100, headerWidth);
         }
         context.fillStyle = "#526170";
-        context.font = "22px Arial, sans-serif";
+        context.font = "21px Arial, sans-serif";
         if (pdfHeaderSubtitle) {
           context.fillText(resolveHeader(pdfHeaderSubtitle), headerCenterX, 151, headerWidth);
+        }
+        if (overallPass !== null) {
+          context.fillStyle = overallPass ? "#e8f5ec" : "#fbeaea";
+          context.fillRect(titleRightX + 1, 66, verdictWidth - 2, 143);
+          context.strokeStyle = "#aeb8c2";
+          context.beginPath();
+          context.moveTo(titleRightX, 65);
+          context.lineTo(titleRightX, 210);
+          context.stroke();
+          context.fillStyle = overallPass ? "#146534" : "#a32121";
+          context.font = "bold 14px Arial, sans-serif";
+          context.fillText(t("Celkový výsledek").toUpperCase(), titleRightX + verdictWidth / 2, 98, verdictWidth - 16);
+          context.font = "bold 38px Arial, sans-serif";
+          context.fillText(overallPass ? "OK" : "NOK", titleRightX + verdictWidth / 2, 130, verdictWidth - 16);
         }
         context.textAlign = "left";
       };
 
       const drawTableHeader = (context, y) => {
-        const labels = [t("Číslo"), t("Charakteristika"), t("Typ charakteristiky"), t("Třída"), t("Toleranční meze"), t("Naměřeno"), t("Výsledek")];
+        const labels = [
+          t("Číslo"),
+          t("Charakteristika"),
+          t("Typ charakteristiky"),
+          t("Třída"),
+          t("Nominál"),
+          t("Toleranční meze"),
+          t("Naměřeno"),
+          t("Výsledek")
+        ];
         let x = margin;
-        context.font = "bold 20px Arial, sans-serif";
+        context.font = "bold 18px Arial, sans-serif";
         context.textBaseline = "top";
         for (const [index, label] of labels.entries()) {
           context.fillStyle = "#245c91";
@@ -531,8 +640,8 @@
           context.strokeStyle = "#5783ac";
           context.strokeRect(x, y, columns[index], 64);
           context.fillStyle = "#fff";
-          const lines = wrapCanvasText(context, label, columns[index] - 20);
-          lines.forEach((line, lineIndex) => context.fillText(line, x + 10, y + 12 + lineIndex * 24));
+          const lines = wrapCanvasText(context, label, columns[index] - 16);
+          lines.forEach((line, lineIndex) => context.fillText(line, x + 8, y + 12 + lineIndex * 22));
           x += columns[index];
         }
         return y + 64;
@@ -599,19 +708,28 @@
       };
 
       let page = createPage();
+      const fmtDec = (val) => (typeof formatLocalizedDecimal === "function" ? formatLocalizedDecimal(val) : String(val ?? "—"));
       const rowData = rows.map((row) => {
         const passes = measurementPasses(row, row.rawValue ?? row.value);
         const binary = row.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const nominalDisplay = binary || String(row.nominalValue ?? "").trim() === ""
+          ? "—"
+          : `${fmtDec(row.nominalValue)}${row.unit ? ` ${row.unit}` : ""}`;
+        const toleranceDisplay = binary
+          ? "—"
+          : (typeof formatToleranceDisplay === "function" ? formatToleranceDisplay(row, true) : `${row.lowerLimit}–${row.upperLimit} ${row.unit || ""}`.trim());
         const valueDisplay = binary
           ? (passes === null ? "—" : passes ? "OK" : "NOK")
-          : (row.value === "—" || row.value === "" ? "—" : `${row.value} ${row.unit}`);
+          : (row.value === "—" || row.value === "" ? "—" : `${fmtDec(row.value)}${row.unit ? ` ${row.unit}` : ""}`);
+        const charLabel = row.measuredQuantity ? `${row.name || "—"} (${row.measuredQuantity})` : (row.name || "—");
         return {
           values: [
-            row.number,
-            row.name,
+            row.number || "—",
+            charLabel,
             displayCharacteristicType(row.characteristicType),
-            row.class,
-            binary ? "—" : `${row.lowerLimit}–${row.upperLimit} ${row.unit}`,
+            row.class || "—",
+            nominalDisplay,
+            toleranceDisplay,
             valueDisplay,
             passes === null ? "—" : passes ? "OK" : "NOK"
           ],
@@ -619,39 +737,40 @@
         };
       });
       for (const [rowIndex, { values, passes }] of rowData.entries()) {
-        page.context.font = "18px Arial, sans-serif";
+        page.context.font = "17px Arial, sans-serif";
         const wrappedCells = values.map((value, index) =>
-          wrapCanvasText(page.context, value, columns[index] - 20)
+          wrapCanvasText(page.context, value, columns[index] - 16)
         );
         const lineCount = Math.max(...wrappedCells.map((lines) => lines.length));
-        const rowHeight = Math.max(54, lineCount * 24 + 18);
+        const rowHeight = Math.max(52, lineCount * 23 + 18);
         const availableHeight = pageBottom - page.y;
         const continuationCapacity = pageBottom - (265 + 64);
-        if (page.y + rowHeight > pageBottom && (rowHeight <= continuationCapacity || availableHeight < 54)) {
+        if (page.y + rowHeight > pageBottom && (rowHeight <= continuationCapacity || availableHeight < 52)) {
           page = createPage(true);
-          page.context.font = "18px Arial, sans-serif";
+          page.context.font = "17px Arial, sans-serif";
         }
         let lineOffset = 0;
         while (lineOffset < lineCount) {
-          const capacity = Math.floor((pageBottom - page.y - 18) / 24);
-          if (capacity < 1 || pageBottom - page.y < 54) {
+          const capacity = Math.floor((pageBottom - page.y - 18) / 23);
+          if (capacity < 1 || pageBottom - page.y < 52) {
             page = createPage(true);
             continue;
           }
           const segmentLines = Math.min(capacity, lineCount - lineOffset);
-          const segmentHeight = Math.max(54, segmentLines * 24 + 18);
+          const segmentHeight = Math.max(52, segmentLines * 23 + 18);
           let x = margin;
           for (const [index, lines] of wrappedCells.entries()) {
-            page.context.fillStyle = index === 6 && passes !== null
+            const isResultCol = index === 7;
+            page.context.fillStyle = isResultCol && passes !== null
               ? (passes ? "#e8f5ec" : "#fbeaea")
               : (rowIndex % 2 ? "#f7f9fc" : "#fff");
             page.context.fillRect(x, page.y, columns[index], segmentHeight);
             page.context.strokeStyle = "#d8e0e8";
             page.context.strokeRect(x, page.y, columns[index], segmentHeight);
-            page.context.fillStyle = index === 6 && passes !== null ? (passes ? "#176b3a" : "#a32121") : "#17212b";
-            page.context.font = index === 6 ? "bold 18px Arial, sans-serif" : "18px Arial, sans-serif";
+            page.context.fillStyle = isResultCol && passes !== null ? (passes ? "#176b3a" : "#a32121") : "#17212b";
+            page.context.font = isResultCol ? "bold 17px Arial, sans-serif" : "17px Arial, sans-serif";
             lines.slice(lineOffset, lineOffset + segmentLines).forEach((line, lineIndex) =>
-              page.context.fillText(line, x + 10, page.y + 10 + lineIndex * 24, columns[index] - 20)
+              page.context.fillText(line, x + 8, page.y + 10 + lineIndex * 23, columns[index] - 16)
             );
             x += columns[index];
           }
@@ -811,7 +930,7 @@
         return {
           ...definition,
           index,
-          tolerance: `${definition.lowerLimit}–${definition.upperLimit}`,
+          tolerance: formatToleranceDisplay(definition, false),
           value: validValue ? formatDfqDecimal(rawValue) : "—",
           rawValue: validValue ? rawValue : "—"
         };
