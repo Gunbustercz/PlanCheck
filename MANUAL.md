@@ -1,6 +1,6 @@
 # Uživatelský návod – PlanCheck
 
-Verze 3.0.0
+Verze 3.0.1
 
 ## 1. K čemu aplikace slouží
 
@@ -29,7 +29,7 @@ Tlačítko **Vyčistit formulář** vymaže sériové číslo a všechny naměř
 V záložce **Nastavení** vyberte cílové složky v částech **Nastavení DFQ** a **Nastavení PDF**:
 
 1. V **Nastavení DFQ** klikněte na **Vybrat nebo změnit složku pro DFQ** a potvrďte cílovou složku.
-2. Chcete-li ukládat do podsložky (společné nebo vlastní u konkrétního dílu), zadejte její název do pole **Vlastní podsložka pro DFQ** a uložte. Zadejte pouze jeden název, nikoli celou cestu; prázdné pole znamená ukládání přímo do vybrané složky.
+2. Chcete-li soubory DFQ ukládat do společné podsložky, zadejte její název do pole **Vlastní podsložka pro DFQ** v **Nastavení DFQ** a uložte. Zadejte pouze jeden název, nikoli celou cestu; prázdné pole znamená ukládání přímo do vybrané složky.
 3. V **Nastavení PDF** samostatně vyberte složku pro protokoly PDF.
 
 Pokud cílová složka není vybraná, aplikace nabídne stažení souboru obvyklým způsobem. Výběr cílových složek se ukládá lokálně a není součástí zálohy nastavení.
@@ -46,7 +46,7 @@ Nastavení je rozděleno do dvou skupin záložek:
 Přehled jednotlivých sekcí:
 
 - **Díly:** tlačítkem **Založit nový díl** vytvoříte čistý prázdný díl. Tlačítkem **Duplikovat** u libovolného existujícího dílu vytvoříte jeho úplnou kopii (včetně hlavičky a charakteristik) pro rychlé založení podobné varianty.
-- **Hlavička:** údaje výrobku a stroje uváděné v DFQ a PDF, volitelný **vzorový (Master) DMC kód** pro režim čtečky a volitelná podsložka DFQ pro konkrétní díl. Pole **Datum 1. vydání** a **Datum změny** se nastavují a aktualizují automaticky podle založení a úprav dílu.
+- **Hlavička:** údaje výrobku a stroje uváděné v DFQ a PDF a volitelný **vzorový (Master) DMC kód** pro režim čtečky. Pole **Datum 1. vydání** a **Datum změny** se nastavují a aktualizují automaticky podle založení a úprav dílu.
 - **Charakteristiky:** číslo, název, měřená veličina, typ, třída, jednotka, **dolní a horní toleranční mez**, volitelný nominál a **cílové Cpk** (`1`, `1,33`, `1,67`; výchozí `1,33`). U **jednostranných tolerancí** (např. drsnost `Ra ≤ 1,6 µm` nebo minimální tloušťka `≥ 10 mm`) lze jednu z mezí nechat prázdnou. Pořadí charakteristik lze měnit tlačítky **↑** / **↓**. Typ **Rozměr OK / NOK** vyžaduje přímý výběr výsledku.
 - **Obsluha:** společný seznam jmen ve formátu `Příjmení Jméno` (např. `Novák Jan`). Změny se ukládají ihned.
 - **Nastavení DFQ:** společná hlavička a mapování polí K podle typu charakteristiky, hodnoty `K2009`, šablona názvu a cílová složka. U **Rozměr OK / NOK** se exportuje `K0020/{i} 1000` a do `K0021/{i}` počet chyb (**0 pro OK**, **1 pro NOK**), výchozí podskupina má `K8500=1`, `K8501=1`, `K8503=2`, `K2011=100`. Šipkami u polí K změníte jejich pořadí; všechny změny uložte tlačítkem **Uložit nastavení DFQ a názvu souboru**.

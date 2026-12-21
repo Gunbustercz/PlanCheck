@@ -788,7 +788,16 @@
     "Posledních 100": "Latest 100",
     "Posledních 200": "Latest 200",
     "Všechna měření": "All measurements",
-    "Znovu vytvořit DFQ": "Re-export DFQ"
+    "Znovu vytvořit DFQ": "Re-export DFQ",
+    "Automaticky 1 při zadané dolní mezi, jinak 0": "Automatically 1 when lower limit is set, otherwise 0",
+    "Automaticky 1 při zadané horní mezi, jinak 0": "Automatically 1 when upper limit is set, otherwise 0",
+    "Odvozeno z dolní toleranční meze a nominálu": "Derived from lower tolerance limit and nominal value",
+    "Odvozeno z horní toleranční meze a nominálu": "Derived from upper tolerance limit and nominal value",
+    "Záloha obsahuje neplatné jméno správce.": "The backup contains an invalid administrator name.",
+    "Hlavička dílu byla uložena. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Part header saved. Warning: characters {0} cannot be saved in a DFQ file (Windows-1250).",
+    "Hlavička uložena (znaky mimo Windows-1250: {0}).": "Header saved (non-Windows-1250 characters: {0}).",
+    "Charakteristiky byly uloženy. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Characteristics saved. Warning: characters {0} cannot be saved in a DFQ file (Windows-1250).",
+    "Charakteristiky uloženy (znaky mimo Windows-1250: {0}).": "Characteristics saved (non-Windows-1250 characters: {0})."
   };
 
   const DE = {
@@ -1574,7 +1583,16 @@
     "Posledních 100": "Letzte 100",
     "Posledních 200": "Letzte 200",
     "Všechna měření": "Alle Messungen",
-    "Znovu vytvořit DFQ": "DFQ erneut erstellen"
+    "Znovu vytvořit DFQ": "DFQ erneut erstellen",
+    "Automaticky 1 při zadané dolní mezi, jinak 0": "Automatisch 1 bei angegebener unterer Grenze, sonst 0",
+    "Automaticky 1 při zadané horní mezi, jinak 0": "Automatisch 1 bei angegebener oberer Grenze, sonst 0",
+    "Odvozeno z dolní toleranční meze a nominálu": "Abgeleitet aus unterer Toleranzgrenze und Nennwert",
+    "Odvozeno z horní toleranční meze a nominálu": "Abgeleitet aus oberer Toleranzgrenze und Nennwert",
+    "Záloha obsahuje neplatné jméno správce.": "Die Sicherung enthält einen ungültigen Administratornamen.",
+    "Hlavička dílu byla uložena. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Teilekopfdaten gespeichert. Warnung: Die Zeichen {0} können nicht in einer DFQ-Datei (Windows-1250) gespeichert werden.",
+    "Hlavička uložena (znaky mimo Windows-1250: {0}).": "Kopfdaten gespeichert (Zeichen außerhalb Windows-1250: {0}).",
+    "Charakteristiky byly uloženy. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Merkmale gespeichert. Warnung: Die Zeichen {0} können nicht in einer DFQ-Datei (Windows-1250) gespeichert werden.",
+    "Charakteristiky uloženy (znaky mimo Windows-1250: {0}).": "Merkmale gespeichert (Zeichen außerhalb Windows-1250: {0})."
   };
 
   const SUPPORTED_LANGUAGES = ["cs", "en", "de"];

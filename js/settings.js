@@ -322,6 +322,12 @@
       if (data.palette !== undefined && !SUPPORTED_PALETTES.includes(data.palette)) {
         throw new Error(t("Záloha obsahuje neplatné nastavení vzhledu."));
       }
+      if (data.adminName !== undefined) {
+        if (typeof data.adminName !== "string") {
+          throw new Error(t("Záloha obsahuje neplatné jméno správce."));
+        }
+        data.adminName = safeLine(data.adminName, t("Jméno hlavního správce"));
+      }
       if (data.generateDfq !== undefined && typeof data.generateDfq !== "boolean") {
         throw new Error(t("Záloha obsahuje neplatné nastavení generování výstupů."));
       }
@@ -488,6 +494,9 @@
       }
       if (data.palette !== undefined) {
         entries.push([PALETTE_STORAGE_KEY, data.palette]);
+      }
+      if (data.adminName !== undefined && typeof ADMIN_NAME_STORAGE_KEY === "string") {
+        entries.push([ADMIN_NAME_STORAGE_KEY, data.adminName]);
       }
       let previousValues;
       try {

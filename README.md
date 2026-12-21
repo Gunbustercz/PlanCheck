@@ -6,7 +6,7 @@
 
 **Kontrola měření a kvality · Measurement and quality control · Mess- und Qualitätskontrolle**
 
-![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-3.0.0-0f766e)
+![Verze / Version](https://img.shields.io/badge/verze%20%2F%20version-3.0.1-0f766e)
 ![Platforma / Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4)
 ![Licence / License](https://img.shields.io/badge/licence-GPL--3.0-green)
 ![Jazyk / Language](https://img.shields.io/badge/jazyk%20%2F%20language-CS%20%7C%20EN%20%7C%20DE-orange)

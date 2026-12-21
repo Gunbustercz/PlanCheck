@@ -460,17 +460,20 @@
       const header = {
         ...(record.header || {}),
         partName: record.header?.partName || record.partName || "",
+        variantName: record.header?.variantName || record.partName || record.header?.partName || "",
         operator: record.operator || "",
         serialNumber: record.serialNumber || ""
       };
       return { rows, createdAt, header };
     }
 
-    document.querySelector("#create-pdf-from-history").addEventListener("click", async () => {
+    document.querySelector("#create-pdf-from-history").addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
       const detailStatus = document.querySelector("#measurement-detail-status");
-      if (!detailRecord) {
+      if (!detailRecord || btn.disabled) {
         return;
       }
+      btn.disabled = true;
       try {
         detailStatus.className = "hint";
         detailStatus.textContent = t("Vytvářím PDF protokol…");
@@ -488,13 +491,17 @@
       } catch (error) {
         detailStatus.className = "hint error";
         detailStatus.textContent = t("PDF protokol se nepodařilo vytvořit: {0}", error.message);
+      } finally {
+        btn.disabled = false;
       }
     });
-    document.querySelector("#create-dfq-from-history")?.addEventListener("click", async () => {
+    document.querySelector("#create-dfq-from-history")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
       const detailStatus = document.querySelector("#measurement-detail-status");
-      if (!detailRecord) {
+      if (!detailRecord || btn.disabled) {
         return;
       }
+      btn.disabled = true;
       try {
         detailStatus.className = "hint";
         detailStatus.textContent = t("Vytvářím soubor DFQ…");
@@ -502,8 +509,7 @@
         const dfqText = createDfq(rows, createdAt, headerOverride);
         const dfqBlob = new Blob([encodeWindows1250(dfqText)], { type: "text/plain;charset=windows-1250" });
         const dfqFilename = createDfqFilename(createdAt, headerOverride);
-        const partForSubfolder = parts.find((part) => part.id === detailRecord.partId) || null;
-        const subfolderName = validateDfqSubfolderName(partForSubfolder?.dfqSubfolder || "");
+        const subfolderName = validateDfqSubfolderName(dfqSubfolderName || "");
         const savedToDirectory = await saveToSelectedDirectory(dfqBlob, dfqFilename, targetDirectory, "dfq", subfolderName);
         if (!savedToDirectory) {
           downloadBlob(dfqBlob, dfqFilename);
@@ -515,6 +521,8 @@
       } catch (error) {
         detailStatus.className = "hint error";
         detailStatus.textContent = t("Soubor DFQ se nepodařilo vytvořit: {0}", error.message);
+      } finally {
+        btn.disabled = false;
       }
     });
     document.querySelector("#delete-measurement").addEventListener("click", async () => {
@@ -618,27 +626,39 @@
       return `${index}:${characteristic.number || ""}`;
     }
 
+    let analysisOptionsToken = 0;
+
     async function renderAnalysisCharacteristicOptions() {
+      const token = ++analysisOptionsToken;
       const select = document.querySelector("#analysis-characteristic-select");
       const previousKey = analysisCharacteristicKey;
-      archivedPartCharacteristics = [];
-      archivedPartName = "";
-      let part = parts.find((entry) => entry.id === analysisPartFilter) || null;
-      if (!part && analysisPartFilter) {
-        const latestItem = historyMeasurements.find((item) => item.partId === analysisPartFilter);
+      const requestedPartId = analysisPartFilter;
+      let nextArchivedChars = [];
+      let nextArchivedName = "";
+      let part = parts.find((entry) => entry.id === requestedPartId) || null;
+      if (!part && requestedPartId) {
+        const latestItem = historyMeasurements.find((item) => item.partId === requestedPartId);
         if (latestItem) {
           try {
             const latestRecord = await loadRecordForItem(latestItem);
+            if (token !== analysisOptionsToken) {
+              return;
+            }
             if (latestRecord && Array.isArray(latestRecord.characteristics)) {
-              archivedPartCharacteristics = latestRecord.characteristics;
-              archivedPartName = latestRecord.partName || latestItem.partName || "";
-              part = { id: analysisPartFilter, name: archivedPartName, characteristics: archivedPartCharacteristics };
+              nextArchivedChars = latestRecord.characteristics;
+              nextArchivedName = latestRecord.partName || latestItem.partName || "";
+              part = { id: requestedPartId, name: nextArchivedName, characteristics: nextArchivedChars };
             }
           } catch {
             // Nečitelný archivní záznam přeskočíme.
           }
         }
       }
+      if (token !== analysisOptionsToken) {
+        return;
+      }
+      archivedPartCharacteristics = nextArchivedChars;
+      archivedPartName = nextArchivedName;
       select.replaceChildren();
       if (!part || part.characteristics.length === 0) {
         analysisCharacteristicKey = "";
@@ -689,6 +709,9 @@
 
     async function renderAnalysis() {
       const token = ++analysisRequestToken;
+      hoveredChartIndex = -1;
+      const tooltipEl = document.querySelector("#analysis-tooltip");
+      if (tooltipEl) tooltipEl.hidden = true;
       const status = document.querySelector("#analysis-status");
       const stats = document.querySelector("#analysis-stats");
       const canvas = document.querySelector("#analysis-chart");
@@ -905,7 +928,7 @@
       const unitSuffix = characteristic.unit ? ` ${characteristic.unit}` : "";
       const cpkTargetStr = typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(characteristic.cpkTarget) : (characteristic.cpkTarget || "1.33");
       const cpkTarget = Number(cpkTargetStr) || 1.33;
-      const capState = resolveSpcCapabilityStatus(metrics, cpkTarget, okCount, metrics.n);
+      const capState = resolveSpcCapabilityStatus(metrics, cpkTarget, okCount, metrics.n, limits);
       const rangeVal = metrics.max - metrics.min;
       const tolText = formatToleranceDisplay(characteristic, true);
 
@@ -1056,6 +1079,10 @@
       } else {
         let lo = Number.isFinite(limits.lower) ? limits.lower : Infinity;
         let hi = Number.isFinite(limits.upper) ? limits.upper : -Infinity;
+        if (Number.isFinite(limits.nominal)) {
+          if (limits.nominal < lo) lo = limits.nominal;
+          if (limits.nominal > hi) hi = limits.nominal;
+        }
         for (const point of points) {
           if (point.value < lo) lo = point.value;
           if (point.value > hi) hi = point.value;
@@ -1375,7 +1402,9 @@
       return { saved: true, name: filename };
     }
 
-    document.querySelector("#export-history-csv")?.addEventListener("click", async () => {
+    document.querySelector("#export-history-csv")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
+      if (btn.disabled) return;
       const statusEl = document.querySelector("#history-status");
       const items = filteredHistoryItems();
       if (items.length === 0) {
@@ -1385,6 +1414,7 @@
         }
         return;
       }
+      btn.disabled = true;
       try {
         if (statusEl) {
           statusEl.className = "hint";
@@ -1440,6 +1470,8 @@
           statusEl.className = "hint error";
           statusEl.textContent = t("Export CSV se nepodařil: {0}", error.message);
         }
+      } finally {
+        btn.disabled = false;
       }
     });
 
@@ -1453,7 +1485,9 @@
       return cleaned || "plancheck";
     }
 
-    document.querySelector("#export-analysis-png")?.addEventListener("click", async () => {
+    document.querySelector("#export-analysis-png")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
+      if (btn.disabled) return;
       const statusEl = document.querySelector("#analysis-status");
       if (!lastAnalysisRender?.characteristic || !lastAnalysisRender.points?.length) {
         if (statusEl) {
@@ -1462,6 +1496,7 @@
         }
         return;
       }
+      btn.disabled = true;
       try {
         const exportCanvas = document.createElement("canvas");
         drawAnalysisChart(exportCanvas, lastAnalysisRender.characteristic, lastAnalysisRender.points, lastAnalysisRender.limits, true);
@@ -1488,6 +1523,8 @@
           statusEl.className = "hint error";
           statusEl.textContent = t("Export grafu se nepodařil: {0}", error.message);
         }
+      } finally {
+        btn.disabled = false;
       }
     });
 
@@ -1511,7 +1548,7 @@
       const pct = points.length > 0 ? Math.round((okCount / points.length) * 100) : 0;
       const capState = binary
         ? { label: points.length ? `${pct} % OK` : "—", tone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : "") }
-        : resolveSpcCapabilityStatus(safeMetrics, targetCpk, okCount, points.length);
+        : resolveSpcCapabilityStatus(safeMetrics, targetCpk, okCount, points.length, limits);
 
       const exportCanvas = document.createElement("canvas");
       drawAnalysisChart(exportCanvas, characteristic, points, limits, true);
@@ -1694,7 +1731,9 @@
       }
     }
 
-    document.querySelector("#export-analysis-pdf")?.addEventListener("click", async () => {
+    document.querySelector("#export-analysis-pdf")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
+      if (btn.disabled) return;
       const statusEl = document.querySelector("#analysis-status");
       if (!lastAnalysisRender?.characteristic || !lastAnalysisRender.points?.length) {
         if (statusEl) {
@@ -1703,6 +1742,7 @@
         }
         return;
       }
+      btn.disabled = true;
       try {
         if (statusEl) {
           statusEl.className = "hint";
@@ -1766,6 +1806,8 @@
           statusEl.className = "hint error";
           statusEl.textContent = t("SPC protokol PDF se nepodařilo vytvořit: {0}", error.message);
         }
+      } finally {
+        btn.disabled = false;
       }
     });
 

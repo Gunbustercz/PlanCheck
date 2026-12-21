@@ -112,8 +112,16 @@ async function runCoreChecks() {
     "s3",
     "Master DMC se zástupným znakem * musí rozpoznat díl podle pevné části."
   );
+  // 2c. ReDoS-safe iterative wildcard matching with many '*'
+  const redosStart = Date.now();
+  const redosParts = [{ id: "r1", name: "ReDoS", header: {}, dmcSample: "a*a*a*a*a*a*a*a*a*a*a*a*a*a*b" }];
+  assert.equal(
+    core.parseBarcodePayload("a".repeat(45), redosParts, { allowDmcMatch: true }).matchedPartId,
+    null
+  );
+  assert.ok(Date.now() - redosStart < 250, "Porovnání vzoru se zástupnými znaky * nesmí vykazovat exponenciální backtracking.");
 
-  // 3. History CSV export (UTF-8 BOM, quoting, Excel formula injection defense)
+  // 3. History CSV export (UTF-8 BOM, quoting, Excel formula injection defense, leading-dot decimals, duplicate keys)
   const csv = core.buildHistoryCsv([
     {
       savedAt: "2026-12-20T10:00:00.000Z",
@@ -124,11 +132,13 @@ async function runCoreChecks() {
       characteristics: [
         { number: "1", name: "Průměr", characteristicType: "Průměr" },
         { number: "2", name: "Odchylka", characteristicType: "Vzdálenost" },
+        { number: "2", name: "Odchylka", characteristicType: "Vzdálenost" },
         { number: "3", name: "Vizuální", characteristicType: "Rozměr OK / NOK" }
       ],
       results: [
         { number: "1", name: "Průměr", value: "10.050", rawValue: "10.05", ok: true },
         { number: "2", name: "Odchylka", value: "-0.250", rawValue: "-0.25", ok: true },
+        { number: "2", name: "Odchylka", value: "-0.500", rawValue: "-.5", ok: true },
         { number: "3", name: "Vizuální", value: "0", rawValue: "0", ok: true }
       ]
     },
@@ -152,10 +162,11 @@ async function runCoreChecks() {
   assert.ok(csv.includes('"Díl; ""A"""'), "CSV musí správně escapovat středník a uvozovky.");
   assert.ok(csv.includes("'=CMD('calc')"), "CSV musí neutralizovat vzorce začínající =.");
   assert.ok(csv.includes("'+SUM(A1:A2)"), "CSV musí neutralizovat vzorce začínající +.");
-  assert.ok(csv.includes(";10,05;-0,25;OK\r\n"), "CS/DE CSV musí používat desetinnou čárku, nezapisovat apostrof před záporná čísla a atributy vypsat jako OK.");
-  assert.ok(csv.includes(";12,5;;NOK\r\n"), "Atributivní NOK hodnota se musí v CSV vypsat jako NOK místo 1.");
+  assert.ok(csv.includes("2 Odchylka (#2)"), "Duplicitní kombinace číslo+název charakteristiky musí v CSV dostat vlastní sloupec (#2).");
+  assert.ok(csv.includes(";10,05;-0,25;-0,5;OK\r\n"), "CS/DE CSV musí používat desetinnou čárku i pro zápis -.5, bez apostrofu před záporným číslem, a atributy vypsat jako OK.");
+  assert.ok(csv.includes(";12,5;;;NOK\r\n"), "Atributivní NOK hodnota se musí v CSV vypsat jako NOK místo 1.");
 
-  // 4. SPC metrics (including one-sided tolerances)
+  // 4. SPC metrics (including one-sided tolerances and degenerate lower === upper)
   const spc = core.computeSpcMetrics([10.0, 10.2, 9.8, 10.1, 9.9], 9.0, 11.0);
   assert.equal(spc.n, 5);
   assert.ok(Math.abs(spc.average - 10.0) < 1e-9);
@@ -165,10 +176,16 @@ async function runCoreChecks() {
   const oneSided = core.computeSpcMetrics([0.4, 0.5, 0.6], NaN, 1.0);
   assert.equal(oneSided.cp, null);
   assert.ok(oneSided.cpk > 1);
+  const degenerate = core.computeSpcMetrics([10.0, 10.1, 9.9], 10.0, 10.0);
+  assert.equal(degenerate.cp, null, "Při dolní mezi rovné horní mezi nesmí být spočteno Cp.");
+  assert.equal(degenerate.cpk, null, "Při dolní mezi rovné horní mezi nesmí být spočteno jednostranné Cpk.");
 
   // 5. DFQ decimal formatting
   assert.equal(core.formatDfqDecimalCore("-0.0001"), "0.000");
   assert.equal(core.formatDfqDecimalCore("1,25"), "1.250");
+  assert.equal(core.formatDfqDecimalCore("12,"), "12.000");
+  assert.equal(core.formatDfqDecimalCore("12."), "12.000");
+  assert.equal(core.formatDfqDecimalCore("-.5"), "-0.500");
   assert.equal(core.formatDfqDecimalCore("1e5"), null);
   assert.equal(core.formatDfqDecimalCore("9999999999999999"), null);
 

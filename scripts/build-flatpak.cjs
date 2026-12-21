@@ -20,9 +20,30 @@ const appOutDir = path.join(distDir, "linux-unpacked");
 const bundlePath = path.join(distDir, `plancheck-linux-${version}.flatpak`);
 const sha256Path = `${bundlePath}.sha256`;
 
+function unpackedMatchesVersion() {
+  const exePath = path.join(appOutDir, "plancheck");
+  const asarPath = path.join(appOutDir, "resources", "app.asar");
+  if (!fs.existsSync(exePath) || !fs.existsSync(asarPath)) {
+    return false;
+  }
+  try {
+    const asar = require("@electron/asar");
+    const rawPkg = asar.extractFile(asarPath, "package.json");
+    const unpackedPkg = JSON.parse(rawPkg.toString("utf8"));
+    if (unpackedPkg.version !== version) {
+      console.log(`Unpacked Linux app is v${unpackedPkg.version}, expected v${version}; rebuilding...`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.warn(`Could not verify unpacked app version (${error.message}); rebuilding...`);
+    return false;
+  }
+}
+
 function ensureUnpackedApp() {
   const exePath = path.join(appOutDir, "plancheck");
-  if (fs.existsSync(exePath)) {
+  if (unpackedMatchesVersion()) {
     return;
   }
   console.log("Building unpacked Linux Electron app...");

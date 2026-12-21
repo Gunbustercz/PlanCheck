@@ -10,8 +10,8 @@
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const PIN_PATTERN = /^\d{4,12}$/;
-  const NUMBER_PATTERN = /^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
-  const PLAIN_SIGNED_NUMBER = /^[+-]?\d+(?:[.,]\d+)?$/;
+  const NUMBER_PATTERN = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+  const PLAIN_SIGNED_NUMBER = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
 
   function validatePinFormat(pin) {
     return typeof pin === "string" && PIN_PATTERN.test(pin);
@@ -125,11 +125,30 @@
   }
 
   function wildcardMatches(text, pattern) {
-    const escaped = pattern
-      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")
-      .replace(/\?/g, ".");
-    return new RegExp(`^${escaped}$`).test(text);
+    let tIdx = 0;
+    let pIdx = 0;
+    let starIdx = -1;
+    let matchIdx = 0;
+    while (tIdx < text.length) {
+      if (pIdx < pattern.length && (pattern[pIdx] === "?" || pattern[pIdx] === text[tIdx])) {
+        tIdx += 1;
+        pIdx += 1;
+      } else if (pIdx < pattern.length && pattern[pIdx] === "*") {
+        starIdx = pIdx;
+        matchIdx = tIdx;
+        pIdx += 1;
+      } else if (starIdx !== -1) {
+        pIdx = starIdx + 1;
+        matchIdx += 1;
+        tIdx = matchIdx;
+      } else {
+        return false;
+      }
+    }
+    while (pIdx < pattern.length && pattern[pIdx] === "*") {
+      pIdx += 1;
+    }
+    return pIdx === pattern.length;
   }
 
   function scoreDmcMatch(scannedRaw, sampleRaw) {
@@ -338,12 +357,14 @@
     let cp = null;
     let cpk = null;
     if (stdDev !== null && stdDev > 0) {
-      if (hasLower && hasUpper && upper > lower) {
-        cp = (upper - lower) / (6 * stdDev);
-        cpk = Math.min((upper - average) / (3 * stdDev), (average - lower) / (3 * stdDev));
-      } else if (hasUpper) {
+      if (hasLower && hasUpper) {
+        if (upper > lower) {
+          cp = (upper - lower) / (6 * stdDev);
+          cpk = Math.min((upper - average) / (3 * stdDev), (average - lower) / (3 * stdDev));
+        }
+      } else if (hasUpper && !hasLower) {
         cpk = (upper - average) / (3 * stdDev);
-      } else if (hasLower) {
+      } else if (hasLower && !hasUpper) {
         cpk = (average - lower) / (3 * stdDev);
       }
     }
@@ -352,7 +373,7 @@
 
   function escapeCsvCell(value, delimiter) {
     let text = String(value ?? "");
-    // Ochrana proti CSV formula injection v Excelu (mimo obyčejná podepsaná čísla jako -0.250).
+    // Ochrana proti CSV formula injection v Excelu (mimo obyčejná podepsaná čísla jako -0.250 nebo -.5).
     if (/^[=+\-@\t\r]/.test(text) && !PLAIN_SIGNED_NUMBER.test(text)) {
       text = `'${text}`;
     }
@@ -377,14 +398,25 @@
     };
     const charColumns = [];
     const seenCols = new Map();
+    const recordColKeys = (results) => {
+      const counts = new Map();
+      return results.map((row, index) => {
+        const baseKey = `${row?.number ?? index}|${row?.name ?? ""}`;
+        const occ = counts.get(baseKey) || 0;
+        counts.set(baseKey, occ + 1);
+        return occ === 0 ? baseKey : `${baseKey}#${occ + 1}`;
+      });
+    };
     for (const record of records) {
       const results = Array.isArray(record?.results) ? record.results : [];
+      const keys = recordColKeys(results);
       results.forEach((row, index) => {
-        const key = `${row?.number ?? index}|${row?.name ?? ""}`;
+        const key = keys[index];
         if (!seenCols.has(key)) {
-          const header = [row?.number, row?.name].filter(Boolean).join(" ").trim() || `#${index + 1}`;
+          const baseHeader = [row?.number, row?.name].filter(Boolean).join(" ").trim() || `#${index + 1}`;
+          const dupSuffix = key.includes("#") ? ` (${key.slice(key.lastIndexOf("#"))})` : "";
           seenCols.set(key, charColumns.length);
-          charColumns.push({ key, header });
+          charColumns.push({ key, header: `${baseHeader}${dupSuffix}` });
         }
       });
     }
@@ -400,13 +432,14 @@
     for (const record of records) {
       const snapshot = Array.isArray(record?.characteristics) ? record.characteristics : [];
       const results = Array.isArray(record?.results) ? record.results : [];
+      const keys = recordColKeys(results);
       const rowValues = new Array(charColumns.length).fill("");
       let allOk = true;
       results.forEach((row, index) => {
         if (row?.ok === false) {
           allOk = false;
         }
-        const key = `${row?.number ?? index}|${row?.name ?? ""}`;
+        const key = keys[index];
         const colIndex = seenCols.get(key);
         if (colIndex !== undefined) {
           const byOffset = snapshot[index];
@@ -417,8 +450,17 @@
           let val = String(row?.rawValue ?? row?.value ?? "").trim();
           if (isBinary) {
             val = val === "0" ? labels.ok : val === "1" ? labels.nok : val;
-          } else if (decimalSeparator !== "." && /^[+-]?\d+\.\d+$/.test(val)) {
-            val = val.replace(".", decimalSeparator);
+          } else if (/^[+-]?(?:\d+[.,]\d*|[.,]\d+)$/.test(val)) {
+            val = val.replace(",", ".");
+            if (/^[+-]?\./.test(val)) {
+              val = val.replace(/^([+-]?)\./, "$10.");
+            }
+            if (val.endsWith(".")) {
+              val = val.slice(0, -1);
+            }
+            if (decimalSeparator !== "." && val.includes(".")) {
+              val = val.replace(".", decimalSeparator);
+            }
           }
           rowValues[colIndex] = val;
         }

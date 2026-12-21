@@ -273,6 +273,62 @@ assert.ok(pkg.build.flatpak.finishArgs.includes("--filesystem=xdg-documents/Plan
   assert.equal(ico.readUInt16LE(0), 0, "app-icon.ico musí mít platnou ICO hlavičku.");
   assert.equal(ico.readUInt16LE(2), 1, "app-icon.ico musí být typu ICO.");
   assert.ok(ico.readUInt16LE(4) >= 7, "app-icon.ico musí obsahovat více rozlišení (min. 7).");
+
+  // 11. v3.0.1 regression checks: training PDF freshness, SPC zero-variance boundaries, Windows-1250 detector, Flatpak portal & status
+  for (const pdfFile of [
+    "PlanCheck-skoleni-obsluhy-CS.pdf",
+    "PlanCheck-skoleni-serizovace-a-spravce-CS.pdf",
+    "PlanCheck-operator-training-EN.pdf",
+    "PlanCheck-setup-admin-training-EN.pdf"
+  ]) {
+    const pdfRaw = fs.readFileSync(path.join(root, "docs", pdfFile), "latin1");
+    assert.ok(pdfRaw.includes(`PlanCheck ${version}`), `Školicí PDF ${pdfFile} musí odpovídat aktuální verzi ${version}.`);
+  }
+
+  const win1250Helper = vm.runInNewContext(
+    `(() => { ${extractFunction(exportJs, "encodeWindows1250")}\n${extractFunction(exportJs, "findUnsupportedWindows1250Chars")}\nreturn findUnsupportedWindows1250Chars; })()`,
+    { Set, Map, Uint8Array, t: (msg) => msg }
+  );
+  assert.deepEqual([...win1250Helper(["Měření µm μm €"])], []);
+  assert.deepEqual([...win1250Helper(["Test 😀"])], ["😀"]);
+
+  const spcStatusCtx = {
+    t: (msg) => msg,
+    formatSpcNumber: (v) => (v == null ? "—" : String(v))
+  };
+  const resolveSpcCapabilityStatus = vm.runInNewContext(`(${extractFunction(pdfJs, "resolveSpcCapabilityStatus")})`, spcStatusCtx);
+  const oneSidedZeroVarOk = resolveSpcCapabilityStatus(
+    { n: 5, stdDev: 0, cp: null, cpk: null, average: 0.8 },
+    1.33,
+    5,
+    5,
+    { lower: NaN, upper: 1.6 }
+  );
+  assert.equal(oneSidedZeroVarOk.cpDisplay, "—", "Jednostranná tolerance s s=0 nesmí zobrazovat Cp = ∞.");
+  assert.equal(oneSidedZeroVarOk.cpkDisplay, "∞");
+  assert.equal(oneSidedZeroVarOk.tone, "ok");
+
+  const boundaryZeroVar = resolveSpcCapabilityStatus(
+    { n: 5, stdDev: 0, cp: null, cpk: null, average: 1.6 },
+    1.33,
+    5,
+    5,
+    { lower: NaN, upper: 1.6 }
+  );
+  assert.equal(boundaryZeroVar.cpkDisplay, "0", "Hodnota přesně na toleranční mezi s s=0 musí dát Cpk = 0, ne ∞.");
+  assert.equal(boundaryZeroVar.tone, "nok");
+
+  assert.match(exportJs, /characteristicLowerLimitType/, "Export DFQ musí podporovat zástupnou proměnnou characteristicLowerLimitType.");
+  assert.match(exportJs, /code === "K2120\/\{i\}"[\s\S]*?!hasLower/, "Export DFQ musí pro prázdnou dolní mez automaticky nastavit K2120/{i} na 0.");
+  assert.match(exportJs, /code === "K2121\/\{i\}"[\s\S]*?!hasUpper/, "Export DFQ musí pro prázdnou horní mez automaticky nastavit K2121/{i} na 0.");
+  assert.ok(mainCode.includes("function isPortalSingleFilePath("), "main.cjs musí rozpoznat jedno-souborové cesty xdg-document-portal pro Flatpak.");
+  assert.ok(mainCode.includes('status: "flatpak-available"'), "checkFlatpakUpdates() musí vracet status 'flatpak-available' shodný s rendererem.");
+  assert.ok(mainCode.includes("pdfRenderQueue"), "main.cjs musí serializovat generování vektorových PDF.");
+  assert.ok(mainCode.includes("measurementSummaryCache"), "main.cjs musí cachovat souhrny historie měření.");
+  const settingsPageIdx = html.indexOf('id="settings-page"');
+  const toastIdx = html.indexOf('id="settings-save-toast"');
+  const settingsEndIdx = html.indexOf("</section>", settingsPageIdx);
+  assert.ok(toastIdx > settingsEndIdx || toastIdx < settingsPageIdx, "Toast notifikace #settings-save-toast musí být mimo skrytou sekci #settings-page.");
 }
 
 checkPdfBlob().then(() => {

@@ -378,12 +378,14 @@ def operator_pages(language):
                 Spacer(1, 4 * mm),
                 p("Main navigation", "SubTitle"),
                 p(
-                    "<b>Measurement</b> is the entry form. <b>PDF preview</b> "
-                    "shows the current report but does not save it. "
-                    "<b>Settings</b> is for authorized setup staff. Language "
-                    "and theme buttons only change display preferences. On the "
-                    "measurement page, <b>Touch mode</b> enlarges controls "
-                    "without changing entered values.",
+                    "<b>Measurement</b> is the entry form. <b>History</b> stores "
+                    "archived measurements and SPC charts. <b>PDF preview</b> "
+                    "shows the current measurement or SPC report without saving "
+                    "it. <b>Settings</b> is for authorized setup staff (optionally "
+                    "PIN-protected). The language menu (<b>CS / EN / DE</b>) and "
+                    "theme controls only change display preferences. <b>Touch "
+                    "mode</b> compacts the top bar and opens a numeric keypad; "
+                    "<b>Barcode scanner mode</b> recognizes parts via Master DMC.",
                 ),
                 callout(
                     "Do not change part setup",
@@ -402,10 +404,10 @@ def operator_pages(language):
                 table(
                     ["Order", "Field", "Action"],
                     [
-                        ["1", "Product / part", "Select the exact part required for the job."],
-                        ["2", "Operator", "Select your own name from the list."],
-                        ["3", "Serial number", "Enter the identifier from the item or job documents."],
-                        ["4", "Measured values", "Enter each numeric value, or select OK/NOK for Dimension OK / NOK; check the characteristic and status."],
+                        ["1", "Product / part", "Select the exact part for the job (or let Barcode scanner mode auto-select via Master DMC)."],
+                        ["2", "Operator", "Select your own name (Surname First Name) from the list."],
+                        ["3", "Serial number", "Enter or scan the identifier from the item or job documents."],
+                        ["4", "Measured values", "Enter each numeric value, or pick OK/NOK for Dimension OK / NOK; watch the live Filled X / Y bar."],
                     ],
                     [45, 130, 330],
                 ),
@@ -416,7 +418,8 @@ def operator_pages(language):
                     "Keyboard",
                     "Enter in the serial-number field moves to the first value. "
                     "Enter in a value moves to the next characteristic. Enter "
-                    "on the last value does not confirm the results.",
+                    "on the last value focuses Confirm results without auto-saving. "
+                    "Shortcuts: Ctrl+Enter confirm, Ctrl+P PDF preview, Alt+1/2/3 switch pages.",
                 ),
                 p(
                     "If the part, operator or characteristics are missing, do "
@@ -427,54 +430,55 @@ def operator_pages(language):
             [
                 p("3. Understand OK and NOK", "SectionTitle"),
                 p(
-                    "The application compares each numeric value with the "
-                    "configured lower and upper tolerance limits. Values on "
-                    "either limit count as within tolerance; values below the "
-                    "lower or above the upper limit are out of tolerance. For "
-                    "Dimension OK / NOK, select the inspection result directly.",
+                    "The application compares each numeric value against the "
+                    "configured two-sided or one-sided tolerance limits (e.g., "
+                    "Ra ≤ 1.6 µm or ≥ 10 mm). Values on either limit count as "
+                    "within tolerance; values outside are NOK. For Dimension "
+                    "OK / NOK, select the inspection result directly.",
                 ),
                 table(
                     ["Status", "Meaning", "Example"],
                     [
-                        ["OK (green)", "Within the configured range, including its limits.", "Range 0–1.6; value 0.9 → OK."],
-                        ["NOK (red)", "Below the lower limit or above the upper limit.", "Range 0–6.3; value 7.1 → NOK."],
+                        ["OK (green)", "Within the configured range, including its limits.", "Two-sided 24.95–25.05 or one-sided ≤ 1.6; value 0.9 → OK."],
+                        ["NOK (red)", "Below the lower limit or above the upper limit.", "Range ≤ 1.6; value 2.1 → NOK (confirmation dialog on save)."],
                     ],
                     [78, 237, 190],
                 ),
                 Spacer(1, 3 * mm),
                 screenshot(f"{shot}-measure.png", 405, 340),
-                p("The last example value is above its configured upper limit.", "Caption"),
+                p("Example with two-sided, one-sided (≤ 1.6 µm), and OK/NOK characteristics and live progress status.", "Caption"),
                 callout(
-                    "If a result is NOK",
+                    "If a result is NOK or serial is duplicate",
                     "Check that the value, unit and characteristic are correct. "
-                    "Do not change a value to make it pass. For an NOK result or "
-                    "uncertainty, follow the approved work procedure.",
+                    "Do not change a value to make it pass. PlanCheck displays a "
+                    "confirmation prompt before saving any NOK value or duplicate "
+                    "serial number. Follow the approved work procedure.",
                     alert=True,
                 ),
                 p(
-                    "The application allows an NOK result to be saved so the "
-                    "actual measurement can be recorded. Saving files does not "
-                    "mean the product is approved or released.",
+                    "The application allows an NOK result to be saved after "
+                    "confirmation so the actual measurement can be recorded. "
+                    "Saving files does not mean the product is approved or released.",
                 ),
             ],
             [
                 p("4. Review the report and save", "SectionTitle"),
                 p(
-                    "Open <b>PDF preview</b> before confirming. The preview "
-                    "updates from the current form, but it does not create or "
-                    "save the final PDF by itself.",
+                    "Open <b>PDF preview</b> (or press Ctrl+P) before confirming. "
+                    "The preview shows the overall OK/NOK verdict, nominal values, "
+                    "and tolerances, but does not save the final PDF by itself.",
                 ),
                 screenshot(f"{shot}-pdf.png", 405, 365),
                 p("Illustrative measurement report preview; the layout may differ.", "Caption"),
                 p("Check these details before confirming", "SubTitle"),
                 bullet("<b>Identity:</b> selected part, serial number and operator."),
-                bullet("<b>Measurements:</b> characteristic, class, unit, value and tolerance."),
-                bullet("<b>Results:</b> all OK/NOK statuses; follow the work procedure for NOK."),
+                bullet("<b>Measurements:</b> characteristic, quantity, nominal, unit, value and tolerance."),
+                bullet("<b>Results:</b> overall and per-item OK/NOK statuses; follow the work procedure for NOK."),
                 callout(
                     "Confirm results",
                     "Click <b>Confirm results</b> after the final review. PlanCheck "
-                    "creates a DFQ file and a PDF report. Read the status message "
-                    "to verify where each file was saved or downloaded.",
+                    "archives the measurement and creates the enabled DFQ and/or "
+                    "PDF files. Read the status message to verify where each file was saved.",
                 ),
                 callout(
                     "Save error",
@@ -483,16 +487,16 @@ def operator_pages(language):
                     "trying again, so you do not create an unintended duplicate.",
                     alert=True,
                 ),
-                p("Measurement history", "SubTitle"),
+                p("Measurement history &amp; SPC analysis", "SubTitle"),
                 p(
-                    "Every confirmed measurement is automatically archived and "
-                    "shown on the <b>History</b> page: the list of measurements "
-                    "for the selected part, a detail view and an analysis chart. "
-                    "The chart plots measured values over time with the tolerance "
-                    "band; the X axis shows measurement numbers (1, 2, 3…) and "
-                    "the Y axis automatically scales to the tolerance. From the "
-                    "measurement detail you can create the PDF report again with "
-                    "<b>Create PDF report</b>.",
+                    "Every confirmed measurement is automatically archived on "
+                    "the <b>History</b> page with filters by part, OK/NOK, search "
+                    "text, and <b>date range (Date from – Date to)</b>, plus "
+                    "localized <b>CSV export</b>. From a measurement detail you "
+                    "can run <b>Create PDF report</b> or <b>Re-export DFQ</b>. "
+                    "The <b>Analysis (SPC)</b> tab plots the trend chart with "
+                    "selectable sample range (25/50/100/200/all), Cp/Cpk capability, "
+                    "PNG export, and vector <b>SPC PDF report</b>.",
                 ),
                 bullet("By default the archive is stored in <b>Documents/PlanCheck/measurements</b> of the user who installed the application."),
                 bullet("The administrator can select a custom archive folder in <b>Settings → Backup → Measurement archive folder</b>."),
@@ -501,16 +505,17 @@ def operator_pages(language):
             [
                 p("5. Start the next item", "SectionTitle"),
                 p(
-                    "After verifying both saved outputs, click <b>Clear form</b> "
-                    "before entering the next item. It clears the serial number "
-                    "and measured values; the selected part and operator remain.",
+                    "After a successful save, PlanCheck clears the serial number "
+                    "and measured values automatically so you can start the next "
+                    "piece immediately (the selected part and operator remain). "
+                    "Use <b>Clear form</b> any time to reset an unfinished entry.",
                 ),
                 p("Quick checklist", "SubTitle"),
                 bullet("Correct part, operator and serial number."),
                 bullet("Every characteristic is filled in with the correct unit."),
                 bullet("OK/NOK statuses and the PDF preview have been checked."),
-                bullet("The status confirms both DFQ and PDF were saved."),
-                bullet("Only then clear the form for the next item."),
+                bullet("The status confirms enabled DFQ/PDF outputs were saved."),
+                bullet("Unfinished work is saved automatically as a per-part draft."),
                 p("Common situations", "SubTitle"),
                 table(
                     ["Situation", "Action"],
@@ -518,7 +523,7 @@ def operator_pages(language):
                         ["Part or operator missing", "Stop and ask the administrator to update the setup."],
                         ["Preview does not match", "Check the selected part and current form; refresh and review again."],
                         ["File did not save", "Read the status, check the destination and whether either file already exists."],
-                        ["Need another part", "Changing the part clears current serial and values; finish or verify the record first."],
+                        ["Need another part", "Each part keeps its own draft automatically; switching back restores unfinished values."],
                     ],
                     [150, 355],
                 ),
@@ -585,11 +590,13 @@ def operator_pages(language):
             Spacer(1, 4 * mm),
             p("Hlavní navigace", "SubTitle"),
             p(
-                "<b>Měření</b> je formulář pro zadávání. <b>Náhled PDF</b> "
-                "zobrazí aktuální protokol, ale samo jej neuloží. "
-                "<b>Nastavení</b> je určeno pověřeným osobám. Přepnutí jazyka "
-                "nebo vzhledu nemění naměřené hodnoty. Na stránce měření "
-                "<b>Dotykový režim</b> zvětší ovládací prvky bez změny hodnot.",
+                "<b>Měření</b> je formulář pro zadávání. <b>Historie</b> zobrazuje "
+                "archivovaná měření a SPC grafy. <b>Náhled PDF</b> zobrazí aktuální "
+                "protokol měření nebo SPC, ale samo jej neuloží. <b>Nastavení</b> je "
+                "určeno pověřeným osobám (volitelně chráněné PIN kódem). Nabídka jazyka "
+                "(<b>CS / EN / DE</b>) a vzhledu nemění data. <b>Dotykový režim</b> "
+                "zmenší horní lištu a otevře numerickou klávesnici; <b>Režim čtečky</b> "
+                "automaticky rozpoznává díly podle vzorového DMC kódu.",
             ),
             callout(
                 "Neměňte nastavení dílu",
@@ -608,10 +615,10 @@ def operator_pages(language):
             table(
                 ["Pořadí", "Pole", "Postup"],
                 [
-                    ["1", "Označení výrobku", "Vyberte přesný díl podle výrobního příkazu nebo plánu."],
-                    ["2", "Obsluha", "Vyberte své jméno ze seznamu."],
-                    ["3", "Sériové číslo", "Opište identifikátor kusu z výrobní dokumentace."],
-                    ["4", "Naměřené hodnoty", "Zadejte číselnou hodnotu, nebo u Rozměru OK / NOK vyberte výsledek; ověřte charakteristiku a stav."],
+                    ["1", "Označení výrobku", "Vyberte přesný díl (nebo jej nechte přepnout automaticky čtečkou podle vzorového DMC)."],
+                    ["2", "Obsluha", "Vyberte své jméno (Příjmení Jméno) ze seznamu."],
+                    ["3", "Sériové číslo", "Zadejte nebo naskenujte identifikátor kusu z výrobní dokumentace."],
+                    ["4", "Naměřené hodnoty", "Zadejte číselnou hodnotu, nebo vyberte OK/NOK; sledujte ukazatel Vyplněno X / Y."],
                 ],
                 [45, 130, 330],
             ),
@@ -621,8 +628,9 @@ def operator_pages(language):
             callout(
                 "Klávesnice",
                 "Enter v poli sériového čísla přesune kurzor k první hodnotě. "
-                "Enter v hodnotě přejde na další charakteristiku. Enter u "
-                "poslední hodnoty výsledky nepotvrdí.",
+                "Enter v hodnotě přejde na další charakteristiku. Enter u poslední "
+                "hodnoty přesune fokus na Potvrdit výsledky bez automatického uložení. "
+                "Zkratky: Ctrl+Enter uložit, Ctrl+P náhled PDF, Alt+1/2/3 přepnutí stránek.",
             ),
             p(
                 "Pokud díl, obsluha nebo charakteristiky chybí, neobcházejte "
@@ -632,53 +640,54 @@ def operator_pages(language):
         [
             p("3. Jak číst OK a NOK", "SectionTitle"),
             p(
-                "Aplikace porovnává číselnou hodnotu s nastavenou dolní a horní "
-                "toleranční mezí. Hodnoty přesně na mezi jsou v toleranci; "
-                "hodnoty pod dolní nebo nad horní mezí jsou mimo toleranci. "
-                "U Rozměru OK / NOK vyberte výsledek kontroly přímo.",
+                "Aplikace porovnává číselnou hodnotu s nastavenými oboustrannými "
+                "nebo jednostrannými tolerančními mezemi (např. Ra ≤ 1,6 µm nebo "
+                "≥ 10 mm). Hodnoty přesně na mezi jsou OK; hodnoty mimo rozsah jsou "
+                "NOK. U Rozměru OK / NOK vyberte výsledek kontroly přímo.",
             ),
             table(
                 ["Stav", "Význam", "Příklad"],
                 [
-                    ["OK (zelená)", "V nastaveném rozsahu včetně mezí.", "Rozsah 0–1,6; hodnota 0,9 → OK."],
-                    ["NOK (červená)", "Pod dolní nebo nad horní mezí.", "Rozsah 0–6,3; hodnota 7,1 → NOK."],
+                    ["OK (zelená)", "V nastaveném rozsahu včetně mezí.", "Oboustranně 24,95–25,05 nebo jednostranně ≤ 1,6; hodnota 0,9 → OK."],
+                    ["NOK (červená)", "Pod dolní nebo nad horní mezí.", "Rozsah ≤ 1,6; hodnota 2,1 → NOK (při uložení dotaz na potvrzení)."],
                 ],
                 [78, 237, 190],
             ),
             Spacer(1, 3 * mm),
             screenshot(f"{shot}-measure.png", 405, 340),
-            p("Poslední ukázková hodnota je nad nastavenou horní mezí.", "Caption"),
+            p("Ukázka oboustranné, jednostranné (≤ 1,6 µm) i atributivní charakteristiky OK/NOK s ukazatelem průběhu.", "Caption"),
             callout(
-                "Při výsledku NOK",
+                "Při výsledku NOK nebo duplicitním sériovém čísle",
                 "Ověřte správnou hodnotu, jednotku a charakteristiku. Neměňte "
-                "zadanou hodnotu jen proto, aby vyšla jako OK. Při NOK nebo "
-                "nejasnosti postupujte podle schváleného pracovního postupu.",
+                "zadanou hodnotu jen proto, aby vyšla jako OK. Před uložením "
+                "NOK hodnoty nebo již existujícího sériového čísla si PlanCheck "
+                "vyžádá potvrzení. Postupujte podle schváleného pracovního postupu.",
                 alert=True,
             ),
             p(
-                "Aplikace umožňuje uložit i NOK, aby bylo možné zaznamenat "
-                "skutečný výsledek. Uložení souborů neznamená schválení ani "
-                "uvolnění výrobku.",
+                "Aplikace umožňuje uložit i NOK po potvrzení, aby bylo možné "
+                "zaznamenat skutečný výsledek. Uložení souborů neznamená "
+                "schválení ani uvolnění výrobku.",
             ),
         ],
         [
             p("4. Zkontrolujte protokol a uložte", "SectionTitle"),
             p(
-                "Před potvrzením otevřete <b>Náhled PDF</b>. Náhled se "
-                "aktualizuje podle formuláře, sám však nevytvoří ani neuloží "
-                "výsledný soubor.",
+                "Před potvrzením otevřete <b>Náhled PDF</b> (nebo Ctrl+P). "
+                "Náhled ukazuje celkový výsledek OK/NOK, nominály i tolerance, "
+                "sám však nevytvoří ani neuloží výsledný soubor.",
             ),
             screenshot(f"{shot}-pdf.png", 405, 365),
             p("Ilustrační náhled protokolu; vzhled se může lišit.", "Caption"),
             p("Před potvrzením porovnejte", "SubTitle"),
             bullet("<b>Identifikaci:</b> vybraný díl, sériové číslo a obsluhu."),
-            bullet("<b>Měření:</b> charakteristiku, třídu, jednotku, hodnotu a toleranci."),
-            bullet("<b>Výsledky:</b> všechny stavy OK/NOK; při NOK dodržte pracovní postup."),
+            bullet("<b>Měření:</b> charakteristiku, měřenou veličinu, nominál, jednotku, hodnotu a toleranci."),
+            bullet("<b>Výsledky:</b> celkový stav i jednotlivé stavy OK/NOK; při NOK dodržte pracovní postup."),
             callout(
                 "Potvrdit výsledky",
                 "Po závěrečné kontrole klikněte na <b>Potvrdit výsledky</b>. "
-                "Aplikace vytvoří soubor DFQ i protokol PDF. Přečtěte hlášení "
-                "a ověřte, kam se každý soubor uložil nebo stáhl.",
+                "Aplikace uloží záznam do Historie a vytvoří zapnuté soubory "
+                "DFQ a/nebo PDF. Přečtěte hlášení a ověřte, kam se každý soubor uložil.",
             ),
             callout(
                 "Chyba při ukládání",
@@ -687,15 +696,16 @@ def operator_pages(language):
                 "nevytvořili nechtěnou duplicitu.",
                 alert=True,
             ),
-            p("Historie měření", "SubTitle"),
+            p("Historie měření a SPC analýza", "SubTitle"),
             p(
-                "Každé potvrzené měření se automaticky ukládá do archivu a "
-                "zobrazí na stránce <b>Historie</b>: seznam měření vybraného "
-                "dílu, detail měření a graf analýzy. Graf vykresluje naměřené "
-                "hodnoty v čase s tolerančním pásmem; osa X ukazuje pořadová "
-                "čísla měření (1, 2, 3…) a osa Y se automaticky přizpůsobí "
-                "toleranci. Z detailu měření vytvoříte protokol PDF znovu "
-                "tlačítkem <b>Vytvořit PDF protokol</b>.",
+                "Každé potvrzené měření se automaticky archivuje na stránce "
+                "<b>Historie</b> s filtry podle dílu, stavu OK/NOK, textu i "
+                "<b>rozmezí data (Datum od – Datum do)</b> a lokalizovaným "
+                "<b>exportem do CSV</b>. Z detailu měření lze znovu spustit "
+                "<b>Vytvořit PDF protokol</b> i <b>Znovu vytvořit DFQ</b>. "
+                "Záložka <b>Analýza (SPC)</b> vykresluje trendový graf s volitelným "
+                "rozsahem vzorků (25/50/100/200/vše), způsobilostí Cp/Cpk, "
+                "exportem PNG a vektorovým <b>SPC PDF protokolem</b>.",
             ),
             bullet("Ve výchozím nastavení se archiv ukládá do složky <b>Dokumenty/PlanCheck/measurements</b> uživatele, který aplikaci nainstaloval."),
             bullet("Správce může zvolit vlastní složku archivu v <b>Nastavení → Záloha → Složka archivu měření (Historie)</b>."),
@@ -704,16 +714,17 @@ def operator_pages(language):
         [
             p("5. Připravte další kus", "SectionTitle"),
             p(
-                "Po ověření obou souborů klikněte před zadáním dalšího kusu na "
-                "<b>Vyčistit formulář</b>. Vymaže sériové číslo a naměřené "
-                "hodnoty; vybraný díl a obsluha zůstanou.",
+                "Po úspěšném uložení PlanCheck automaticky vymaže sériové číslo "
+                "a naměřené hodnoty, takže můžete rovnou pokračovat dalším kusem "
+                "(vybraný díl a obsluha zůstanou). Tlačítko <b>Vyčistit formulář</b> "
+                "můžete použít kdykoliv pro ruční vymazání rozpracovaného zadání.",
             ),
             p("Rychlý kontrolní seznam", "SubTitle"),
             bullet("Správný díl, obsluha a sériové číslo."),
             bullet("Každá charakteristika je vyplněna se správnou jednotkou."),
             bullet("Stavy OK/NOK i náhled PDF jsou zkontrolovány."),
-            bullet("Hlášení potvrzuje uložení souborů DFQ i PDF."),
-            bullet("Formulář jsem vyčistil/a až po ověření výstupů."),
+            bullet("Hlášení potvrzuje uložení zapnutých výstupů DFQ/PDF."),
+            bullet("Rozpracované měření se automaticky ukládá jako koncept pro každý díl zvlášť."),
             p("Běžné situace", "SubTitle"),
             table(
                 ["Situace", "Postup"],
@@ -721,7 +732,7 @@ def operator_pages(language):
                     ["Chybí díl nebo obsluha", "Zastavte se a požádejte správce o doplnění."],
                     ["Náhled nesouhlasí", "Zkontrolujte formulář a díl; obnovte náhled a projděte jej znovu."],
                     ["Soubor se neuložil", "Přečtěte stav, zkontrolujte složku a ověřte, zda druhý soubor nevznikl."],
-                    ["Je třeba jiný díl", "Přepnutí smaže současné sériové číslo a hodnoty; záznam nejprve dokončete nebo ověřte."],
+                    ["Je třeba jiný díl", "Každý díl si automaticky uchovává vlastní koncept; po návratu se hodnoty obnoví."],
                 ],
                 [150, 355],
             ),
@@ -771,31 +782,35 @@ def administrator_pages(language):
             [
                 p("1. Create a part and define its data", "SectionTitle"),
                 p(
-                    "A new installation contains no parts or operators. Open "
-                    "<b>Settings → Parts</b>, select <b>Create new part</b> "
-                    "and enter its unique name. Then select the part in the "
-                    "settings selector and complete <b>Header</b> and "
-                    "<b>Characteristics</b>.",
+                    "On first launch, a wizard lets you create the <b>main "
+                    "administrator</b> (automatically added to the operator list) "
+                    "and an optional <b>4–12 digit Settings PIN lock</b> (managed "
+                    "later under <b>Settings → Admin &amp; PIN</b>). Open "
+                    "<b>Settings → Parts</b>, click <b>Create new part</b> for a "
+                    "clean empty part, then complete <b>Header</b> (including "
+                    "optional <b>Master DMC</b> sample; First issue and Change "
+                    "dates update automatically) and <b>Characteristics</b>.",
                 ),
                 screenshot(shot, 335, 285),
                 p("The selected part is shown above the settings tabs.", "Caption"),
                 table(
                     ["Characteristic field", "Configuration rule"],
                     [
-                        ["Number and name", "Match the controlled inspection plan and keep identification unique and clear."],
-                        ["Type and measured quantity", "Select the correct measurement type and quantity."],
+                        ["Number and name", "Match the controlled inspection plan; reorder characteristics anytime with ↑ / ↓."],
+                        ["Type and measured quantity", "Select the correct measurement type, quantity, and target Cpk (1, 1.33, or 1.67)."],
                         ["Unit", "Use the unit required by the measurement method and downstream report."],
-                        ["Lower / upper limit", "Enter approved limits; lower limit must not exceed upper limit."],
-                        ["Nominal value", "Use the approved nominal value; verify it with the limits and export mapping."],
+                        ["Lower / upper limit", "Enter approved limits; for one-sided tolerances (e.g. Ra ≤ 1.6 µm), leave one limit blank."],
+                        ["Nominal value", "Optional approved nominal value; verify it with the limits and export mapping."],
                     ],
                     [145, 360],
                 ),
                 Spacer(1, 3 * mm),
                 callout(
-                    "Copying a part",
-                    "When creating a part while another part is selected, the "
-                    "new part inherits its characteristics. Review every copied "
-                    "field; do not assume the source part's limits or names apply.",
+                    "Duplicating a part",
+                    "<b>Create new part</b> always starts a clean empty part. "
+                    "To create a similar variant, use the <b>Duplicate</b> button "
+                    "next to an existing part to clone its header and characteristics, "
+                    "then review every copied field before use.",
                     alert=True,
                 ),
             ],
@@ -803,9 +818,9 @@ def administrator_pages(language):
                 p("2. Configure operators and DFQ export", "SectionTitle"),
                 p("Operator list", "SubTitle"),
                 p(
-                    "Open <b>Settings → Operator</b>, add the authorized names "
-                    "and save the list. It is shared by all parts. Keep names "
-                    "accurate so operators can select their own identity.",
+                    "Open <b>Settings → Operator</b> and add authorized names "
+                    "in <b>Surname First Name</b> format (e.g. Smith John). Changes "
+                    "save immediately and apply to all parts.",
                 ),
                 p("DFQ fields and file naming", "SubTitle"),
                 p(
@@ -817,15 +832,15 @@ def administrator_pages(language):
                     "placeholder represents each characteristic. A new custom "
                     "numeric type copies the current Roughness mapping. "
                     "Dimension OK / NOK uses attribute type 1, K0020=1000 and "
-                    "K0021=0 for OK or 1 for NOK. The default subgroup is 1. "
-                    "Open the other sections by their headings; the mapping list scrolls. "
-                    "For numeric types, K2121=1 enables an ordinary upper limit. "
-                    "Verify all settings and test the output in the receiving system.",
+                    "K0021=0 for OK or 1 for NOK. For one-sided numeric limits, "
+                    "PlanCheck automatically emits K2120/{i}=0 or K2121/{i}=0 "
+                    "when a limit is blank, and warns if characters outside "
+                    "Windows-1250 are saved. Verify the output in Q-DAS / qs-STAT.",
                 ),
                 table(
                     ["Setting", "Check before release"],
                     [
-                        ["Header K fields", "Part number, part name, drawing/revision and machine/program details use the expected K fields."],
+                        ["Header K fields", "Part number, part name, drawing/revision and machine details use the expected K fields."],
                         ["Characteristic fields", "Characteristic number/name, unit, nominal value, limits and result map to the expected fields."],
                         ["K2009 by type", "Every assigned value, including any empty value, is approved for the receiving system."],
                         ["Filename template", "The generated name identifies the correct part and measurement; the .dfq extension is added automatically."],
@@ -836,7 +851,7 @@ def administrator_pages(language):
                 p("DFQ destination", "SubTitle"),
                 p(
                     "Select the target folder. By default, DFQ files are saved "
-                    "directly in it. To use a subfolder, enter its name in "
+                    "directly in it. To use a shared subfolder, enter its name in "
                     "<b>Custom DFQ subfolder</b> and click <b>Save subfolder</b>. "
                     "Leave the field empty and save it to use no subfolder. "
                     "PlanCheck creates the subfolder when needed. Confirm the "
@@ -852,17 +867,19 @@ def administrator_pages(language):
                 ),
             ],
             [
-                p("3. Configure PDF output and backups", "SectionTitle"),
-                p("PDF settings", "SubTitle"),
+                p("3. Configure PDF, appearance and backups", "SectionTitle"),
+                p("PDF settings &amp; Appearance", "SubTitle"),
                 p(
                     "In <b>Settings → PDF settings</b>, set the report title "
                     "and subtitle, filename template and target folder. Review "
                     "the live preview after changing the header. The filename "
-                    "template can use <code>{{partName}}</code>, "
-                    "<code>{{program}}</code>, <code>{{operator}}</code>, "
-                    "<code>{{serialNumber}}</code>, <code>{{reportNumber}}</code>, "
+                    "template supports <code>{{partName}}</code>, "
+                    "<code>{{operator}}</code>, <code>{{serialNumber}}</code>, "
                     "<code>{{machineNumber}}</code> and <code>{{timestamp}}</code>; "
-                    "the .pdf extension is added automatically.",
+                    "the .pdf extension is added automatically. Under "
+                    "<b>Settings → Appearance</b>, select Light/Dark mode and one "
+                    "of <b>5 color palettes</b> (also synced to the splash screen "
+                    "and SPC trend chart).",
                 ),
                 table(
                     ["Output", "Destination behaviour"],
@@ -877,11 +894,11 @@ def administrator_pages(language):
                 p(
                     "Use <b>Settings → Backup → Download backup</b> and store "
                     "the JSON file in an approved safe location. The backup "
-                    "contains part data, operators, the shared DFQ header, "
-                    "per-type mappings, DFQ/PDF settings and theme. New backups "
-                    "cannot be imported by older versions of the application. "
-                    "It does not contain generated measurement files or the "
-                    "selected target folders.",
+                    "contains part data (including Master DMC), operators, the "
+                    "administrator name, shared DFQ header, per-type mappings, "
+                    "DFQ/PDF settings, theme and color palette. New backups "
+                    "cannot be imported by older versions. Generated files, "
+                    "selected target folders and the local PIN are excluded.",
                 ),
                 callout(
                     "Import replaces settings",
@@ -973,12 +990,15 @@ def administrator_pages(language):
                     "After the new version confirms startup, the old copy is "
                     "removed. Follow any error message and keep separate backups.",
                 ),
-                p("Installed Windows version and Flatpak", "SubTitle"),
+                p("Windows installer, Linux AppImage and Flatpak", "SubTitle"),
                 p(
-                    "For the Windows installer, check for updates in "
-                    "<b>About</b> and confirm download and installation; a "
-                    "progress window is shown while the new version downloads. "
-                    "Update Flatpak using the instructions for its package source.",
+                    "For the <b>Windows installer</b> and <b>Linux AppImage</b>, "
+                    "open <b>About → Check for updates</b>, confirm the download "
+                    "(progress is displayed), and restart to install. For "
+                    "<b>Linux Flatpak</b>, <b>About → Check for updates</b> "
+                    "downloads and SHA-256 verifies the new <code>.flatpak</code> "
+                    "bundle into <b>Documents/PlanCheck/updates</b>; click "
+                    "<b>Open update</b> to install it in GNOME Software / Discover.",
                 ),
             ],
         ]
@@ -1012,30 +1032,34 @@ def administrator_pages(language):
         [
             p("1. Založte díl a zadejte jeho údaje", "SectionTitle"),
             p(
-                "Nová instalace neobsahuje díly ani obsluhy. Otevřete "
-                "<b>Nastavení → Díly</b>, klikněte na <b>Založit nový díl</b> "
-                "a zadejte jeho jednoznačné označení. Potom díl vyberte "
-                "v nastavení a vyplňte <b>Hlavičku</b> a <b>Charakteristiky</b>.",
+                "Při prvním spuštění aplikace nabídne průvodce vytvořením "
+                "<b>hlavního správce</b> (automaticky se přidá do seznamu obsluh) "
+                "a volitelného <b>4–12místného PIN zámku nastavení</b> (správa "
+                "v <b>Nastavení → Správce a PIN</b>). V <b>Nastavení → Díly</b> "
+                "tlačítkem <b>Založit nový díl</b> vytvoříte prázdný díl a vyplníte "
+                "<b>Hlavičku</b> (včetně volitelného <b>vzorového DMC kódu</b>; "
+                "Datum 1. vydání a Datum změny se udržují automaticky) a <b>Charakteristiky</b>.",
             ),
             screenshot(shot, 335, 285),
             p("Název vybraného dílu se zobrazuje nad skupinami karet nastavení.", "Caption"),
             table(
                 ["Pole charakteristiky", "Pravidlo konfigurace"],
                 [
-                    ["Číslo a název", "Odpovídají řízenému plánu kontroly a jednoznačně určují položku."],
-                    ["Typ a měřená veličina", "Zvolte správný druh měření a měřenou veličinu."],
+                    ["Číslo a název", "Odpovídají řízenému plánu kontroly; pořadí lze kdykoliv měnit tlačítky ↑ / ↓."],
+                    ["Typ a měřená veličina", "Zvolte správný druh měření, měřenou veličinu a cílové Cpk (1; 1,33; 1,67)."],
                     ["Jednotka", "Použijte jednotku odpovídající metodě měření a navazujícímu protokolu."],
-                    ["Dolní / horní mez", "Zadejte schválené meze; dolní nesmí být vyšší než horní."],
-                    ["Nominální hodnota", "Použijte schválenou nominální hodnotu a ověřte ji vůči mezím i exportu."],
+                    ["Dolní / horní mez", "Zadejte schválené meze; u jednostranných tolerancí (např. Ra ≤ 1,6 µm) nechte jednu mez prázdnou."],
+                    ["Nominální hodnota", "Volitelná schválená nominální hodnota; ověřte ji vůči mezím i exportu."],
                 ],
                 [145, 360],
             ),
             Spacer(1, 3 * mm),
             callout(
-                "Při kopírování dílu",
-                "Nový díl založený při výběru jiného dílu převezme jeho "
-                "charakteristiky. Zkontrolujte každou převzatou hodnotu; "
-                "nepředpokládejte, že názvy nebo meze zůstávají stejné.",
+                "Duplikování dílu",
+                "Tlačítko <b>Založit nový díl</b> vždy vytvoří čistý prázdný díl. "
+                "Pro rychlé založení podobné varianty použijte tlačítko <b>Duplikovat</b> "
+                "u existujícího dílu (zkopíruje hlavičku i charakteristiky) a každou "
+                "převzatou hodnotu před použitím pečlivě zkontrolujte.",
                 alert=True,
             ),
         ],
@@ -1043,9 +1067,9 @@ def administrator_pages(language):
             p("2. Nastavte obsluhy a export DFQ", "SectionTitle"),
             p("Seznam obsluh", "SubTitle"),
             p(
-                "V <b>Nastavení → Obsluha</b> přidejte oprávněná jména a seznam "
-                "uložte. Platí společně pro všechny díly. Udržujte jména přesná, "
-                "aby si obsluha mohla vybrat vlastní identitu.",
+                "V <b>Nastavení → Obsluha</b> přidejte oprávněná jména ve formátu "
+                "<b>Příjmení Jméno</b> (např. Novák Jan). Změny se ukládají ihned "
+                "a platí společně pro všechny díly.",
             ),
             p("Pole DFQ a název souboru", "SubTitle"),
             p(
@@ -1056,15 +1080,15 @@ def administrator_pages(language):
                 "Všechny změny uložte. Zápis <code>{i}</code> označuje jednotlivé "
                 "charakteristiky. Nový vlastní číselný typ převezme aktuální "
                 "mapování Drsnosti. Rozměr OK / NOK používá atributivní typ 1, "
-                "K0020=1000 a K0021=0 pro OK nebo 1 pro NOK. Výchozí podskupina "
-                "má velikost 1. Další části otevřete jejich nadpisy; seznam mapování "
-                "je posuvný. U číselných typů K2121=1 označuje běžnou horní mez. "
-                "Nastavení a výstup ověřte v navazujícím systému.",
+                "K0020=1000 a K0021=0 pro OK nebo 1 pro NOK. U jednostranných "
+                "číselných tolerancí PlanCheck automaticky zapisuje K2120/{i}=0 "
+                "nebo K2121/{i}=0 pro prázdnou mez a upozorní na znaky mimo "
+                "Windows-1250. Výstup vždy ověřte v systému Q-DAS / qs-STAT.",
             ),
             table(
                 ["Nastavení", "Kontrola před uvolněním konfigurace"],
                 [
-                    ["Hlavičková pole K", "Číslo a název dílu, výkres/revize a údaje stroje/programu míří do očekávaných polí."],
+                    ["Hlavičková pole K", "Číslo a název dílu, výkres/revize a údaje stroje míří do očekávaných polí."],
                     ["Pole charakteristik", "Číslo/název, jednotka, nominální hodnota, meze a výsledek odpovídají specifikaci."],
                     ["K2009 podle typu", "Každá přiřazená hodnota včetně případné prázdné je pro navazující systém schválena."],
                     ["Šablona názvu", "Název identifikuje správný díl a měření; přípona .dfq se doplní automaticky."],
@@ -1075,8 +1099,8 @@ def administrator_pages(language):
             p("Cílová složka DFQ", "SubTitle"),
             p(
                 "Vyberte cílovou složku. Ve výchozím stavu se DFQ ukládá "
-                "přímo do ní. Chcete-li použít podsložku, zadejte její název "
-                "do pole <b>Vlastní podsložka pro DFQ</b> a klikněte na "
+                "přímo do ní. Chcete-li použít společnou podsložku, zadejte její "
+                "název do pole <b>Vlastní podsložka pro DFQ</b> a klikněte na "
                 "<b>Uložit podsložku</b>. Pro ukládání bez podsložky pole "
                 "vyprázdněte a uložte. PlanCheck ji vytvoří při ukládání, "
                 "pokud chybí. Ověřte oprávnění účtu k zápisu. V desktopové "
@@ -1091,16 +1115,17 @@ def administrator_pages(language):
             ),
         ],
         [
-            p("3. Nastavte PDF a zálohování", "SectionTitle"),
-            p("Nastavení PDF", "SubTitle"),
+            p("3. Nastavte PDF, vzhled a zálohování", "SectionTitle"),
+            p("Nastavení PDF a vzhledu", "SubTitle"),
             p(
                 "V <b>Nastavení → Nastavení PDF</b> zadejte hlavní nadpis "
                 "protokolu, podnadpis, šablonu názvu a cílovou složku. Po "
-                "změně hlavičky ověřte živý náhled. Šablona může použít "
-                "<code>{{partName}}</code>, <code>{{program}}</code>, "
-                "<code>{{operator}}</code>, <code>{{serialNumber}}</code>, "
-                "<code>{{reportNumber}}</code>, <code>{{machineNumber}}</code> "
-                "a <code>{{timestamp}}</code>; přípona .pdf se doplní automaticky.",
+                "změně hlavičky ověřte živý náhled. Šablona podporuje proměnné "
+                "<code>{{partName}}</code>, <code>{{operator}}</code>, "
+                "<code>{{serialNumber}}</code>, <code>{{machineNumber}}</code> "
+                "a <code>{{timestamp}}</code>; přípona .pdf se doplní automaticky. "
+                "V <b>Nastavení → Vzhled</b> zvolte světlý/tmavý režim a jednu z "
+                "<b>5 barevných palet</b> (promítají se i do splash obrazovky a SPC grafu).",
             ),
             table(
                 ["Výstup", "Chování cílové složky"],
@@ -1115,10 +1140,11 @@ def administrator_pages(language):
             p(
                 "Použijte <b>Nastavení → Záloha → Stáhnout zálohu</b> a JSON "
                 "soubor uložte na schválené bezpečné místo. Záloha obsahuje "
-                "údaje dílů, obsluhy, společnou hlavičku DFQ, mapování pro "
-                "jednotlivé typy, nastavení DFQ/PDF a vzhled. Nové zálohy nelze "
-                "importovat do starších verzí aplikace. Neobsahuje "
-                "vytvořené výsledné soubory ani vybrané cílové složky.",
+                "údaje dílů (včetně vzorového DMC), obsluhy, jméno správce, "
+                "společnou hlavičku DFQ, mapování pro jednotlivé typy, nastavení "
+                "DFQ/PDF, motiv a barevnou paletu. Nové zálohy nelze importovat "
+                "do starších verzí. Výsledné soubory, cílové složky a lokální PIN "
+                "nejsou součástí zálohy.",
             ),
             callout(
                 "Import nahrazuje nastavení",
@@ -1207,12 +1233,15 @@ def administrator_pages(language):
                 "původní kopii odstraní. Řiďte se chybovým hlášením a vždy "
                 "uchovávejte samostatné zálohy.",
             ),
-            p("Instalovaná Windows verze a Flatpak", "SubTitle"),
+            p("Windows instalátor, Linux AppImage a Flatpak", "SubTitle"),
             p(
-                "Ve Windows kontrolujte aktualizace v <b>O aplikaci</b> "
-                "a potvrďte stažení i instalaci; při stahování nové verze "
-                "instalátoru se zobrazuje okno s průběhem stahování. Flatpak "
-                "aktualizujte podle postupu svého zdroje balíčku.",
+                "Pro <b>Windows instalátor</b> i <b>Linux AppImage</b> otevřete "
+                "<b>O aplikaci → Zkontrolovat aktualizace</b>, potvrďte stažení "
+                "(zobrazí se průběh) a po stažení aplikaci restartujte. Pro "
+                "<b>Linux Flatpak</b> tlačítko <b>Zkontrolovat aktualizace</b> "
+                "stáhne a ověří SHA-256 balíček <code>.flatpak</code> do "
+                "<b>Dokumenty/PlanCheck/updates</b>; tlačítkem <b>Otevřít "
+                "aktualizaci</b> jej nainstalujete v GNOME Software / Discover.",
             ),
         ],
     ]
@@ -1228,6 +1257,7 @@ def build_pdf(role, language, pages, output, title, subject):
         bottomMargin=46,
         title=title,
         author="PlanCheck",
+        creator=f"PlanCheck {APP_VERSION}",
         subject=subject,
         pageCompression=1,
     )

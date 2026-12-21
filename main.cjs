@@ -64,7 +64,6 @@ const MESSAGES_EN = {
   "Portable aktualizace již probíhá.": "A portable update is already in progress.",
   "Portable aplikaci nelze z této složky aktualizovat.": "The portable application cannot be updated from this folder.",
   "Pomocný proces portable aktualizace se nepodařilo spustit.{0}": "The portable update helper could not start.{0}",
-  "V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.": "In Flatpak, update the application through your software center or with flatpak update.",
   "Je dostupná aktualizace {0}.": "Update {0} is available.",
   "Neplatná verze aktualizace Flatpak.": "Invalid Flatpak update version.",
   "Aktualizace Flatpak zatím není k dispozici. Stáhněte ji ručně ze stránky Releases.": "A Flatpak update package is not yet available. Download it manually from Releases.",
@@ -85,7 +84,10 @@ const MESSAGES_EN = {
   "Neplatný obsah pro vytvoření PDF.": "Invalid content for PDF generation.",
   "Neplatný typ exportovaného souboru.": "Invalid export file type.",
   "Uložit exportovaný soubor": "Save exported file",
-  "Aktualizační služba není připravena. Zkontrolujte aktualizace znovu.": "Update service is not ready. Please check for updates again."
+  "Aktualizační služba není připravena. Zkontrolujte aktualizace znovu.": "Update service is not ready. Please check for updates again.",
+  "Vybraná cílová cesta není složka.": "The selected target path is not a folder.",
+  "Načtení šablony PDF překročilo časový limit.": "Loading the PDF template timed out.",
+  "Generování PDF překročilo časový limit.": "PDF generation timed out."
 };
 
 const MESSAGES_DE = {
@@ -123,7 +125,6 @@ const MESSAGES_DE = {
   "Portable aktualizace již probíhá.": "Ein Portable-Update läuft bereits.",
   "Portable aplikaci nelze z této složky aktualizovat.": "Die Portable-Anwendung kann aus diesem Ordner nicht aktualisiert werden.",
   "Pomocný proces portable aktualizace se nepodařilo spustit.{0}": "Der Hilfsprozess für das Portable-Update konnte nicht gestartet werden.{0}",
-  "V balíčku Flatpak provádějte aktualizace přes správce aplikací nebo příkaz flatpak update.": "Aktualisieren Sie Flatpak über die Softwareverwaltung oder mit flatpak update.",
   "Je dostupná aktualizace {0}.": "Update {0} ist verfügbar.",
   "Neplatná verze aktualizace Flatpak.": "Ungültige Version des Flatpak-Updates.",
   "Aktualizace Flatpak zatím není k dispozici. Stáhněte ji ručně ze stránky Releases.": "Ein Flatpak-Updatepaket ist noch nicht verfügbar. Laden Sie es manuell von der Releases-Seite herunter.",
@@ -144,7 +145,10 @@ const MESSAGES_DE = {
   "Neplatný obsah pro vytvoření PDF.": "Ungültiger Inhalt für die PDF-Erstellung.",
   "Neplatný typ exportovaného souboru.": "Ungültiger Exportdateityp.",
   "Uložit exportovaný soubor": "Exportdatei speichern",
-  "Aktualizační služba není připravena. Zkontrolujte aktualizace znovu.": "Der Update-Dienst ist nicht bereit. Bitte prüfen Sie erneut auf Updates."
+  "Aktualizační služba není připravena. Zkontrolujte aktualizace znovu.": "Der Update-Dienst ist nicht bereit. Bitte prüfen Sie erneut auf Updates.",
+  "Vybraná cílová cesta není složka.": "Der gewählte Zielpfad ist kein Ordner.",
+  "Načtení šablony PDF překročilo časový limit.": "Zeitüberschreitung beim Laden der PDF-Vorlage.",
+  "Generování PDF překročilo časový limit.": "Zeitüberschreitung bei der PDF-Erzeugung."
 };
 
 function L(text, ...args) {
@@ -199,8 +203,10 @@ function loadUiPrefsSync() {
   return uiPrefs;
 }
 
-async function saveUiPrefs(patch) {
-  if (!patch || typeof patch !== "object") return;
+let uiPrefsWriteQueue = Promise.resolve();
+
+function saveUiPrefs(patch) {
+  if (!patch || typeof patch !== "object") return Promise.resolve();
   if (patch.language === "cs" || patch.language === "en" || patch.language === "de") {
     uiPrefs.language = patch.language;
     language = patch.language;
@@ -211,11 +217,22 @@ async function saveUiPrefs(patch) {
   if (typeof patch.palette === "string" && ALLOWED_PALETTES.has(patch.palette)) {
     uiPrefs.palette = patch.palette;
   }
-  try {
-    await fs.writeFile(uiPrefsPath(), JSON.stringify(uiPrefs, null, 2), { encoding: "utf8", mode: 0o600 });
-  } catch {
+  const snapshot = JSON.stringify(uiPrefs, null, 2);
+  uiPrefsWriteQueue = uiPrefsWriteQueue.then(async () => {
+    const targetPath = uiPrefsPath();
+    const dir = path.dirname(targetPath);
+    await fs.mkdir(dir, { recursive: true });
+    const tempPath = path.join(dir, `.ui-prefs-${crypto.randomBytes(6).toString("hex")}.tmp`);
+    try {
+      await fs.writeFile(tempPath, snapshot, { encoding: "utf8", mode: 0o600 });
+      await fs.rename(tempPath, targetPath);
+    } catch {
+      await fs.rm(tempPath, { force: true }).catch(() => {});
+    }
+  }).catch(() => {
     // Uložení UI preferencí pro start není kritické.
-  }
+  });
+  return uiPrefsWriteQueue;
 }
 
 async function readDirectories() {
@@ -363,11 +380,13 @@ async function writeOutputFile(kind, filename, data, requestedSubfolderName = ""
   if (!directoryPath) {
     throw new Error(L("Cílová složka není vybraná. Vyberte ji v nastavení aplikace."));
   }
-  if (kind === "dfq") {
+  if (typeof fs.stat === "function") {
     const stat = await fs.stat(directoryPath);
     if (!stat.isDirectory()) {
-      throw new Error(L("Vybraná cílová cesta DFQ není složka."));
+      throw new Error(L("Vybraná cílová cesta není složka."));
     }
+  }
+  if (kind === "dfq") {
     if (subfolderName) {
       directoryPath = path.join(directoryPath, subfolderName);
       await fs.mkdir(directoryPath, { recursive: true });
@@ -542,13 +561,21 @@ async function extractPortableUpdate(zipPath, extractDirectory) {
     }
     names.add(key);
   }
+  let streamedUncompressed = 0;
   for (const entry of archive.files) {
     const destination = path.join(extractDirectory, ...entry.path.replace(/\/$/, "").split("/"));
     if (entry.type === "Directory") {
       await rawFs.promises.mkdir(destination, { recursive: true });
     } else if (entry.type === "File") {
       await rawFs.promises.mkdir(path.dirname(destination), { recursive: true });
-      await pipeline(entry.stream(), rawFs.createWriteStream(destination, { flags: "wx" }));
+      const entryStream = entry.stream();
+      entryStream.on("data", (chunk) => {
+        streamedUncompressed += chunk.length;
+        if (streamedUncompressed > MAX_UNCOMPRESSED_BYTES) {
+          entryStream.destroy(new Error(L("Balíček aktualizace překračuje maximální povolenou velikost.")));
+        }
+      });
+      await pipeline(entryStream, rawFs.createWriteStream(destination, { flags: "wx" }));
     } else {
       throw new Error(L("Aktualizace obsahuje neplatnou položku ZIP archivu."));
     }
@@ -627,9 +654,10 @@ async function downloadPortableUpdate(latestVersion) {
   }
   portableUpdateInFlight = true;
   const appDirectory = path.dirname(process.resourcesPath);
-  const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
+  let tempDirectory = null;
   let helperStarted = false;
   try {
+    tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "plancheck-update-"));
     const relativeTemp = path.relative(appDirectory, tempDirectory);
     if (path.resolve(appDirectory) === path.parse(appDirectory).root || !relativeTemp ||
         (!relativeTemp.startsWith(`..${path.sep}`) && relativeTemp !== ".." && !path.isAbsolute(relativeTemp))) {
@@ -665,7 +693,7 @@ async function downloadPortableUpdate(latestVersion) {
         });
       }
     });
-    await pipeline(zipResponse, require("node:fs").createWriteStream(zipPath));
+    await pipeline(zipResponse, rawFs.createWriteStream(zipPath));
     sendToMainWindow("updates:progress", { percent: 100, transferred: zipTransferred, total: zipTransferred, bytesPerSecond: 0 });
     if (await hashFile(zipPath) !== checksum) throw new Error(L("Kontrola stažené portable aktualizace selhala."));
 
@@ -739,7 +767,7 @@ async function downloadPortableUpdate(latestVersion) {
     return { status: "started", version: latestVersion };
   } finally {
     portableUpdateInFlight = false;
-    if (!helperStarted) {
+    if (!helperStarted && tempDirectory) {
       await rawFs.promises.rm(tempDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
     }
   }
@@ -781,7 +809,7 @@ async function checkFlatpakUpdates() {
     downloadedFlatpakPath = null;
     sendToMainWindow("updates:available", latestVersion);
     return {
-      status: "checked",
+      status: "flatpak-available",
       version: latestVersion,
       message: L("Je dostupná aktualizace {0}.", latestVersion)
     };
@@ -804,10 +832,10 @@ async function downloadFlatpakUpdate() {
   flatpakUpdateInFlight = true;
   const bundleUrl = flatpakUrl(version);
   const updatesDir = path.join(app.getPath("documents"), "PlanCheck", "updates");
-  await fs.mkdir(updatesDir, { recursive: true });
   const tempPath = path.join(updatesDir, `.plancheck-flatpak-${crypto.randomUUID()}.tmp`);
   const finalPath = path.join(updatesDir, `plancheck-linux-${version}.flatpak`);
   try {
+    await fs.mkdir(updatesDir, { recursive: true });
     const checksum = (await fetchText(`${bundleUrl}.sha256`)).trim();
     if (!/^[a-f0-9]{64}$/.test(checksum)) {
       throw new Error(L("Kontrolní součet aktualizace Flatpak je neplatný."));
@@ -913,7 +941,7 @@ async function checkForUpdates() {
       return {
         status: "portable-available",
         version: latestVersion,
-        message: L("Kontrola aktualizace byla zahájena.")
+        message: L("Je dostupná aktualizace {0}.", latestVersion)
       };
     } catch (error) {
       return { status: "error", message: error.message };
@@ -1003,11 +1031,16 @@ function createWindow() {
 
   let mainRevealed = false;
   let revealTimer = null;
+  let fallbackTimer = null;
   const revealMainWindow = () => {
     if (mainRevealed) {
       return;
     }
     mainRevealed = true;
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
     if (revealTimer) {
       clearTimeout(revealTimer);
       revealTimer = null;
@@ -1030,7 +1063,7 @@ function createWindow() {
     revealTimer = setTimeout(revealMainWindow, remaining);
   };
 
-  const fallbackTimer = setTimeout(revealMainWindow, 5000);
+  fallbackTimer = setTimeout(revealMainWindow, 5000);
   fallbackTimer.unref();
 
   mainWindow.once("ready-to-show", scheduleReveal);
@@ -1248,43 +1281,72 @@ async function saveMeasurementRecord(record) {
   return { file: filename, directory };
 }
 
+const measurementSummaryCache = new Map();
+let cachedMeasurementsDir = "";
+
 async function listMeasurementRecords() {
   const directory = await measurementsDirectory();
+  if (cachedMeasurementsDir !== directory) {
+    measurementSummaryCache.clear();
+    cachedMeasurementsDir = directory;
+  }
   let entries;
   try {
     entries = await fs.readdir(directory, { withFileTypes: true });
   } catch (error) {
     if (error.code === "ENOENT") {
+      measurementSummaryCache.clear();
       return { directory, items: [] };
     }
     throw error;
   }
-  const items = [];
+  const filenames = [];
   for (const entry of entries) {
-    if (!entry.isFile()) {
-      continue;
-    }
+    if (!entry.isFile()) continue;
     const safeName = safeMeasurementFilename(entry.name);
-    if (!safeName) {
-      continue;
+    if (safeName) filenames.push(safeName);
+  }
+  const activeSet = new Set(filenames);
+  for (const cachedKey of measurementSummaryCache.keys()) {
+    if (!activeSet.has(cachedKey)) {
+      measurementSummaryCache.delete(cachedKey);
     }
-    try {
-      const record = JSON.parse(await fs.readFile(path.join(directory, safeName), "utf8"));
-      const results = Array.isArray(record.results) ? record.results : [];
-      items.push({
-        file: safeName,
-        savedAt: typeof record.savedAt === "string" ? record.savedAt : "",
-        partId: typeof record.partId === "string" ? record.partId : "",
-        partName: typeof record.partName === "string" ? record.partName : "",
-        serialNumber: typeof record.serialNumber === "string" ? record.serialNumber : "",
-        operator: typeof record.operator === "string" ? record.operator : "",
-        resultCount: results.length,
-        allOk: results.length > 0
-          ? results.every((result, idx) => result && recordResultOk(record, result, idx))
-          : false
-      });
-    } catch {
-      // Nečitelné záznamy přeskočíme.
+  }
+  const items = [];
+  const CONCURRENCY = 16;
+  for (let offset = 0; offset < filenames.length; offset += CONCURRENCY) {
+    const batch = filenames.slice(offset, offset + CONCURRENCY);
+    const resultsBatch = await Promise.all(batch.map(async (safeName) => {
+      const fullPath = path.join(directory, safeName);
+      try {
+        const stat = await fs.stat(fullPath);
+        const cached = measurementSummaryCache.get(safeName);
+        if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+          return cached.summary;
+        }
+        const record = JSON.parse(await fs.readFile(fullPath, "utf8"));
+        const results = Array.isArray(record.results) ? record.results : [];
+        const summary = {
+          file: safeName,
+          savedAt: typeof record.savedAt === "string" ? record.savedAt : "",
+          partId: typeof record.partId === "string" ? record.partId : "",
+          partName: typeof record.partName === "string" ? record.partName : "",
+          serialNumber: typeof record.serialNumber === "string" ? record.serialNumber : "",
+          operator: typeof record.operator === "string" ? record.operator : "",
+          resultCount: results.length,
+          allOk: results.length > 0
+            ? results.every((result, idx) => result && recordResultOk(record, result, idx))
+            : false
+        };
+        measurementSummaryCache.set(safeName, { mtimeMs: stat.mtimeMs, size: stat.size, summary });
+        return summary;
+      } catch {
+        measurementSummaryCache.delete(safeName);
+        return null;
+      }
+    }));
+    for (const item of resultsBatch) {
+      if (item) items.push(item);
     }
   }
   items.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
@@ -1314,6 +1376,7 @@ async function deleteMeasurementRecord(filename) {
     throw new Error(L("Neplatný název záznamu měření."));
   }
   await fs.rm(path.join(await measurementsDirectory(), safeName), { force: true });
+  measurementSummaryCache.delete(safeName);
   return { ok: true };
 }
 
@@ -1338,11 +1401,9 @@ handleIpc("backup:resetDirectory", () => resetBackupDirectory());
 handleIpc("app:setLanguage", (_event, nextLanguage) => {
   const resolved = nextLanguage === "en" ? "en" : nextLanguage === "de" ? "de" : "cs";
   language = resolved;
-  saveUiPrefs({ language: resolved });
+  return saveUiPrefs({ language: resolved });
 });
-handleIpc("app:setUiPrefs", (_event, prefs) => {
-  saveUiPrefs(prefs);
-});
+handleIpc("app:setUiPrefs", (_event, prefs) => saveUiPrefs(prefs));
 handleIpc("documentation:read", (_event, kind) => readDocumentation(kind));
 const PDF_GUIDES = [
   "PlanCheck-skoleni-obsluhy-CS.pdf",
@@ -1353,7 +1414,7 @@ const PDF_GUIDES = [
 handleIpc("docs:openPdf", async (_event, name) => {
   if (!PDF_GUIDES.includes(name)) throw new Error(L("Neplatná školicí příručka PDF."));
   const source = path.join(__dirname, "docs", name);
-  const cacheDir = path.join(app.getPath("userData"), "docs-cache");
+  const cacheDir = path.join(app.getPath("userData"), "docs-cache", app.getVersion());
   await fs.mkdir(cacheDir, { recursive: true, mode: 0o700 });
   const target = path.join(cacheDir, name);
   const sourceStat = await fs.stat(source);
@@ -1395,8 +1456,25 @@ const EXPORT_KIND_FILTERS = {
 };
 
 let pdfPrintSessionConfigured = false;
+const activePdfRenderUrls = new Set();
+let pdfRenderQueue = Promise.resolve();
 
-async function renderVectorPdfFromHtml(html) {
+function withTimeout(promise, ms, message) {
+  let timer;
+  const timeoutPromise = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+    timer.unref();
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+function renderVectorPdfFromHtml(html) {
+  const run = pdfRenderQueue.then(() => renderVectorPdfFromHtmlInner(html));
+  pdfRenderQueue = run.catch(() => {});
+  return run;
+}
+
+async function renderVectorPdfFromHtmlInner(html) {
   if (typeof html !== "string" || !html.trim() || Buffer.byteLength(html, "utf8") > 10 * 1024 * 1024) {
     throw new Error(L("Neplatný obsah pro vytvoření PDF."));
   }
@@ -1413,10 +1491,11 @@ async function renderVectorPdfFromHtml(html) {
     printSession.webRequest.onBeforeRequest((details, callback) => {
       const url = details.url || "";
       const isData = url.startsWith("data:image/");
-      const isTempHtml = url.startsWith(pathToFileURL(printDir).href);
-      callback({ cancel: !(isData || isTempHtml) });
+      const isAllowedTempHtml = activePdfRenderUrls.has(url);
+      callback({ cancel: !(isData || isAllowedTempHtml) });
     });
   }
+  activePdfRenderUrls.add(allowedFileUrl);
   let printWin = null;
   try {
     await fs.writeFile(tempHtmlPath, html, { encoding: "utf8", mode: 0o600 });
@@ -1438,20 +1517,25 @@ async function renderVectorPdfFromHtml(html) {
     });
     printWin.webContents.on("will-attach-webview", (event) => event.preventDefault());
     printWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    await printWin.loadFile(tempHtmlPath);
-    const pdfBuffer = await printWin.webContents.printToPDF({
+    await withTimeout(printWin.loadFile(tempHtmlPath), 20000, L("Načtení šablony PDF překročilo časový limit."));
+    const pdfBuffer = await withTimeout(printWin.webContents.printToPDF({
       printBackground: true,
       pageSize: "A4",
       preferCSSPageSize: true,
       margins: { top: 0, bottom: 0, left: 0, right: 0 }
-    });
+    }), 30000, L("Generování PDF překročilo časový limit."));
     return new Uint8Array(pdfBuffer);
   } finally {
+    activePdfRenderUrls.delete(allowedFileUrl);
     if (printWin && !printWin.isDestroyed()) {
       printWin.destroy();
     }
     await fs.unlink(tempHtmlPath).catch(() => {});
   }
+}
+
+function isPortalSingleFilePath(targetPath) {
+  return Boolean(process.env && process.env.FLATPAK_ID) || /^\/run\/user\/\d+\/doc\//.test(targetPath);
 }
 
 async function saveExportFile(defaultName, data, kind) {
@@ -1471,8 +1555,9 @@ async function saveExportFile(defaultName, data, kind) {
   if (result.canceled || !result.filePath) {
     return { saved: false };
   }
+  const portalPath = isPortalSingleFilePath(result.filePath);
   let targetPath = result.filePath;
-  if (!targetPath.toLowerCase().endsWith(spec.ext)) {
+  if (!portalPath && !path.extname(targetPath)) {
     targetPath = `${targetPath}${spec.ext}`;
   }
   let buffer;
@@ -1485,13 +1570,18 @@ async function saveExportFile(defaultName, data, kind) {
   } else {
     throw new Error(L("Obsah souboru má neplatný formát."));
   }
-  const tempPath = `${targetPath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
-  try {
-    await fs.writeFile(tempPath, buffer);
-    await fs.rename(tempPath, targetPath);
-  } catch (error) {
-    await fs.rm(tempPath, { force: true }).catch(() => {});
-    throw error;
+  if (portalPath) {
+    // xdg-document-portal uděluje oprávnění jen k jednomu souboru a sám zajišťuje atomickou výměnu.
+    await fs.writeFile(targetPath, buffer);
+  } else {
+    const tempPath = `${targetPath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+    try {
+      await fs.writeFile(tempPath, buffer);
+      await fs.rename(tempPath, targetPath);
+    } catch (error) {
+      await fs.rm(tempPath, { force: true }).catch(() => {});
+      throw error;
+    }
   }
   return { saved: true, path: targetPath, name: path.basename(targetPath) };
 }
@@ -1522,6 +1612,7 @@ if (!hasSingleInstanceLock) {
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
+    fs.rm(path.join(app.getPath("userData"), "pdf-render-tmp"), { recursive: true, force: true }).catch(() => {});
     createWindow();
     const cleanupArgument = process.argv.find((argument) => argument.startsWith("--portable-update-cleanup="));
     if (cleanupArgument) {

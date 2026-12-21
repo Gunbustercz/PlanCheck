@@ -208,7 +208,7 @@
         ? PlanCheckCore.formatDfqDecimalCore(value)
         : (() => {
             const text = String(value ?? "").trim();
-            if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(text)) return null;
+            if (!/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)) return null;
             const number = Number(text.replace(",", "."));
             if (!Number.isFinite(number) || Math.abs(number) >= 1e15) return null;
             const fixed = number.toFixed(3);

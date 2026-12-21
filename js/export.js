@@ -45,6 +45,8 @@
         if (!Object.hasOwn(dfqTypeSettings, row.characteristicType)) {
           throw new Error(t("Chybí nastavení DFQ pro typ „{0}“.", row.characteristicType));
         }
+        const hasLowerLimit = String(row.lowerLimit ?? "").trim() !== "";
+        const hasUpperLimit = String(row.upperLimit ?? "").trim() !== "";
         const values = {
           ...headerValues,
           timestamp,
@@ -59,6 +61,8 @@
           characteristicTolerance: row.tolerance,
           characteristicLowerLimit: row.lowerLimit ?? "",
           characteristicUpperLimit: row.upperLimit ?? "",
+          characteristicLowerLimitType: hasLowerLimit ? "1" : "0",
+          characteristicUpperLimitType: hasUpperLimit ? "1" : "0",
           characteristicLowerDeviation: safeDeviation(row.lowerLimit, row.nominalValue),
           characteristicUpperDeviation: safeDeviation(row.upperLimit, row.nominalValue),
           characteristicNominal: row.nominalValue ?? "",
@@ -73,7 +77,17 @@
           fields.sort((a, b) => ["K0020", "K0021"].indexOf(a.code.split("/")[0]) - ["K0020", "K0021"].indexOf(b.code.split("/")[0]));
         }
         return fields
-          .map((setting) => renderSetting(setting, values));
+          .map((setting) => {
+            if (group === "characteristic" && row.characteristicType !== BINARY_CHARACTERISTIC_TYPE && setting.value.trim() === "1") {
+              if (setting.code === "K2120/{i}" && !hasLowerLimit) {
+                return renderSetting({ ...setting, value: "0" }, values);
+              }
+              if (setting.code === "K2121/{i}" && !hasUpperLimit) {
+                return renderSetting({ ...setting, value: "0" }, values);
+              }
+            }
+            return renderSetting(setting, values);
+          });
       };
       const characteristicRecords = rows.flatMap((row) => renderRowSettings(row, "characteristic"));
       const resultRecords = [
@@ -126,6 +140,23 @@
         }
       }
       return new Uint8Array(bytes);
+    }
+
+    function findUnsupportedWindows1250Chars(values) {
+      encodeWindows1250("");
+      const byteByCodePoint = encodeWindows1250._byteByCodePoint;
+      const unsupported = [];
+      const seen = new Set();
+      for (const raw of values) {
+        for (const character of String(raw ?? "").normalize("NFC")) {
+          const code = character.codePointAt(0);
+          if (code > 0x7F && !byteByCodePoint.has(code) && !seen.has(character)) {
+            seen.add(character);
+            unsupported.push(character);
+          }
+        }
+      }
+      return unsupported;
     }
 
     function renderPlaceholderReference() {

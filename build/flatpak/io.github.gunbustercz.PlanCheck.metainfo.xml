@@ -110,6 +110,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.0.1" date="2026-12-21">
+      <description>
+        <p>Stability and metrology fixes: Q-DAS K2120/K2121 limit-type auto-handling for one-sided tolerances, Flatpak document-portal direct saves, Flatpak update status fix, serialized vector PDF rendering with timeouts, cached measurement history summaries, touch keypad focus fixes, ReDoS-safe Master DMC wildcard matching, SPC zero-variance and degenerate-limit edge cases, Windows-1250 character warnings, updated training PDF guides, and stricter CI/AppStream verification.</p>
+        <p xml:lang="cs">Opravy stability a metrologie: automatické K2120/K2121 pro jednostranné tolerance v Q-DAS DFQ, přímý zápis exportů v sandboxu Flatpak, oprava stavu aktualizací Flatpaku, serializované generování vektorových PDF s časovým limitem, cachování historie měření, oprava dotykové klávesnice, bezpečné porovnávání vzorových DMC kódů, okrajové případy SPC, varování na znaky mimo Windows-1250, aktualizované školicí PDF příručky a přísnější kontroly v CI.</p>
+        <p xml:lang="de">Stabilitäts- und Messtechnik-Korrekturen: automatische Q-DAS-K2120/K2121-Grenzwerttypen für einseitige Toleranzen, direktes Speichern über das Flatpak-Dokumentportal, korrigierter Flatpak-Updatestatus, serialisierte PDF-Erzeugung mit Zeitlimit, zwischengespeicherte Verlaufsübersichten, verbesserter Touch-Ziffernblock, sichere Master-DMC-Musterprüfung, SPC-Randfälle, Windows-1250-Zeichenwarnung, aktualisierte Schulungs-PDFs und strengere CI/AppStream-Prüfungen.</p>
+      </description>
+    </release>
     <release version="3.0.0" date="2026-12-20">
       <description>
         <p>Major 3.0.0 release: true one-sided tolerances, characteristic reordering, part duplication, live measurement progress indicator, NOK and duplicate serial-number save confirmations, History date-range filters and DFQ re-export, selectable SPC sample window (25/50/100/200/all) with zero-variance handling and palette-synced trend chart, overall OK/NOK verdict badge and nominal/quantity columns in PDF reports, localized CSV decimals and OK/NOK attribute export, theme/palette/language-synced startup splash screen, WCAG AA dark-mode contrast and compact touch-mode header, and hardened Electron IPC and PDF rendering.</p>

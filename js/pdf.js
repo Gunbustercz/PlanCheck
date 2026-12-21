@@ -37,7 +37,7 @@
         .replace(/'/g, "&#39;");
     }
 
-    function resolveSpcCapabilityStatus(metrics, targetCpk, okCount, totalCount) {
+    function resolveSpcCapabilityStatus(metrics, targetCpk, okCount, totalCount, limits = null) {
       const fmtCap = (val) => {
         if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
         const rounded = Number(Number(val).toFixed(2));
@@ -45,14 +45,29 @@
       };
       const capTone = (val) => (val === null || val === undefined ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
       if (metrics && metrics.n >= 2 && metrics.stdDev === 0) {
+        const hasLower = Number.isFinite(limits?.lower);
+        const hasUpper = Number.isFinite(limits?.upper);
+        const twoSided = hasLower && hasUpper && limits.upper > limits.lower;
         const allPass = totalCount > 0 && okCount === totalCount;
+        const onBoundary = Number.isFinite(metrics.average) &&
+          ((hasLower && metrics.average <= limits.lower) || (hasUpper && metrics.average >= limits.upper));
+        if (!allPass || onBoundary) {
+          return {
+            label: allPass ? t("Bez rozptylu") : t("Nezpůsobilý"),
+            tone: "nok",
+            cpkDisplay: "0",
+            cpDisplay: twoSided ? "∞" : "—",
+            cpkTone: "nok",
+            cpTone: twoSided ? "ok" : ""
+          };
+        }
         return {
-          label: allPass ? t("Bez rozptylu") : t("Nezpůsobilý"),
-          tone: allPass ? "ok" : "nok",
-          cpkDisplay: allPass ? "∞" : "0",
-          cpDisplay: allPass ? "∞" : "—",
-          cpkTone: allPass ? "ok" : "nok",
-          cpTone: allPass ? "ok" : ""
+          label: t("Bez rozptylu"),
+          tone: "ok",
+          cpkDisplay: "∞",
+          cpDisplay: twoSided ? "∞" : "—",
+          cpkTone: "ok",
+          cpTone: twoSided ? "ok" : ""
         };
       }
       if (!metrics || metrics.cpk === null || metrics.cpk === undefined) {
@@ -250,7 +265,7 @@
       const pct = points.length > 0 ? Math.round((okCount / points.length) * 100) : 0;
       const capState = binary
         ? { label: points.length ? `${pct} % OK` : "—", tone: nokCount === 0 && points.length > 0 ? "ok" : (nokCount > 0 ? "nok" : "") }
-        : resolveSpcCapabilityStatus(safeMetrics, targetCpk, okCount, points.length);
+        : resolveSpcCapabilityStatus(safeMetrics, targetCpk, okCount, points.length, limits);
 
       const limitSummary = binary
         ? "OK / NOK"

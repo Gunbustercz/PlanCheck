@@ -227,7 +227,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "3.0.0";
+    const APP_VERSION = "3.0.1";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
@@ -610,6 +610,16 @@
       keypadDecimalBtn.setAttribute("aria-label", t("Desetinná tečka"));
     }
 
+    let pressingKeypad = false;
+    touchKeypad.addEventListener("pointerdown", () => {
+      pressingKeypad = true;
+    });
+    window.addEventListener("pointerup", () => {
+      pressingKeypad = false;
+    });
+    window.addEventListener("pointercancel", () => {
+      pressingKeypad = false;
+    });
     touchKeypad.addEventListener("mousedown", (event) => {
       // Klepnutí do okraje klávesnice nesmí vzít fokus aktivnímu vstupu.
       event.preventDefault();
@@ -638,6 +648,7 @@
     measurements.addEventListener("focusout", (event) => {
       if (event.target === keypadTargetInput) {
         setTimeout(() => {
+          if (pressingKeypad) return;
           if (document.activeElement !== keypadTargetInput && !touchKeypad.contains(document.activeElement)) {
             keypadTargetInput = null;
             updateKeypadVisibility();
@@ -648,7 +659,11 @@
 
     document.addEventListener("click", (event) => {
       if (touchKeypad.hidden) return;
-      if (!touchKeypad.contains(event.target) && !event.target.matches('#measurements [name^="value-"]')) {
+      if (
+        !touchKeypad.contains(event.target) &&
+        !event.target.matches('#measurements [name^="value-"]') &&
+        !event.target.closest('#measurements label[for^="value-"]')
+      ) {
         keypadTargetInput = null;
         updateKeypadVisibility();
       }
@@ -1053,9 +1068,9 @@
           confirmInput?.focus();
           throw new Error(t("Nový PIN a potvrzení se neshodují."));
         }
-        const savedName = saveAdminAndRegisterOperator(rawName);
         const salt = PlanCheckCore.generatePinSaltHex();
         const hash = await PlanCheckCore.hashPinWithSalt(pin, salt);
+        const savedName = saveAdminAndRegisterOperator(rawName);
         localStorage.setItem(SETTINGS_PIN_STORAGE_KEY, JSON.stringify({ version: 1, salt, hash }));
         localStorage.setItem(SETUP_COMPLETED_STORAGE_KEY, "1");
         settingsUnlocked = true;

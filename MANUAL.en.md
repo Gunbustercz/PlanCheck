@@ -1,6 +1,6 @@
 # User Guide – PlanCheck
 
-Version 3.0.0
+Version 3.0.1
 
 ## 1. What the application is for
 
@@ -29,7 +29,7 @@ A fresh installation starts without pre-filled parts or operators. On first laun
 Configure destination folders under **Settings → DFQ settings** and **Settings → PDF settings**:
 
 1. In **DFQ settings**, click **Select or change DFQ folder** and confirm the target folder.
-2. Optionally specify a **Custom DFQ subfolder** (global or per-part in Header). Enter a single folder name, not a full path; leave blank to save directly into the target folder.
+2. Optionally specify a **Custom DFQ subfolder** in **DFQ settings** to store DFQ files inside a shared subfolder. Enter a single folder name, not a full path; leave blank to save directly into the target folder.
 3. In **PDF settings**, select the folder for PDF reports independently.
 
 If no target folder is selected, the app prompts to save/download the file normally. Target folder selections are stored locally and are not included in JSON backups.
@@ -46,7 +46,7 @@ Settings are organized into two tab groups:
 Section overview:
 
 - **Parts:** click **Create new part** for a clean empty part, or **Duplicate** on any existing part to clone its header and characteristics for a new variant.
-- **Header:** product and machine metadata exported to DFQ and PDF, optional **Master DMC sample** for scanner recognition, and optional per-part DFQ subfolder. **First issue date** and **Change date** are set and updated automatically when the part is created or modified.
+- **Header:** product and machine metadata exported to DFQ and PDF, and an optional **Master DMC sample** for scanner recognition. **First issue date** and **Change date** are set and updated automatically when the part is created or modified.
 - **Characteristics:** number, name, measured quantity, type, class, unit, **lower and upper tolerance limits**, optional nominal value, and **target Cpk** (`1`, `1.33`, `1.67`; default `1.33`). For **one-sided tolerances** (e.g., roughness `Ra ≤ 1.6 µm` or minimum wall thickness `≥ 10 mm`), leave either the lower or upper limit blank. Reorder characteristics with **↑** / **↓**. **Dimension OK / NOK** requires direct OK/NOK selection.
 - **Operator:** shared operator list using `Surname First Name` format (e.g. `Smith John`). Changes save immediately.
 - **DFQ settings:** shared header and per-type K-field mappings, `K2009` values, filename template, and output folder. For **Dimension OK / NOK**, exports `K0020/{i} 1000` and error count in `K0021/{i}` (**0 for OK**, **1 for NOK**) with default subgroup `K8500=1`, `K8501=1`, `K8503=2`, `K2011=100`. Use the arrow buttons to reorder K fields and click **Save DFQ settings and file name**.

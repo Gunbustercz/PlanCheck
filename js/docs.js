@@ -399,7 +399,8 @@
           generateDfq,
           generatePdf,
           theme: document.body.dataset.theme === "dark" ? "dark" : "light",
-          palette: document.body.dataset.palette || "teal"
+          palette: document.body.dataset.palette || "teal",
+          adminName: typeof getAdminName === "function" ? getAdminName() : ""
         };
         const content = JSON.stringify(backup, null, 2);
         const now = new Date();
@@ -588,7 +589,7 @@
           renderOperatorList();
           renderPartOptions();
           renderPartHeaderFields();
-          renderCharacteristics();
+          renderCharacteristics(true);
           renderMeasurements();
           renderSettings();
           backupStatus.textContent = replacing
@@ -639,11 +640,15 @@
         if (backup.palette) {
           applyPalette(backup.palette);
         }
+        if (backup.adminName !== undefined) {
+          const adminNameInput = document.querySelector("#admin-name-input");
+          if (adminNameInput) adminNameInput.value = backup.adminName;
+        }
         editedPartId = selectedPartId;
         renderOperatorList();
         renderPartOptions();
         renderPartHeaderFields();
-        renderCharacteristics();
+        renderCharacteristics(true);
         renderMeasurements();
         renderSettings();
         backupStatus.textContent = t("Záloha {0} dílů, {1} obsluh a nastavení DFQ/PDF byla importována.", parts.length, operators.length);
@@ -671,14 +676,17 @@
         });
         const switchedPart = Boolean(parsed.matchedPartId && parsed.matchedPartId !== selectedPartId);
         if (switchedPart) {
+          const previousDraftSerial = readMeasurementDrafts()[selectedPartId]?.serialNumber ?? "";
+          serialInput.value = previousDraftSerial;
           saveMeasurementDraft(selectedPartId);
           selectedPartId = parsed.matchedPartId;
           editedPartId = selectedPartId;
           persistParts();
           renderPartOptions();
           renderPartHeaderFields();
-          renderCharacteristics();
+          renderCharacteristics(true);
           renderMeasurements();
+          serialInput.value = rawValue;
         }
         if (parsed.partMatchedOnly) {
           serialInput.value = "";
@@ -745,6 +753,8 @@
       const dfqSubfolderNameForOutput = dfqSubfolderName;
       let dfqSaved = false;
       let pdfSaved = false;
+      isSubmittingMeasurement = true;
+      if (submitBtn) submitBtn.disabled = true;
       try {
         const part = currentPart();
         if (!part) {
@@ -769,8 +779,6 @@
             return;
           }
         }
-        isSubmittingMeasurement = true;
-        if (submitBtn) submitBtn.disabled = true;
         const createdAt = new Date();
         const resultMessages = [];
         if (generateDfq) {
@@ -833,7 +841,9 @@
               lowerLimit: characteristic.lowerLimit,
               upperLimit: characteristic.upperLimit,
               nominalValue: characteristic.nominalValue,
-              cpkTarget: normalizeCpkTarget(characteristic.cpkTarget)
+              cpkTarget: characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE
+                ? ""
+                : normalizeCpkTarget(characteristic.cpkTarget)
             })),
             results: rows.map((row) => ({
               index: row.index,

@@ -405,32 +405,6 @@
       button.addEventListener("click", () => showSettingsTab(button.dataset.settingsTab));
     });
 
-    document.querySelector("#save-parts")?.addEventListener("click", () => {
-      try {
-        persistParts();
-        partsStatus.textContent = t("Seznam dílů byl uložen.");
-        partsStatus.className = "hint success";
-        showSettingsSaveToast(t("Seznam dílů byl uložen."));
-      } catch (error) {
-        partsStatus.textContent = t("Díly se nepodařilo uložit: {0}", error.message);
-        partsStatus.className = "hint error";
-        showSettingsSaveToast(t("Díly se nepodařilo uložit."), true);
-      }
-    });
-
-    document.querySelector("#save-operators")?.addEventListener("click", () => {
-      try {
-        persistOperators();
-        operatorsStatus.textContent = t("Seznam obsluh byl uložen.");
-        operatorsStatus.className = "hint success";
-        showSettingsSaveToast(t("Seznam obsluh byl uložen."));
-      } catch (error) {
-        operatorsStatus.textContent = t("Seznam obsluh se nepodařilo uložit: {0}", error.message);
-        operatorsStatus.className = "hint error";
-        showSettingsSaveToast(t("Seznam obsluh se nepodařilo uložit."), true);
-      }
-    });
-
     document.querySelector("#add-operator").addEventListener("click", () => {
       operatorsStatus.className = "hint";
       try {
@@ -634,6 +608,7 @@
         renderPartHeaderFields();
         renderCharacteristics(true);
         renderMeasurements();
+        form.elements.serialNumber.value = "";
         partsStatus.textContent = t("Nový díl byl založen. Doplňte jeho hlavičku a zkontrolujte charakteristiky.");
         partsStatus.className = "hint success";
         showSettingsTab("header");
@@ -673,13 +648,26 @@
         renderPartOptions();
         renderPartHeaderFields();
         if (selectedPartId === part.id) {
+          saveMeasurementDraft(selectedPartId);
           renderMeasurements();
+          restoreMeasurementDraft(selectedPartId);
         }
-        partsStatus.textContent = t("Hlavička dílu byla uložena.");
-        partsStatus.className = "hint success";
-        feedback.textContent = t("Uloženo");
-        feedback.className = "save-feedback success";
-        showSettingsSaveToast(t("Hlavička dílu byla uložená."));
+        const unsupported = generateDfq && typeof findUnsupportedWindows1250Chars === "function"
+          ? findUnsupportedWindows1250Chars(Object.values(header))
+          : [];
+        if (unsupported.length > 0) {
+          partsStatus.textContent = t("Hlavička dílu byla uložena. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).", unsupported.join(" "));
+          partsStatus.className = "hint error";
+          feedback.textContent = t("Uloženo");
+          feedback.className = "save-feedback success";
+          showSettingsSaveToast(t("Hlavička uložena (znaky mimo Windows-1250: {0}).", unsupported.join(" ")), true);
+        } else {
+          partsStatus.textContent = t("Hlavička dílu byla uložena.");
+          partsStatus.className = "hint success";
+          feedback.textContent = t("Uloženo");
+          feedback.className = "save-feedback success";
+          showSettingsSaveToast(t("Hlavička dílu byla uložená."));
+        }
       } catch (error) {
         partsStatus.textContent = error.message;
         partsStatus.className = "hint error";
@@ -753,11 +741,22 @@
         } else {
           updateMeasurementAvailability();
         }
-        characteristicsStatus.textContent = t("Charakteristiky byly uloženy.");
-        characteristicsStatus.className = "hint success";
-        feedback.textContent = t("Uloženo");
-        feedback.className = "save-feedback success";
-        showSettingsSaveToast(t("Charakteristiky byly uložené."));
+        const unsupported = generateDfq && typeof findUnsupportedWindows1250Chars === "function"
+          ? findUnsupportedWindows1250Chars(next.flatMap((c) => [c.number, c.name, c.measuredQuantity, c.characteristicType, c.class, c.unit]))
+          : [];
+        if (unsupported.length > 0) {
+          characteristicsStatus.textContent = t("Charakteristiky byly uloženy. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).", unsupported.join(" "));
+          characteristicsStatus.className = "hint error";
+          feedback.textContent = t("Uloženo");
+          feedback.className = "save-feedback success";
+          showSettingsSaveToast(t("Charakteristiky uloženy (znaky mimo Windows-1250: {0}).", unsupported.join(" ")), true);
+        } else {
+          characteristicsStatus.textContent = t("Charakteristiky byly uloženy.");
+          characteristicsStatus.className = "hint success";
+          feedback.textContent = t("Uloženo");
+          feedback.className = "save-feedback success";
+          showSettingsSaveToast(t("Charakteristiky byly uložené."));
+        }
       } catch (error) {
         characteristicsStatus.textContent = error.message;
         characteristicsStatus.className = "hint error";

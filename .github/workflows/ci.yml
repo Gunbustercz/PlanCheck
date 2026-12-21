@@ -23,3 +23,9 @@ jobs:
       - name: Run Electron E2E test (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:e2e
+      - name: Validate Flatpak AppStream metainfo (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends appstream
+          appstreamcli validate --no-net build/flatpak/io.github.gunbustercz.PlanCheck.metainfo.xml

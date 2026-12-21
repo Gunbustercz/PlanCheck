@@ -242,6 +242,11 @@
       </div>
     </section>
 
+    <div id="settings-save-toast" class="settings-save-toast" role="status" aria-live="polite">
+      <span id="settings-save-toast-message"></span>
+      <button id="settings-save-toast-undo" type="button" hidden>Vrátit zpět</button>
+    </div>
+
     <section id="settings-page" hidden>
       <div class="settings-top-bar">
         <div class="settings-top-left">
@@ -257,10 +262,6 @@
           </div>
           <button id="lock-settings" class="secondary" type="button" hidden>Zamknout nastavení</button>
         </div>
-      </div>
-      <div id="settings-save-toast" class="settings-save-toast" role="status" aria-live="polite">
-        <span id="settings-save-toast-message"></span>
-        <button id="settings-save-toast-undo" type="button" hidden>Vrátit zpět</button>
       </div>
       <p class="settings-note">Díly, hlavičky, charakteristiky, seznam obsluh a nastavení DFQ se ukládají lokálně. Pravidelně je zálohujte v záložce Záloha.</p>
       <div class="settings-layout">

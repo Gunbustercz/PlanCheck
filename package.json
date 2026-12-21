@@ -1,6 +1,6 @@
 {
   "name": "plancheck",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "PlanCheck - kontrola měřených hodnot a tvorba výstupních protokolů",
   "author": "Gunbustercz",
   "main": "main.cjs",
@@ -17,6 +17,7 @@
     "portable": "node scripts/package-portable.cjs"
   },
   "devDependencies": {
+    "@malept/flatpak-bundler": "^0.4.0",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
   },

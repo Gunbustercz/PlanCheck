@@ -339,6 +339,7 @@
         renderPartHeaderFields();
         renderCharacteristics(true);
         renderMeasurements();
+        form.elements.serialNumber.value = "";
         partsStatus.textContent = t("Díl „{0}“ byl duplikován jako „{1}“.", source.name, cleanName);
         partsStatus.className = "hint success";
         showSettingsSaveToast(t("Díl byl duplikován."));
@@ -387,10 +388,17 @@
       }
       try {
         persistParts();
+        if (typeof clearMeasurementDraft === "function") {
+          clearMeasurementDraft(partId);
+        }
         renderPartOptions();
         renderPartHeaderFields();
         renderCharacteristics(true);
         renderMeasurements();
+        form.elements.serialNumber.value = "";
+        if (selectedPartId && typeof restoreMeasurementDraft === "function") {
+          restoreMeasurementDraft(selectedPartId);
+        }
         if (parts.length === 0) {
           showSettingsTab("parts");
         }
@@ -408,6 +416,7 @@
           renderPartHeaderFields();
           renderCharacteristics(true);
           renderMeasurements();
+          form.elements.serialNumber.value = "";
           partsStatus.textContent = t("Smazání dílu „{0}“ bylo vráceno zpět.", deletedSnapshot.name);
           partsStatus.className = "hint success";
         });
@@ -480,6 +489,7 @@
 
         if (binary) {
           valueInput.className = "sr-only-select";
+          valueInput.tabIndex = -1;
           for (const [value, label] of [["", t("Vyberte výsledek")], ["0", "OK"], ["1", "NOK"]]) {
             const option = document.createElement("option");
             option.value = value;

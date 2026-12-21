@@ -29,6 +29,13 @@ jobs:
           fi
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - name: Run Electron E2E test
+        run: xvfb-run -a npm run test:e2e
+      - name: Validate Flatpak AppStream metainfo
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends appstream
+          appstreamcli validate --no-net build/flatpak/io.github.gunbustercz.PlanCheck.metainfo.xml
 
   build-windows:
     needs: verify

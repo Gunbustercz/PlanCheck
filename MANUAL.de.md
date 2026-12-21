@@ -1,6 +1,6 @@
 # Benutzerhandbuch – PlanCheck
 
-Version 3.0.0
+Version 3.0.1
 
 ## 1. Zweck der Anwendung
 
@@ -29,7 +29,7 @@ Mit **Formular leeren** löschen Sie Seriennummer und Messwerte; gewähltes Teil
 Legen Sie unter **Einstellungen → DFQ-Einstellungen** und **PDF-Einstellungen** die Zielordner fest:
 
 1. Wählen Sie unter **DFQ-Einstellungen** den Zielordner über **DFQ-Ordner auswählen oder ändern**.
-2. Optional können Sie einen **Eigenen Unterordner für DFQ** (global oder pro Teil in den Kopfdaten) angeben; ein leeres Feld speichert direkt im Zielordner.
+2. Optional können Sie unter **DFQ-Einstellungen** einen gemeinsamen **Eigenen Unterordner für DFQ** angeben; ein leeres Feld speichert direkt im Zielordner.
 3. Wählen Sie unter **PDF-Einstellungen** den Zielordner für PDF-Protokolle separat aus.
 
 Die Erzeugung von DFQ- und PDF-Dateien lässt sich jeweils separat über die zugehörigen Schalter aktivieren oder deaktivieren.
@@ -44,7 +44,7 @@ Die Einstellungen sind in zwei Gruppen gegliedert:
 Überblick:
 
 - **Teile:** Über **Neues Teil anlegen** erstellen Sie ein leeres Teil; über **Duplizieren** kopieren Sie ein bestehendes Teil inkl. Kopfdaten und Merkmalen für eine neue Variante.
-- **Kopfdaten:** Produkt- und Maschinendaten für DFQ und PDF, optionaler **Referenz-DMC-Code** für den Scanner-Modus sowie optionaler teilespezifischer DFQ-Unterordner. **Erstausgabedatum** und **Änderungsdatum** werden beim Anlegen bzw. Ändern automatisch gepflegt.
+- **Kopfdaten:** Produkt- und Maschinendaten für DFQ und PDF sowie optionaler **Referenz-DMC-Code** für den Scanner-Modus. **Erstausgabedatum** und **Änderungsdatum** werden beim Anlegen bzw. Ändern automatisch gepflegt.
 - **Merkmale:** Nummer, Bezeichnung, Messgröße, Typ, Klasse, Einheit, **untere und obere Toleranzgrenze**, optionaler Nennwert und **Ziel-Cpk** (`1`, `1,33`, `1,67`; Standard `1,33`). Bei **einseitigen Toleranzen** (z. B. Rauheit `Ra ≤ 1,6 µm` oder Mindestmaß `≥ 10 mm`) kann eine der beiden Grenzen leer bleiben. Die Reihenfolge lässt sich per **↑** / **↓** anpassen.
 - **Bediener:** Gemeinsame Bedienerliste im Format `Nachname Vorname` (z. B. `Mustermann Max`). Änderungen werden sofort gespeichert.
 - **DFQ-Einstellungen:** Gemeinsame Kopfdaten, typspezifische K-Feld-Zuordnungen, `K2009`-Werte, Dateinamensvorlage, Zielordner und Unterordner.

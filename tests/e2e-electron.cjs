@@ -279,7 +279,13 @@ app.on("browser-window-created", (_event, win) => {
 
           // Verify History -> List PDF preview opens measurement protocol preview
           document.getElementById("show-pdf-preview").click();
-          await new Promise((r) => setTimeout(r, 450));
+          for (let attempt = 0; attempt < 15; attempt += 1) {
+            await new Promise((r) => setTimeout(r, 100));
+            if (document.getElementById("main-pdf-preview-status").classList.contains("success") ||
+                document.getElementById("main-pdf-preview-status").classList.contains("error")) {
+              break;
+            }
+          }
           const historyListPdfPreviewOk = !document.getElementById("pdf-preview-modal").hidden &&
             document.getElementById("main-pdf-preview-status").classList.contains("success");
           document.getElementById("close-pdf-preview").click();
@@ -334,8 +340,9 @@ app.on("browser-window-created", (_event, win) => {
           const drafts = JSON.parse(localStorage.getItem("plancheck-measurement-drafts") || "{}");
           const draftSaved = drafts["part-e2e-2"]?.serialNumber === "SN-SCAN-77";
 
-          // Verify Settings hides PDF preview button + Duplicate part & Characteristic reorder buttons + Appearance palette picker
+          // Verify Settings hides PDF preview button + Duplicate part & Characteristic reorder buttons + Appearance palette picker + toast outside hidden settings
           document.getElementById("show-settings").click();
+          const toastOutsideSettings = !document.getElementById("settings-page").contains(document.getElementById("settings-save-toast"));
           const previewHiddenOnSettings = document.getElementById("show-pdf-preview").hidden === true;
           const hasDuplicatePartBtn = [...document.querySelectorAll("#part-list .part-row-actions button")].some((b) => (b.textContent || "").includes("Duplicate"));
           document.querySelector('[data-settings-tab="characteristics"]').click();
@@ -386,6 +393,10 @@ app.on("browser-window-created", (_event, win) => {
           await new Promise((r) => setTimeout(r, 100));
           const aboutClosed = document.getElementById("about-modal").hidden;
 
+          // Enable real DFQ & PDF output for load 3 (target dirs are seeded in userdata/directories.json)
+          localStorage.setItem("schlote-generate-dfq", "true");
+          localStorage.setItem("schlote-generate-pdf", "true");
+
           setTimeout(() => {
             document.getElementById("toggle-language").click();
             document.querySelector('#language-menu [data-lang="de"]')?.click();
@@ -399,7 +410,7 @@ app.on("browser-window-created", (_event, win) => {
             hasSpcCpCpk, spcPreviewRendered, spcPdfStatusOk, spcPngStatusOk,
             previewVisibleOnMeasurement, scannerOn, switchedPart, parsedSerial,
             oneSidedPillOk, progressBadgeOk,
-            draftSaved, previewHiddenOnSettings, hasDuplicatePartBtn, hasReorderBtns, paletteApplied,
+            draftSaved, toastOutsideSettings, previewHiddenOnSettings, hasDuplicatePartBtn, hasReorderBtns, paletteApplied,
             removedReportAndProgram, datesReadOnly, autoDatesUpdated,
             dmcSampleSaved, dmcAutoSwitched, dmcKeptSerial, dmcManualOverrideKeptSerial,
             aboutOpened, githubLinkOk, aboutClosed
@@ -408,6 +419,16 @@ app.on("browser-window-created", (_event, win) => {
         for (const [k, v] of Object.entries(result2)) {
           assert.equal(v, true, `E2E krok 2 selhal na: ${k}`);
         }
+        // Seed real target DFQ & PDF output directories for step 3 end-to-end export verification
+        const tempDfqDir = path.join(tempBase, "out-dfq");
+        const tempPdfDir = path.join(tempBase, "out-pdf");
+        fs.mkdirSync(tempDfqDir, { recursive: true });
+        fs.mkdirSync(tempPdfDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(tempUserData, "directories.json"),
+          JSON.stringify({ dfq: tempDfqDir, pdf: tempPdfDir }),
+          "utf8"
+        );
       } else if (loadCount === 3) {
         const result3 = await win.webContents.executeJavaScript(`(async () => {
           const langIsDe = document.documentElement.lang === "de";
@@ -417,10 +438,47 @@ app.on("browser-window-created", (_event, win) => {
           const currentLangBadgeIsDe = (document.querySelector("#toggle-language .lang-code-label")?.textContent || "").trim() === "DE";
           const manualDe = await window.electronAPI.readDocumentation("manual");
           const manualDeLoaded = manualDe.includes("Benutzerhandbuch");
-          return { langIsDe, palettePersisted, measureBtnDe, settingsBtnDe, currentLangBadgeIsDe, manualDeLoaded };
+
+          // Perform a REAL measurement form submission on part-e2e-2 (one-sided roughness <= 1.6) generating both DFQ and vector PDF
+          document.getElementById("show-measurement").click();
+          await new Promise((r) => setTimeout(r, 150));
+          const partSel = document.getElementById("part-select");
+          partSel.value = "part-e2e-2";
+          partSel.dispatchEvent(new Event("change", { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 100));
+          const opSel = document.getElementById("operator");
+          opSel.value = "Správce E2E";
+          opSel.dispatchEvent(new Event("change", { bubbles: true }));
+          const snInput = document.getElementById("serial-number");
+          snInput.value = "SN-REAL-E2E-1";
+          snInput.dispatchEvent(new Event("input", { bubbles: true }));
+          const v1 = document.querySelector('#measurements [name="value-1"]');
+          v1.value = "0,85";
+          v1.dispatchEvent(new Event("input", { bubbles: true }));
+          document.getElementById("measurement-form").dispatchEvent(new Event("submit", { cancelable: true }));
+          await new Promise((r) => setTimeout(r, 2200));
+          const submitStatusOk = document.getElementById("status").classList.contains("success");
+          const formClearedAfterSubmit = document.getElementById("serial-number").value === "";
+
+          // Also verify History -> Re-export DFQ button works end-to-end
+          document.getElementById("show-history").click();
+          await new Promise((r) => setTimeout(r, 350));
+          document.querySelector("#history-measurement-list .history-item")?.click();
+          await new Promise((r) => setTimeout(r, 200));
+          document.getElementById("create-dfq-from-history")?.click();
+          await new Promise((r) => setTimeout(r, 500));
+          const historyDfqReexportOk = document.getElementById("measurement-detail-status").classList.contains("success");
+          document.getElementById("close-measurement-detail")?.click();
+
+          const adminNamePersisted = localStorage.getItem("plancheck-admin-name") === "Správce E2E";
+
+          return {
+            langIsDe, palettePersisted, measureBtnDe, settingsBtnDe, currentLangBadgeIsDe, manualDeLoaded,
+            submitStatusOk, formClearedAfterSubmit, historyDfqReexportOk, adminNamePersisted
+          };
         })()`);
         for (const [k, v] of Object.entries(result3)) {
-          assert.equal(v, true, `E2E krok 3 (DE) selhal na: ${k}`);
+          assert.equal(v, true, `E2E krok 3 (DE + reálný export) selhal na: ${k}`);
         }
         const uiPrefsPath = path.join(tempUserData, "ui-prefs.json");
         assert.ok(fs.existsSync(uiPrefsPath), "ui-prefs.json musí být uložen pro synchronizaci splash obrazovky.");
@@ -428,6 +486,21 @@ app.on("browser-window-created", (_event, win) => {
         assert.equal(uiPrefs.language, "de", "ui-prefs.json musí obsahovat aktuální jazyk.");
         assert.equal(uiPrefs.theme, "dark", "ui-prefs.json musí obsahovat aktuální motiv.");
         assert.equal(uiPrefs.palette, "steel", "ui-prefs.json musí obsahovat aktuální barevnou paletu.");
+        // Verify real DFQ and PDF files produced by form submission + one-sided K2120/1 0
+        const dfqOutDir = path.join(tempBase, "out-dfq");
+        const pdfOutDir = path.join(tempBase, "out-pdf");
+        const dfqFiles = fs.readdirSync(dfqOutDir).filter((f) => f.endsWith(".dfq"));
+        const pdfFiles = fs.readdirSync(pdfOutDir).filter((f) => f.endsWith(".pdf"));
+        assert.ok(dfqFiles.length >= 1, "Odeslání formuláře musí reálně vytvořit soubor .dfq v cílové složce.");
+        assert.ok(pdfFiles.length >= 1, "Odeslání formuláře musí reálně vytvořit vektorový protokol .pdf v cílové složce.");
+        const realDfqContent = fs.readFileSync(path.join(dfqOutDir, dfqFiles[0]), "latin1");
+        assert.ok(realDfqContent.includes("K2120/1 0"), "Jednostranná horní tolerance musí do DFQ automaticky zapsat K2120/1 0.");
+        assert.ok(realDfqContent.includes("K2121/1 1"), "Jednostranná horní tolerance musí zachovat K2121/1 1.");
+        assert.ok(realDfqContent.includes("K0001/1 0.850"), "Soubor DFQ musí obsahovat zformátovanou naměřenou hodnotu 0.850.");
+        const realPdfBuf = fs.readFileSync(path.join(pdfOutDir, pdfFiles[0]));
+        assert.equal(realPdfBuf.subarray(0, 5).toString("ascii"), "%PDF-", "Vygenerovaný protokol měření musí mít hlavičku %PDF-.");
+        assert.ok(realPdfBuf.length > 5000, "Vygenerovaný protokol měření nesmí být prázdný.");
+
         const exportedCsvPath = exportedFiles.find((filePath) => filePath.endsWith(".csv"));
         assert.ok(exportedCsvPath && fs.existsSync(exportedCsvPath), "CSV soubor historie musí být reálně uložen.");
         const exportedCsvText = fs.readFileSync(exportedCsvPath, "utf8");
@@ -444,7 +517,7 @@ app.on("browser-window-created", (_event, win) => {
         assert.equal(splashClosed, true, "Úvodní načítací obrazovka (splash) se musí po načtení hlavního okna zavřít.");
         assert.deepEqual(consoleErrors, [], `E2E zaznamenal chyby/varování v konzoli: ${consoleErrors.join("; ")}`);
         const savedFiles = fs.readdirSync(path.join(tempDocs, "PlanCheck", "measurements")).filter((f) => f.endsWith(".json"));
-        assert.ok(savedFiles.length >= 3, "V archivu musí být uloženy minimálně 3 JSON soubory.");
+        assert.ok(savedFiles.length >= 4, "V archivu musí být uloženy minimálně 4 JSON soubory (3 seed + 1 odeslaný formulář).");
         console.log("E2E kontrola Electron aplikace: OK");
         cleanupAndExit(0);
       }
