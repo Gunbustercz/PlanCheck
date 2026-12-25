@@ -163,6 +163,7 @@
       if (fixedChars.length >= 2 && wildcardMatches(a, b)) {
         return 8000 + fixedChars.length * 30;
       }
+      return 0;
     }
     if (a === b) {
       return 10000;
@@ -170,7 +171,7 @@
     if (b.length >= 3 && a.includes(b)) {
       return 5000 + b.length * 20;
     }
-    if (a.length >= 3 && b.includes(a)) {
+    if (a.length >= 3 && b.includes(a) && (/[a-z]/.test(a) || a.length >= Math.max(6, Math.ceil(b.length * 0.5)))) {
       return 4000 + a.length * 20;
     }
 
@@ -205,7 +206,7 @@
       if (seen.has(tok) || !tokensA.has(tok)) continue;
       seen.add(tok);
       const hasAlpha = /[a-z]/.test(tok);
-      if (tok.length >= 4 || (tok.length >= 3 && hasAlpha)) {
+      if ((tok.length >= 4 && hasAlpha) || (tok.length >= 3 && hasAlpha) || (tok.length >= 6 && !/^\d{6,8}$/.test(tok))) {
         hasStrongToken = true;
       }
       sharedTokenScore += tok.length * (hasAlpha ? 18 : 12);
@@ -227,18 +228,19 @@
     const posMatches = Math.max(leftPosMatches, rightPosMatches);
     const posRatio = maxLen > 0 ? posMatches / maxLen : 0;
 
-    // Bonus for letters in prefix/suffix (distinguishes fixed part IDs from generic numeric counters)
+    // Bonus for letters in prefix/suffix (distinguishes fixed part IDs from generic numeric counters/dates)
     const prefixHasAlpha = prefixLen >= 3 && /[a-z]/.test(a.slice(0, prefixLen));
     const suffixHasAlpha = suffixLen >= 3 && /[a-z]/.test(a.slice(a.length - suffixLen));
     const edgeFixedLen = prefixLen + suffixLen;
+    const lcsStrong = lcsLen >= 4 && (/[a-z]/.test(a) && /[a-z]/.test(b) ? lcsLen >= Math.max(5, Math.ceil(maxLen * 0.35)) : lcsLen >= Math.max(6, Math.ceil(maxLen * 0.5)));
 
     const qualifies =
-      prefixLen >= 4 ||
-      suffixLen >= 4 ||
       prefixHasAlpha ||
       suffixHasAlpha ||
-      edgeFixedLen >= 5 ||
-      lcsLen >= 4 ||
+      prefixLen >= Math.max(5, Math.ceil(maxLen * 0.45)) ||
+      suffixLen >= Math.max(5, Math.ceil(maxLen * 0.45)) ||
+      edgeFixedLen >= Math.max(6, Math.ceil(maxLen * 0.5)) ||
+      lcsStrong ||
       hasStrongToken ||
       (posMatches >= 4 && posRatio >= 0.45);
     if (!qualifies) {
@@ -342,33 +344,59 @@
   function computeSpcMetrics(values, lower, upper) {
     const n = values.length;
     if (n === 0) {
-      return { n: 0, min: null, max: null, average: null, stdDev: null, cp: null, cpk: null };
+      return { n: 0, min: null, max: null, average: null, stdDev: null, withinStdDev: null, cp: null, cpk: null, pp: null, ppk: null };
     }
     const min = Math.min(...values);
     const max = Math.max(...values);
     const average = values.reduce((sum, v) => sum + v, 0) / n;
     let stdDev = null;
+    let withinStdDev = null;
     if (n >= 2) {
       const variance = values.reduce((sum, v) => sum + (v - average) ** 2, 0) / (n - 1);
       stdDev = Math.sqrt(variance);
+      let mrSum = 0;
+      for (let i = 1; i < n; i++) {
+        mrSum += Math.abs(values[i] - values[i - 1]);
+      }
+      withinStdDev = (mrSum / (n - 1)) / 1.128;
     }
     const hasLower = Number.isFinite(lower);
     const hasUpper = Number.isFinite(upper);
-    let cp = null;
-    let cpk = null;
-    if (stdDev !== null && stdDev > 0) {
+    const capabilityFor = (sigma) => {
+      if (sigma === null || sigma <= 0) return { p: null, pk: null };
       if (hasLower && hasUpper) {
         if (upper > lower) {
-          cp = (upper - lower) / (6 * stdDev);
-          cpk = Math.min((upper - average) / (3 * stdDev), (average - lower) / (3 * stdDev));
+          return {
+            p: (upper - lower) / (6 * sigma),
+            pk: Math.min((upper - average) / (3 * sigma), (average - lower) / (3 * sigma))
+          };
         }
-      } else if (hasUpper && !hasLower) {
-        cpk = (upper - average) / (3 * stdDev);
-      } else if (hasLower && !hasUpper) {
-        cpk = (average - lower) / (3 * stdDev);
+        return { p: null, pk: null };
       }
-    }
-    return { n, min, max, average, stdDev, cp, cpk };
+      if (hasUpper && !hasLower) {
+        return { p: null, pk: (upper - average) / (3 * sigma) };
+      }
+      if (hasLower && !hasUpper) {
+        return { p: null, pk: (average - lower) / (3 * sigma) };
+      }
+      return { p: null, pk: null };
+    };
+    const overall = capabilityFor(stdDev);
+    const within = capabilityFor(withinStdDev);
+    return {
+      n,
+      min,
+      max,
+      average,
+      stdDev,
+      withinStdDev,
+      cp: overall.p,
+      cpk: overall.pk,
+      pp: overall.p,
+      ppk: overall.pk,
+      cpWithin: within.p,
+      cpkWithin: within.pk
+    };
   }
 
   function escapeCsvCell(value, delimiter) {

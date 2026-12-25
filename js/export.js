@@ -35,11 +35,22 @@
           }))
       ];
       const safeDeviation = (limitStr, nominalStr) => {
-        if (String(limitStr ?? "").trim() === "" || String(nominalStr ?? "").trim() === "") {
+        const cleanLimit = String(limitStr ?? "").trim().replace(",", ".");
+        const cleanNominal = String(nominalStr ?? "").trim().replace(",", ".");
+        if (cleanLimit === "" || cleanNominal === "") {
           return "";
         }
-        const diff = Number(limitStr) - Number(nominalStr);
+        const diff = Number(cleanLimit) - Number(cleanNominal);
         return Number.isFinite(diff) ? formatDfqDecimal(diff) : "";
+      };
+      const formatDfqToleranceAscii = (row) => {
+        if (row.characteristicType === BINARY_CHARACTERISTIC_TYPE) return "";
+        const lower = String(row.lowerLimit ?? "").trim().replace(",", ".");
+        const upper = String(row.upperLimit ?? "").trim().replace(",", ".");
+        if (lower && upper) return `${lower}-${upper}`;
+        if (upper) return `<= ${upper}`;
+        if (lower) return `>= ${lower}`;
+        return String(row.tolerance ?? "").replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/–/g, "-").replace(/,/g, ".");
       };
       const renderRowSettings = (row, group, measuredValues = false) => {
         if (!Object.hasOwn(dfqTypeSettings, row.characteristicType)) {
@@ -58,7 +69,7 @@
           characteristicType: row.characteristicType,
           characteristicClass: row.class,
           unit: row.unit,
-          characteristicTolerance: row.tolerance,
+          characteristicTolerance: formatDfqToleranceAscii(row),
           characteristicLowerLimit: row.lowerLimit ?? "",
           characteristicUpperLimit: row.upperLimit ?? "",
           characteristicLowerLimitType: hasLowerLimit ? "1" : "0",

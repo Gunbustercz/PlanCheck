@@ -42,7 +42,7 @@ async function check() {
     assert.equal(await fs.readFile(path.join(root, "resources/app.asar"), "utf8"), "app-new");
     assert.equal(await fs.readFile(path.join(root, "zálohy/my backup.json"), "utf8"), "important data");
     assert.equal(await fs.readFile(path.join(root, ".hidden"), "utf8"), "hidden data");
-    assert.equal(await fs.readFile(path.join(root, "obsolete.dll"), "utf8"), "old library");
+    await assert.rejects(() => fs.access(path.join(root, "obsolete.dll")), { code: "ENOENT" });
     assert.deepEqual((await fs.readdir(parent)).sort(), ["installed", "source"]);
 
     await fixture(source, "later");

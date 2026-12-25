@@ -120,6 +120,23 @@ async function runCoreChecks() {
     null
   );
   assert.ok(Date.now() - redosStart < 250, "Porovnání vzoru se zástupnými znaky * nesmí vykazovat exponenciální backtracking.");
+  // 2d. Explicit wildcard pattern must NOT fall through to fuzzy prefix match on failure
+  const strictWildParts = [{ id: "w1", name: "Strict", header: {}, dmcSample: "04E103063R-A*" }];
+  assert.equal(
+    core.parseBarcodePayload("04E103063R-B12345", strictWildParts, { allowDmcMatch: true }).matchedPartId,
+    null,
+    "Neshodující se explicitní wildcard vzor nesmí propadnout do fuzzy shody."
+  );
+  assert.equal(
+    core.parseBarcodePayload("04E103063R-A99999", strictWildParts, { allowDmcMatch: true }).matchedPartId,
+    "w1"
+  );
+  // 2e. Short numeric-only serial must NOT falsely switch parts
+  assert.equal(
+    core.parseBarcodePayload("123", parts, { allowDmcMatch: true }).matchedPartId,
+    null,
+    "Krátké číselné sériové číslo nesmí falešně přepnout díl."
+  );
 
   // 3. History CSV export (UTF-8 BOM, quoting, Excel formula injection defense, leading-dot decimals, duplicate keys)
   const csv = core.buildHistoryCsv([

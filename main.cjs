@@ -204,19 +204,38 @@ function loadUiPrefsSync() {
 }
 
 let uiPrefsWriteQueue = Promise.resolve();
+let directoriesWriteQueue = Promise.resolve();
+
+async function renameWithRetry(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      if (attempt >= 9 || !["EBUSY", "EPERM", "EACCES"].includes(error.code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+}
 
 function saveUiPrefs(patch) {
   if (!patch || typeof patch !== "object") return Promise.resolve();
-  if (patch.language === "cs" || patch.language === "en" || patch.language === "de") {
+  let changed = false;
+  if ((patch.language === "cs" || patch.language === "en" || patch.language === "de") &&
+      (uiPrefs.language !== patch.language || language !== patch.language)) {
     uiPrefs.language = patch.language;
     language = patch.language;
+    changed = true;
   }
-  if (patch.theme === "light" || patch.theme === "dark") {
+  if ((patch.theme === "light" || patch.theme === "dark") && uiPrefs.theme !== patch.theme) {
     uiPrefs.theme = patch.theme;
+    changed = true;
   }
-  if (typeof patch.palette === "string" && ALLOWED_PALETTES.has(patch.palette)) {
+  if (typeof patch.palette === "string" && ALLOWED_PALETTES.has(patch.palette) && uiPrefs.palette !== patch.palette) {
     uiPrefs.palette = patch.palette;
+    changed = true;
   }
+  if (!changed) return Promise.resolve();
   const snapshot = JSON.stringify(uiPrefs, null, 2);
   uiPrefsWriteQueue = uiPrefsWriteQueue.then(async () => {
     const targetPath = uiPrefsPath();
@@ -225,7 +244,7 @@ function saveUiPrefs(patch) {
     const tempPath = path.join(dir, `.ui-prefs-${crypto.randomBytes(6).toString("hex")}.tmp`);
     try {
       await fs.writeFile(tempPath, snapshot, { encoding: "utf8", mode: 0o600 });
-      await fs.rename(tempPath, targetPath);
+      await renameWithRetry(tempPath, targetPath);
     } catch {
       await fs.rm(tempPath, { force: true }).catch(() => {});
     }
@@ -266,11 +285,22 @@ async function writeDirectories(directories) {
   const temporaryPath = `${filePath}.${crypto.randomUUID()}.tmp`;
   try {
     await fs.writeFile(temporaryPath, JSON.stringify({ ...directories, version: 2 }, null, 2), "utf8");
-    await fs.rename(temporaryPath, filePath);
+    await renameWithRetry(temporaryPath, filePath);
   } catch (error) {
     await fs.rm(temporaryPath, { force: true }).catch(() => {});
     throw error;
   }
+}
+
+function mutateDirectories(mutator) {
+  const run = directoriesWriteQueue.then(async () => {
+    const directories = await readDirectories();
+    const result = await mutator(directories);
+    await writeDirectories(directories);
+    return result;
+  });
+  directoriesWriteQueue = run.catch(() => {});
+  return run;
 }
 
 async function getDirectoryInfo(kind) {
@@ -319,22 +349,22 @@ async function selectDirectory(kind, requestedDefaultPath) {
   }
 
   const selectedPath = result.filePaths[0];
-  const directories = await readDirectories();
-  directories[kind] = selectedPath;
-  await writeDirectories(directories);
+  await mutateDirectories((directories) => {
+    directories[kind] = selectedPath;
+  });
 
   return {
     name: path.basename(selectedPath),
     targetName: path.basename(selectedPath),
-    parentPath: kind === "dfq" ? selectedPath : null
+    parentPath: kind === "dfq" && !/^\/run\/user\/\d+\/doc\//.test(selectedPath) ? selectedPath : null
   };
 }
 
 async function clearDirectory(kind) {
   assertDirectoryKind(kind);
-  const directories = await readDirectories();
-  directories[kind] = null;
-  await writeDirectories(directories);
+  await mutateDirectories((directories) => {
+    directories[kind] = null;
+  });
 }
 
 function validateSubfolderName(name) {
@@ -403,7 +433,11 @@ async function writeOutputFile(kind, filename, data, requestedSubfolderName = ""
     const tempPath = path.join(directoryPath, `.plancheck-tmp-${crypto.randomUUID()}`);
     try {
       await fs.writeFile(tempPath, contents);
-      await fs.rename(tempPath, targetPath);
+      if (typeof renameWithRetry === "function") {
+        await renameWithRetry(tempPath, targetPath);
+      } else {
+        await fs.rename(tempPath, targetPath);
+      }
     } catch (error) {
       if (typeof fs.rm === "function") {
         await fs.rm(tempPath, { force: true }).catch(() => {});
@@ -432,9 +466,6 @@ async function isPortableInstallation() {
 }
 
 async function defaultBackupDirectory() {
-  if (await isPortableInstallation()) {
-    return executableDirectory();
-  }
   return path.join(app.getPath("documents"), "PlanCheck", "backups");
 }
 
@@ -463,9 +494,9 @@ async function selectBackupDirectory(requestedDefaultPath) {
   if (result.canceled || result.filePaths.length === 0) {
     return null;
   }
-  const directories = await readDirectories();
-  directories.backup = result.filePaths[0];
-  await writeDirectories(directories);
+  await mutateDirectories((directories) => {
+    directories.backup = result.filePaths[0];
+  });
   return result.filePaths[0];
 }
 
@@ -491,7 +522,7 @@ async function saveBackupFile(filename, content) {
   const tempPath = path.join(directoryPath, `.plancheck-backup-${crypto.randomUUID()}.tmp`);
   try {
     await fs.writeFile(tempPath, content, "utf8");
-    await fs.rename(tempPath, targetPath);
+    await renameWithRetry(tempPath, targetPath);
   } catch (error) {
     await fs.rm(tempPath, { force: true }).catch(() => {});
     throw error;
@@ -500,9 +531,9 @@ async function saveBackupFile(filename, content) {
 }
 
 async function resetBackupDirectory() {
-  const directories = await readDirectories();
-  directories.backup = null;
-  await writeDirectories(directories);
+  await mutateDirectories((directories) => {
+    directories.backup = null;
+  });
   return defaultBackupDirectory();
 }
 
@@ -1159,7 +1190,7 @@ function createSplashWindow() {
       splashWindow.show();
     }
   });
-  const startupLocale = uiPrefs.language || (typeof app.getLocale === "function" ? app.getLocale() : "cs") || "cs";
+  const startupLocale = uiPrefs.language || "cs";
   splashWindow.loadFile(path.join(__dirname, "splash.html"), {
     query: {
       v: app.getVersion(),
@@ -1187,7 +1218,17 @@ async function cleanupPortableDownload(data) {
     try {
       process.kill(data.helperPid, 0);
     } catch (error) {
-      if (error.code !== "ESRCH") throw error;
+      if (error.code !== "ESRCH" && error.code !== "EPERM") throw error;
+      try {
+        const cwdResolved = path.resolve(process.cwd());
+        const dirResolved = path.resolve(directory);
+        const rel = path.relative(dirResolved, cwdResolved);
+        if (!rel || (!rel.startsWith(`..${path.sep}`) && rel !== ".." && !path.isAbsolute(rel))) {
+          process.chdir(executableDirectory());
+        }
+      } catch {
+        // Ignoruj chybu chdir a pokus se o smazání složky.
+      }
       await rawFs.promises.rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
       return;
     }
@@ -1273,7 +1314,29 @@ async function saveMeasurementRecord(record) {
   const tempPath = path.join(directory, `.tmp-${crypto.randomUUID()}`);
   try {
     await fs.writeFile(tempPath, JSON.stringify(record, null, 2), { encoding: "utf8" });
-    await fs.rename(tempPath, finalPath);
+    await renameWithRetry(tempPath, finalPath);
+    if (cachedMeasurementsDir === directory) {
+      const stat = await fs.stat(finalPath).catch(() => null);
+      if (stat) {
+        const results = Array.isArray(record.results) ? record.results : [];
+        measurementSummaryCache.set(filename, {
+          mtimeMs: stat.mtimeMs,
+          size: stat.size,
+          summary: {
+            file: filename,
+            savedAt: typeof record.savedAt === "string" ? record.savedAt : "",
+            partId: typeof record.partId === "string" ? record.partId : "",
+            partName: typeof record.partName === "string" ? record.partName : "",
+            serialNumber: typeof record.serialNumber === "string" ? record.serialNumber : "",
+            operator: typeof record.operator === "string" ? record.operator : "",
+            resultCount: results.length,
+            allOk: results.length > 0
+              ? results.every((result, idx) => result && recordResultOk(record, result, idx))
+              : false
+          }
+        });
+      }
+    }
   } catch (error) {
     await fs.rm(tempPath, { force: true }).catch(() => {});
     throw error;
@@ -1420,7 +1483,14 @@ handleIpc("docs:openPdf", async (_event, name) => {
   const sourceStat = await fs.stat(source);
   const targetStat = await fs.stat(target).catch(() => null);
   if (!targetStat || targetStat.size !== sourceStat.size || targetStat.mtimeMs < sourceStat.mtimeMs) {
-    await fs.copyFile(source, target);
+    const tempTarget = path.join(cacheDir, `.${name}.${crypto.randomBytes(4).toString("hex")}.tmp`);
+    try {
+      await fs.copyFile(source, tempTarget);
+      await renameWithRetry(tempTarget, target);
+    } catch (error) {
+      await fs.rm(tempTarget, { force: true }).catch(() => {});
+      if (!targetStat) throw error;
+    }
   }
   const openError = await shell.openPath(target);
   if (openError) {
@@ -1429,6 +1499,7 @@ handleIpc("docs:openPdf", async (_event, name) => {
   return "";
 });
 handleIpc("settings:getDefault", () => readDefaultSettings());
+let autoUpdateDownloadInFlight = false;
 handleIpc("updates:check", () => checkForUpdates());
 handleIpc("updates:download", async () => {
   if (process.env && process.env.FLATPAK_ID) {
@@ -1437,7 +1508,15 @@ handleIpc("updates:download", async () => {
   if (!autoUpdater) {
     throw new Error(L("Aktualizační služba není připravena. Zkontrolujte aktualizace znovu."));
   }
-  return autoUpdater.downloadUpdate();
+  if (autoUpdateDownloadInFlight) {
+    return;
+  }
+  autoUpdateDownloadInFlight = true;
+  try {
+    return await autoUpdater.downloadUpdate();
+  } finally {
+    autoUpdateDownloadInFlight = false;
+  }
 });
 handleIpc("updates:install", async () => {
   if (process.env && process.env.FLATPAK_ID) {
@@ -1535,7 +1614,7 @@ async function renderVectorPdfFromHtmlInner(html) {
 }
 
 function isPortalSingleFilePath(targetPath) {
-  return Boolean(process.env && process.env.FLATPAK_ID) || /^\/run\/user\/\d+\/doc\//.test(targetPath);
+  return /^\/run\/user\/\d+\/doc\//.test(String(targetPath || ""));
 }
 
 async function saveExportFile(defaultName, data, kind) {
@@ -1577,7 +1656,7 @@ async function saveExportFile(defaultName, data, kind) {
     const tempPath = `${targetPath}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
       await fs.writeFile(tempPath, buffer);
-      await fs.rename(tempPath, targetPath);
+      await renameWithRetry(tempPath, targetPath);
     } catch (error) {
       await fs.rm(tempPath, { force: true }).catch(() => {});
       throw error;
@@ -1586,13 +1665,42 @@ async function saveExportFile(defaultName, data, kind) {
   return { saved: true, path: targetPath, name: path.basename(targetPath) };
 }
 
+async function hasDuplicateSerialInArchive(partId, serialNumber) {
+  const targetPartId = typeof partId === "string" ? partId : "";
+  const targetSerial = typeof serialNumber === "string" ? serialNumber.trim().toLowerCase() : "";
+  if (!targetPartId || !targetSerial) return false;
+  const directory = await measurementsDirectory();
+  if (cachedMeasurementsDir !== directory || measurementSummaryCache.size === 0) {
+    await listMeasurementRecords();
+  }
+  for (const entry of measurementSummaryCache.values()) {
+    const item = entry.summary;
+    if (item && item.partId === targetPartId && String(item.serialNumber || "").trim().toLowerCase() === targetSerial) {
+      return true;
+    }
+  }
+  return false;
+}
+
 handleIpc("measurements:directory", async () => measurementsDirectory());
 handleIpc("measurements:save", (_event, record) => saveMeasurementRecord(record));
 handleIpc("measurements:list", () => listMeasurementRecords());
+handleIpc("measurements:hasDuplicate", (_event, partId, serialNumber) => hasDuplicateSerialInArchive(partId, serialNumber));
 handleIpc("measurements:load", (_event, filename) => loadMeasurementRecord(filename));
 handleIpc("measurements:delete", (_event, filename) => deleteMeasurementRecord(filename));
 handleIpc("pdf:renderHtml", (_event, html) => renderVectorPdfFromHtml(html));
 handleIpc("export:saveFile", (_event, defaultName, data, kind) => saveExportFile(defaultName, data, kind));
+
+async function pruneOldDocsCache() {
+  const cacheRoot = path.join(app.getPath("userData"), "docs-cache");
+  const currentVersion = app.getVersion();
+  const entries = await fs.readdir(cacheRoot, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isDirectory() && entry.name !== currentVersion) {
+      await fs.rm(path.join(cacheRoot, entry.name), { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
@@ -1609,10 +1717,14 @@ if (!hasSingleInstanceLock) {
     }
   });
   app.whenReady().then(() => {
+    if (process.env && process.env.FLATPAK_ID && typeof app.setDesktopName === "function") {
+      app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`);
+    }
     Menu.setApplicationMenu(null);
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     fs.rm(path.join(app.getPath("userData"), "pdf-render-tmp"), { recursive: true, force: true }).catch(() => {});
+    pruneOldDocsCache().catch(() => {});
     createWindow();
     const cleanupArgument = process.argv.find((argument) => argument.startsWith("--portable-update-cleanup="));
     if (cleanupArgument) {

@@ -160,6 +160,7 @@
           ? createDfqTypeSettings(dfqSettings, characteristicTypeK2009)
           : validateDfqTypeSettings(JSON.parse(stored), characteristicTypeK2009, dfqSettings.filter((setting) => setting.group === "header"));
       } catch (error) {
+        dfqSettingsLoadError = error.message;
         settingsStatus.className = "error";
         settingsStatus.textContent = t("Nastavení DFQ podle typu se nepodařilo načíst: {0}", error.message);
         return null;

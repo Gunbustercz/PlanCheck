@@ -37,6 +37,14 @@ async function main() {
   if (!fs.existsSync(unpacked)) {
     throw new Error("Nejprve sestavte aplikaci příkazem npm run dist:win.");
   }
+  const asarPath = path.join(unpacked, "resources", "app.asar");
+  if (fs.existsSync(asarPath)) {
+    const asar = require("@electron/asar");
+    const unpackedPkg = JSON.parse(asar.extractFile(asarPath, "package.json").toString("utf8"));
+    if (unpackedPkg.version !== version) {
+      throw new Error(`dist/win-unpacked je verze ${unpackedPkg.version}, ale package.json má ${version}. Sestavte nejprve npm run dist:win.`);
+    }
+  }
   const temporaryFolder = fs.mkdtempSync(path.join(root, "dist", ".portable-build-"));
   const contents = path.join(temporaryFolder, folderName);
   try {

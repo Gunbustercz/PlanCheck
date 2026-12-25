@@ -38,12 +38,20 @@
     }
 
     function resolveSpcCapabilityStatus(metrics, targetCpk, okCount, totalCount, limits = null) {
+      const roundCap = (val) => {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return null;
+        return Number(Number(val).toFixed(2));
+      };
       const fmtCap = (val) => {
-        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
-        const rounded = Number(Number(val).toFixed(2));
+        const rounded = roundCap(val);
+        if (rounded === null) return "—";
         return typeof formatHistoryNumber === "function" ? formatHistoryNumber(rounded) : String(rounded);
       };
-      const capTone = (val) => (val === null || val === undefined ? "" : (val >= targetCpk ? "ok" : (val >= 1.0 ? "warn" : "nok")));
+      const capTone = (val) => {
+        const rounded = roundCap(val);
+        if (rounded === null) return "";
+        return rounded >= targetCpk ? "ok" : (rounded >= 1.0 ? "warn" : "nok");
+      };
       if (metrics && metrics.n >= 2 && metrics.stdDev === 0) {
         const hasLower = Number.isFinite(limits?.lower);
         const hasUpper = Number.isFinite(limits?.upper);
@@ -56,9 +64,9 @@
             label: allPass ? t("Bez rozptylu") : t("Nezpůsobilý"),
             tone: "nok",
             cpkDisplay: "0",
-            cpDisplay: twoSided ? "∞" : "—",
+            cpDisplay: "—",
             cpkTone: "nok",
-            cpTone: twoSided ? "ok" : ""
+            cpTone: "nok"
           };
         }
         return {
@@ -80,10 +88,11 @@
           cpTone: capTone(metrics?.cp)
         };
       }
+      const roundedCpk = roundCap(metrics.cpk);
       return {
-        label: metrics.cpk >= targetCpk
+        label: roundedCpk >= targetCpk
           ? t("Způsobilý")
-          : (metrics.cpk >= 1.0 ? t("Hraniční") : t("Nezpůsobilý")),
+          : (roundedCpk >= 1.0 ? t("Hraniční") : t("Nezpůsobilý")),
         tone: capTone(metrics.cpk),
         cpkDisplay: fmtCap(metrics.cpk),
         cpDisplay: fmtCap(metrics.cp),
@@ -157,7 +166,16 @@
 <head>
 <meta charset="utf-8">
 <style>
-  @page { size: A4 portrait; margin: 14mm 12mm 14mm 12mm; }
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm 16mm 12mm;
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-family: "Segoe UI", "DejaVu Sans", system-ui, Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+  }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, "Segoe UI", system-ui, sans-serif; color: #17212b; font-size: 9pt; line-height: 1.35; }
   .banner { display: flex; align-items: stretch; border: 1.5px solid #aeb8c2; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
@@ -348,7 +366,16 @@
 <head>
 <meta charset="utf-8">
 <style>
-  @page { size: A4 portrait; margin: 11mm 11mm 12mm 11mm; }
+  @page {
+    size: A4 portrait;
+    margin: 11mm 11mm 14mm 11mm;
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-family: "Segoe UI", "DejaVu Sans", system-ui, Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+  }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", Arial, system-ui, sans-serif; color: #17202b; background: #ffffff; font-size: 8.6pt; line-height: 1.35; }
   .topbar { background: #1c2735; color: #f1f5f9; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; border-bottom: 3px solid #0f766e; }

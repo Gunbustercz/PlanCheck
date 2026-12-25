@@ -645,6 +645,15 @@
           if (adminNameInput) adminNameInput.value = backup.adminName;
         }
         editedPartId = selectedPartId;
+        if (typeof readMeasurementDrafts === "function" && typeof writeMeasurementDrafts === "function") {
+          const validPartIds = new Set(parts.map((entry) => entry.id));
+          const existingDrafts = readMeasurementDrafts();
+          const cleanedDrafts = Object.fromEntries(
+            Object.entries(existingDrafts).filter(([id]) => validPartIds.has(id))
+          );
+          writeMeasurementDrafts(cleanedDrafts);
+        }
+        form.elements.serialNumber.value = "";
         renderOperatorList();
         renderPartOptions();
         renderPartHeaderFields();
@@ -676,7 +685,9 @@
         });
         const switchedPart = Boolean(parsed.matchedPartId && parsed.matchedPartId !== selectedPartId);
         if (switchedPart) {
-          const previousDraftSerial = readMeasurementDrafts()[selectedPartId]?.serialNumber ?? "";
+          const previousDraftSerial = (typeof preScanSerialSnapshot !== "undefined" && preScanSerialSnapshot.partId === selectedPartId)
+            ? preScanSerialSnapshot.serial
+            : (readMeasurementDrafts()[selectedPartId]?.serialNumber ?? "");
           serialInput.value = previousDraftSerial;
           saveMeasurementDraft(selectedPartId);
           selectedPartId = parsed.matchedPartId;
@@ -690,6 +701,9 @@
         }
         if (parsed.partMatchedOnly) {
           serialInput.value = "";
+          if (typeof preScanSerialSnapshot !== "undefined") {
+            preScanSerialSnapshot = { partId: selectedPartId, serial: "" };
+          }
           saveMeasurementDraft(selectedPartId);
           status.className = "hint";
           status.textContent = t("Vybrán díl „{0}“ podle čtečky. Naskenujte sériové číslo.", parsed.matchedPartName);
@@ -699,6 +713,9 @@
         }
         if (parsed.matchedPartId) {
           serialInput.value = parsed.serialNumber;
+          if (typeof preScanSerialSnapshot !== "undefined") {
+            preScanSerialSnapshot = { partId: selectedPartId, serial: parsed.serialNumber };
+          }
           if (parsed.matchedByDmc) {
             lastAutoSwitchedDmcSerial = parsed.serialNumber;
           }
@@ -724,6 +741,9 @@
       const targetSerial = String(serialNumber || "").trim().toLowerCase();
       if (!partId || !targetSerial) return false;
       try {
+        if (window.electronAPI?.hasDuplicateMeasurement) {
+          return Boolean(await window.electronAPI.hasDuplicateMeasurement(partId, targetSerial));
+        }
         if (window.electronAPI?.listMeasurements) {
           const response = await window.electronAPI.listMeasurements();
           return (response?.items || []).some(
@@ -741,6 +761,23 @@
       return false;
     }
 
+    function focusFirstInvalidMeasurementField() {
+      const serialEl = form.elements.serialNumber;
+      if (serialEl && !serialEl.value.trim()) {
+        serialEl.focus();
+        return;
+      }
+      const fields = [...measurements.querySelectorAll('[name^="value-"]')];
+      const missing = fields.find((input) => !input.value.trim());
+      if (missing) {
+        if (missing.tagName === "SELECT") {
+          missing.closest?.(".measurement")?.querySelector(".binary-choice-ok")?.focus();
+        } else {
+          missing.focus();
+        }
+      }
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (isSubmittingMeasurement) {
@@ -750,11 +787,16 @@
       status.className = "";
       status.textContent = "";
       const submitBtn = form.querySelector('button[type="submit"]');
+      const partSelectEl = document.querySelector("#part-select");
+      const clearBtn = document.querySelector("#clear-measurement-form");
       const dfqSubfolderNameForOutput = dfqSubfolderName;
       let dfqSaved = false;
       let pdfSaved = false;
+      let exportStarted = false;
       isSubmittingMeasurement = true;
       if (submitBtn) submitBtn.disabled = true;
+      if (partSelectEl) partSelectEl.disabled = true;
+      if (clearBtn) clearBtn.disabled = true;
       try {
         const part = currentPart();
         if (!part) {
@@ -765,7 +807,10 @@
         }
         const validatedCharacteristics = structuredClone(part.characteristics);
         validateCharacteristics(validatedCharacteristics);
-        const header = readHeaderValues();
+        const header = {
+          ...readHeaderValues(),
+          partName: part.header?.partName || part.name || ""
+        };
         const rows = readMeasurements();
         const nokRows = rows.filter((row) => measurementRowOk(row) === false);
         if (nokRows.length > 0) {
@@ -779,14 +824,15 @@
             return;
           }
         }
+        exportStarted = true;
         const createdAt = new Date();
         const resultMessages = [];
         if (generateDfq) {
           validateSettings(dfqSettings);
           validateCharacteristicTypeK2009(characteristicTypeK2009);
-          const content = createDfq(rows, createdAt);
+          const content = createDfq(rows, createdAt, header);
           const dfqBlob = new Blob([encodeWindows1250(content)], { type: "application/octet-stream" });
-          const dfqFilename = createDfqFilename(createdAt);
+          const dfqFilename = createDfqFilename(createdAt, header);
           const dfqSavedToDirectory = await saveToSelectedDirectory(
             dfqBlob,
             dfqFilename,
@@ -809,8 +855,8 @@
         }
         if (generatePdf) {
           validateFilenameTemplate(pdfFilenameTemplate, "PDF");
-          const pdfBlob = await createPdf(rows, createdAt);
-          const pdfFilename = createPdfFilename(createdAt);
+          const pdfBlob = await createPdf(rows, createdAt, header);
+          const pdfFilename = createPdfFilename(createdAt, header);
           const pdfSavedToDirectory = await saveToSelectedDirectory(pdfBlob, pdfFilename, pdfTargetDirectory, "pdf");
           if (!pdfSavedToDirectory) {
             downloadBlob(pdfBlob, pdfFilename);
@@ -866,13 +912,18 @@
         }
         clearMeasurementDraft(part.id);
         lastAutoSwitchedDmcSerial = "";
-        form.elements.serialNumber.value = "";
-        for (const input of measurements.querySelectorAll('[name^="value-"]')) {
-          input.value = "";
-          input.dispatchEvent(new Event("input", { bubbles: true }));
+        if (selectedPartId === part.id) {
+          if (typeof preScanSerialSnapshot !== "undefined") {
+            preScanSerialSnapshot = { partId: part.id, serial: "" };
+          }
+          form.elements.serialNumber.value = "";
+          for (const input of measurements.querySelectorAll('[name^="value-"]')) {
+            input.value = "";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          schedulePdfPreviewRefresh();
+          form.elements.serialNumber.focus();
         }
-        schedulePdfPreviewRefresh();
-        form.elements.serialNumber.focus();
         status.className = archiveFailed ? "error" : "success";
         status.textContent = t("Výsledky byly uloženy. {0}", resultMessages.join(" "));
         statusTimeout = window.setTimeout(() => {
@@ -881,11 +932,18 @@
         }, archiveFailed ? 10000 : 6000);
       } catch (error) {
         status.className = "error";
-        status.textContent = dfqSaved || pdfSaved
-          ? t("Část výstupních souborů byla uložena, ale další krok se nezdařil: {0}", error.message)
-          : t("Soubory DFQ/PDF se nepodařilo vytvořit nebo uložit: {0}", error.message);
+        if (!exportStarted) {
+          status.textContent = error.message;
+          focusFirstInvalidMeasurementField();
+        } else {
+          status.textContent = dfqSaved || pdfSaved
+            ? t("Část výstupních souborů byla uložena, ale další krok se nezdařil: {0}", error.message)
+            : t("Soubory DFQ/PDF se nepodařilo vytvořit nebo uložit: {0}", error.message);
+        }
       } finally {
         isSubmittingMeasurement = false;
+        if (partSelectEl) partSelectEl.disabled = false;
+        if (clearBtn) clearBtn.disabled = false;
         if (submitBtn) updateMeasurementAvailability();
       }
     });

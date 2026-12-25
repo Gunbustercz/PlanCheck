@@ -797,7 +797,15 @@
     "Hlavička dílu byla uložena. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Part header saved. Warning: characters {0} cannot be saved in a DFQ file (Windows-1250).",
     "Hlavička uložena (znaky mimo Windows-1250: {0}).": "Header saved (non-Windows-1250 characters: {0}).",
     "Charakteristiky byly uloženy. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Characteristics saved. Warning: characters {0} cannot be saved in a DFQ file (Windows-1250).",
-    "Charakteristiky uloženy (znaky mimo Windows-1250: {0}).": "Characteristics saved (non-Windows-1250 characters: {0})."
+    "Charakteristiky uloženy (znaky mimo Windows-1250: {0}).": "Characteristics saved (non-Windows-1250 characters: {0}).",
+    "Pp / Ppk": "Pp / Ppk",
+    "Nastavení bylo po nečinnosti automaticky uzamčeno.": "Settings were automatically locked after inactivity.",
+    "Exportovat": "Export",
+    "Exportovat díl {0}": "Export part {0}",
+    "Díl „{0}“ byl exportován do: {1}": "Part “{0}” was exported to: {1}",
+    "Díl „{0}“ byl exportován.": "Part “{0}” was exported.",
+    "Díl byl exportován.": "Part exported.",
+    "Díl se nepodařilo exportovat: {0}": "Could not export part: {0}"
   };
 
   const DE = {
@@ -1592,7 +1600,15 @@
     "Hlavička dílu byla uložena. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Teilekopfdaten gespeichert. Warnung: Die Zeichen {0} können nicht in einer DFQ-Datei (Windows-1250) gespeichert werden.",
     "Hlavička uložena (znaky mimo Windows-1250: {0}).": "Kopfdaten gespeichert (Zeichen außerhalb Windows-1250: {0}).",
     "Charakteristiky byly uloženy. Pozor: znaky {0} nelze uložit do souboru DFQ (Windows-1250).": "Merkmale gespeichert. Warnung: Die Zeichen {0} können nicht in einer DFQ-Datei (Windows-1250) gespeichert werden.",
-    "Charakteristiky uloženy (znaky mimo Windows-1250: {0}).": "Merkmale gespeichert (Zeichen außerhalb Windows-1250: {0})."
+    "Charakteristiky uloženy (znaky mimo Windows-1250: {0}).": "Merkmale gespeichert (Zeichen außerhalb Windows-1250: {0}).",
+    "Pp / Ppk": "Pp / Ppk",
+    "Nastavení bylo po nečinnosti automaticky uzamčeno.": "Die Einstellungen wurden nach Inaktivität automatisch gesperrt.",
+    "Exportovat": "Exportieren",
+    "Exportovat díl {0}": "Teil {0} exportieren",
+    "Díl „{0}“ byl exportován do: {1}": "Teil „{0}“ wurde exportiert nach: {1}",
+    "Díl „{0}“ byl exportován.": "Teil „{0}“ wurde exportiert.",
+    "Díl byl exportován.": "Teil exportiert.",
+    "Díl se nepodařilo exportovat: {0}": "Teil konnte nicht exportiert werden: {0}"
   };
 
   const SUPPORTED_LANGUAGES = ["cs", "en", "de"];

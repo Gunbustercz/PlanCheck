@@ -322,9 +322,24 @@ assert.ok(pkg.build.flatpak.finishArgs.includes("--filesystem=xdg-documents/Plan
   assert.match(exportJs, /code === "K2120\/\{i\}"[\s\S]*?!hasLower/, "Export DFQ musí pro prázdnou dolní mez automaticky nastavit K2120/{i} na 0.");
   assert.match(exportJs, /code === "K2121\/\{i\}"[\s\S]*?!hasUpper/, "Export DFQ musí pro prázdnou horní mez automaticky nastavit K2121/{i} na 0.");
   assert.ok(mainCode.includes("function isPortalSingleFilePath("), "main.cjs musí rozpoznat jedno-souborové cesty xdg-document-portal pro Flatpak.");
+  assert.ok(!mainCode.includes('return Boolean(process.env && process.env.FLATPAK_ID) || /^\\/run\\/user\\/\\d+\\/doc\\//'), "isPortalSingleFilePath nesmí označit všechny Flatpak cesty jako single-file portal.");
   assert.ok(mainCode.includes('status: "flatpak-available"'), "checkFlatpakUpdates() musí vracet status 'flatpak-available' shodný s rendererem.");
   assert.ok(mainCode.includes("pdfRenderQueue"), "main.cjs musí serializovat generování vektorových PDF.");
   assert.ok(mainCode.includes("measurementSummaryCache"), "main.cjs musí cachovat souhrny historie měření.");
+  assert.ok(mainCode.includes('"measurements:hasDuplicate"'), "main.cjs musí poskytovat rychlý IPC kanál measurements:hasDuplicate.");
+  assert.ok(mainCode.includes("setDesktopName"), "main.cjs musí nastavit FLATPAK_ID desktopName pro Wayland.");
+  assert.ok(bootJs.includes("function getAdminName()"), "js/boot.js musí definovat getAdminName() pro export zálohy.");
+  assert.ok(exportJs.includes("formatDfqToleranceAscii"), "js/export.js musí převádět toleranci do ASCII bezpečného formátu pro Windows-1250.");
+  assert.ok(pdfJs.includes("counter(page)"), "Vektorové PDF protokoly musí mít číslování stránek.");
+  const roundedCap = resolveSpcCapabilityStatus(
+    { n: 10, stdDev: 0.1, cp: 1.326, cpk: 1.326, average: 10 },
+    1.33,
+    10,
+    10,
+    { lower: 9.6, upper: 10.4 }
+  );
+  assert.equal(roundedCap.cpkDisplay, "1.33");
+  assert.equal(roundedCap.tone, "ok", "Štítek Cpk musí odpovídat zaokrouhlené zobrazené hodnotě (1.33 >= 1.33).");
   const settingsPageIdx = html.indexOf('id="settings-page"');
   const toastIdx = html.indexOf('id="settings-save-toast"');
   const settingsEndIdx = html.indexOf("</section>", settingsPageIdx);

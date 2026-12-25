@@ -219,7 +219,8 @@
           characteristicsDraft = next;
           renderCharacteristics();
           showSettingsSaveToast(t("Charakteristika byla odebrána."), false, () => {
-            if (editedPartId !== targetPartId) {
+            const switchedAway = editedPartId !== targetPartId;
+            if (switchedAway) {
               const targetPart = parts.find((entry) => entry.id === targetPartId);
               if (!targetPart) {
                 return;
@@ -231,7 +232,7 @@
               renderPartOptions();
               renderPartHeaderFields();
             }
-            const restored = editedPartId === targetPartId && characteristicsDraftPartId === targetPartId
+            const restored = !switchedAway && editedPartId === targetPartId && characteristicsDraftPartId === targetPartId
               ? collectCharacteristics()
               : structuredClone(characteristicsDraft || []);
             restored.splice(Math.min(index, restored.length), 0, removed);
@@ -333,7 +334,14 @@
     }
 
     document.querySelector("#refresh-pdf-preview").addEventListener("click", refreshPdfPreview);
+    let preScanSerialSnapshot = { partId: "", serial: "" };
+    document.querySelector("#serial-number").addEventListener("focus", (event) => {
+      preScanSerialSnapshot = { partId: selectedPartId, serial: event.currentTarget.value };
+    });
     document.querySelector("#serial-number").addEventListener("input", () => {
+      if (!isScannerModeEnabled()) {
+        preScanSerialSnapshot = { partId: selectedPartId, serial: form.elements.serialNumber.value };
+      }
       saveMeasurementDraft(selectedPartId);
       schedulePdfPreviewRefresh();
     });
@@ -737,7 +745,9 @@
         renderPartHeaderFields();
         renderCharacteristics();
         if (selectedPartId === editedPartId) {
+          saveMeasurementDraft(selectedPartId);
           renderMeasurements();
+          restoreMeasurementDraft(selectedPartId);
         } else {
           updateMeasurementAvailability();
         }
@@ -835,12 +845,16 @@
       event.target.checked = generatePdf;
     });
 
-    document.querySelector("#check-for-updates").addEventListener("click", async () => {
+    document.querySelector("#check-for-updates").addEventListener("click", async (event) => {
+      const checkBtn = event.currentTarget;
       const updateStatus = document.querySelector("#update-status");
+      if (checkBtn.disabled) return;
+      checkBtn.disabled = true;
       updateStatus.className = "hint";
       updateStatus.textContent = t("Kontroluji aktualizace…");
       if (!window.electronAPI?.checkForUpdates) {
         updateStatus.textContent = t("Automatická kontrola je dostupná po spuštění aplikace v Electronu.");
+        checkBtn.disabled = false;
         return;
       }
       try {
@@ -867,6 +881,8 @@
       } catch (error) {
         updateStatus.className = "hint error";
         updateStatus.textContent = t("Kontrola aktualizace se nepodařila: {0}", error.message);
+      } finally {
+        checkBtn.disabled = false;
       }
     });
 

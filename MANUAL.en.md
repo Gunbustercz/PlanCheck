@@ -1,12 +1,12 @@
 # User Guide – PlanCheck
 
-Version 3.0.1
+Version 3.1.0
 
 ## 1. What the application is for
 
 PlanCheck is an offline desktop application for entering product data and measurements, checking measured values against two-sided and one-sided tolerances, performing **SPC** process capability analysis, and generating **Q-DAS DFQ files** and **vector PDF reports**. It also supports direct **OK / NOK** attribute inspection and custom numeric characteristic types.
 
-A fresh installation starts without pre-filled parts or operators. On first launch, a setup wizard lets you create the **main administrator** (automatically added to the operator list) and an optional **Settings PIN lock**. Before measuring, create at least one part, configure its header and characteristics, and review the operator list.
+A fresh installation starts without pre-filled parts or operators. On first launch, a setup wizard lets you create the **main administrator** (automatically added to the operator list) together with a **4–12 digit Settings PIN lock** (or skip the wizard). Before measuring, create at least one part, configure its header and characteristics, and review the operator list.
 
 ## 2. Regular measurement
 

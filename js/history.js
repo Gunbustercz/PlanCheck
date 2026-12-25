@@ -1,10 +1,14 @@
 "use strict";
 
     function toNumberOrNull(value) {
-      if (value === null || value === undefined || value === "") {
+      if (value === null || value === undefined) {
         return null;
       }
-      const parsed = Number(String(value).replace(",", "."));
+      const text = String(value).trim();
+      if (text === "") {
+        return null;
+      }
+      const parsed = Number(text.replace(",", "."));
       return Number.isFinite(parsed) ? parsed : null;
     }
 
@@ -755,21 +759,37 @@
       for (const record of records) {
         const snapshot = Array.isArray(record.characteristics) ? record.characteristics : [];
         const results = Array.isArray(record.results) ? record.results : [];
+        let matchedIdx = -1;
         const byIndexResult = results[resolvedIndex];
         const byIndexSnapshot = snapshot[resolvedIndex];
-        let result = null;
-        if (byIndexResult && (!characteristic.number || byIndexResult.number === characteristic.number) &&
-            (!byIndexSnapshot || byIndexSnapshot.name === characteristic.name)) {
-          result = byIndexResult;
+        if (byIndexResult && byIndexSnapshot &&
+            String(byIndexSnapshot.number || "") === String(characteristic.number || "") &&
+            String(byIndexSnapshot.name || "") === String(characteristic.name || "")) {
+          matchedIdx = resolvedIndex;
         } else {
-          const snapshotIndex = snapshot.findIndex((entry) => entry && entry.number === characteristic.number && entry.name === characteristic.name);
-          result = (snapshotIndex >= 0 ? results[snapshotIndex] : undefined)
-            || results.find((entry) => characteristic.number && entry.number === characteristic.number)
-            || results.find((entry) => entry.name && entry.name === characteristic.name)
-            || null;
+          matchedIdx = snapshot.findIndex((entry) =>
+            entry &&
+            String(entry.number || "") === String(characteristic.number || "") &&
+            String(entry.name || "") === String(characteristic.name || "")
+          );
         }
+        const matchedSnapshot = matchedIdx >= 0 ? snapshot[matchedIdx] : null;
+        const result = matchedIdx >= 0
+          ? results[matchedIdx]
+          : (characteristic.number
+            ? results.find((entry) => entry && String(entry.number || "") === String(characteristic.number) && (!entry.name || String(entry.name) === String(characteristic.name || "")))
+            : null);
         if (!result) {
           continue;
+        }
+        if (matchedSnapshot) {
+          const snapBinary = matchedSnapshot.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+          if (snapBinary !== binary) {
+            continue;
+          }
+          if (!binary && characteristic.unit && matchedSnapshot.unit && matchedSnapshot.unit !== characteristic.unit) {
+            continue;
+          }
         }
         if (binary) {
           const ok = String(result.value).trim() === "0";
@@ -958,6 +978,7 @@
             [t("Cílové Cpk"), `≥ ${formatHistoryNumber(cpkTarget)}`],
             [t("Průměr (X̄)"), `${formatHistoryNumber(Number(metrics.average.toFixed(4)))}${unitSuffix}`],
             [t("Sm. odchylka (s)"), metrics.stdDev !== null ? formatHistoryNumber(Number(metrics.stdDev.toFixed(4))) : "—"],
+            [t("Pp / Ppk"), metrics.ppk !== null ? `${metrics.pp !== null ? formatHistoryNumber(Number(metrics.pp.toFixed(2))) : "—"} / ${formatHistoryNumber(Number(metrics.ppk.toFixed(2)))}` : "—"],
             [t("Minimum"), `${formatHistoryNumber(metrics.min)}${unitSuffix}`],
             [t("Maximum"), `${formatHistoryNumber(metrics.max)}${unitSuffix}`],
             [t("Rozpětí (R)"), `${formatHistoryNumber(Number(rangeVal.toFixed(4)))}${unitSuffix}`],
@@ -1037,7 +1058,18 @@
         ctx.fillText(t("Žádná data k zobrazení."), width / 2, height / 2);
         return;
       }
-      const margin = { left: 58, right: 56, top: 24, bottom: 44 };
+      const sampleNums = [
+        ...points.map((p) => p.value),
+        ...(Number.isFinite(limits?.lower) ? [limits.lower] : []),
+        ...(Number.isFinite(limits?.upper) ? [limits.upper] : []),
+        ...(Number.isFinite(limits?.nominal) ? [limits.nominal] : [])
+      ];
+      ctx.font = "500 11px system-ui, sans-serif";
+      const maxLabelWidth = sampleNums.reduce((acc, v) => {
+        const txt = typeof formatHistoryNumber === "function" ? formatHistoryNumber(Number(v.toFixed(4))) : String(v);
+        return Math.max(acc, ctx.measureText(txt).width);
+      }, 36);
+      const margin = { left: Math.min(104, Math.max(58, Math.ceil(maxLabelWidth + 20))), right: 56, top: 24, bottom: 44 };
       const plotWidth = Math.max(120, width - margin.left - margin.right);
       const plotHeight = Math.max(120, height - margin.top - margin.bottom);
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
@@ -1297,6 +1329,24 @@
     const analysisCanvasEl = document.querySelector("#analysis-chart");
     const analysisTooltipEl = document.querySelector("#analysis-tooltip");
     if (analysisCanvasEl && analysisTooltipEl) {
+      analysisCanvasEl.addEventListener("click", (event) => {
+        if (!lastAnalysisRender?.characteristic || lastChartHitPoints.length === 0) return;
+        const rect = analysisCanvasEl.getBoundingClientRect();
+        const mx = event.clientX - rect.left;
+        const my = event.clientY - rect.top;
+        let nearest = null;
+        let minDist = 18;
+        for (const hp of lastChartHitPoints) {
+          const dist = Math.hypot(hp.x - mx, hp.y - my);
+          if (dist < minDist) {
+            minDist = dist;
+            nearest = hp;
+          }
+        }
+        if (nearest?.point?.sourceRecord && typeof openMeasurementDetail === "function") {
+          openMeasurementDetail({ record: nearest.point.sourceRecord, local: false });
+        }
+      });
       analysisCanvasEl.addEventListener("mousemove", (event) => {
         if (!lastAnalysisRender?.characteristic || lastChartHitPoints.length === 0) {
           analysisTooltipEl.hidden = true;

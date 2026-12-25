@@ -1,12 +1,12 @@
 # Benutzerhandbuch – PlanCheck
 
-Version 3.0.1
+Version 3.1.0
 
 ## 1. Zweck der Anwendung
 
 PlanCheck ist eine Offline-Desktop-Anwendung zur Erfassung von Produktdaten und Messwerten, zur Prüfung gegen zweiseitige und einseitige Toleranzen, zur statistischen Prozessregelung (**SPC**) sowie zur Erstellung von **Q-DAS-DFQ-Dateien** und **vektorbasierten PDF-Protokollen**. Unterstützt werden sowohl numerische Merkmale als auch direkte **OK / NOK**-Prüfmerkmale und benutzerdefinierte Merkmalstypen.
 
-Eine Neuinstallation startet ohne vorgefüllte Teile oder Bediener. Beim ersten Start führt ein Assistent durch die Anlage des **Hauptadministrators** (wird automatisch auch als Bediener gespeichert) und einer optionalen **PIN-Sperre für die Einstellungen**. Legen Sie anschließend mindestens ein Teil mit Kopfdaten und Merkmalen an.
+Eine Neuinstallation startet ohne vorgefüllte Teile oder Bediener. Beim ersten Start führt ein Assistent durch die Anlage des **Hauptadministrators** (wird automatisch auch als Bediener gespeichert) zusammen mit einer **4–12-stelligen PIN-Sperre für die Einstellungen** (der Assistent kann auch übersprungen werden). Legen Sie anschließend mindestens ein Teil mit Kopfdaten und Merkmalen an.
 
 ## 2. Reguläre Messung
 

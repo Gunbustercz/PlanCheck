@@ -1,12 +1,12 @@
 # Uživatelský návod – PlanCheck
 
-Verze 3.0.1
+Verze 3.1.0
 
 ## 1. K čemu aplikace slouží
 
 Aplikace slouží k zadání údajů o výrobku a měření, kontrole naměřených hodnot vůči nastaveným oboustranným i jednostranným tolerancím, statistické analýze **SPC** a tvorbě **souborů DFQ (Q-DAS)** a **vektorových PDF protokolů**. Podporuje také přímý výběr výsledku **OK / NOK** a vlastní typy číselných charakteristik.
 
-Nová instalace začíná bez předvyplněných dílů a obsluh. Při prvním spuštění aplikace nabídne vytvoření **hlavního správce** (jeho jméno se automaticky přidá do seznamu obsluh) a volitelného **PIN zámku nastavení**. Před měřením založte alespoň jeden díl, nastavte jeho hlavičku a charakteristiky a zkontrolujte seznam obsluh.
+Nová instalace začíná bez předvyplněných dílů a obsluh. Při prvním spuštění aplikace nabídne průvodce vytvořením **hlavního správce** (jeho jméno se automaticky přidá do seznamu obsluh) spolu s **4–12místným PIN zámkem nastavení** (průvodce lze i přeskočit). Před měřením založte alespoň jeden díl, nastavte jeho hlavičku a charakteristiky a zkontrolujte seznam obsluh.
 
 ## 2. Běžné měření
 

@@ -106,9 +106,10 @@ async function verifyCopy(source, destination) {
   }
 }
 
-async function verifyPreserved(backup, updated, manifest) {
+async function verifyPreserved(backup, updated, manifest, removedFiles = new Set()) {
   for (const name of await filesIn(backup)) {
-    if (name.toLowerCase() === MANIFEST.toLowerCase() || manifest.has(name.toLowerCase())) continue;
+    const key = name.toLowerCase();
+    if (key === MANIFEST.toLowerCase() || manifest.has(key) || removedFiles.has(key)) continue;
     if (await hashFile(path.join(backup, name)) !== await hashFile(path.join(updated, name))) {
       throw new Error(`User file verification failed: ${name}`);
     }
@@ -120,7 +121,7 @@ async function waitForExit(pid) {
     try {
       process.kill(pid, 0);
     } catch (error) {
-      if (error.code === "ESRCH") return;
+      if (error.code === "ESRCH" || error.code === "EPERM") return;
       throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -135,7 +136,10 @@ async function launchAndWait(executable, version, readyPath, cleanupDirectory) {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   const child = spawn(executable, [`--portable-update-ready=${argument}`], {
-    detached: true, stdio: "ignore", env
+    cwd: path.dirname(executable),
+    detached: true,
+    stdio: "ignore",
+    env
   });
   let spawnError;
   child.on("error", (error) => { spawnError = error; });
@@ -175,6 +179,21 @@ async function renameWithRetry(from, to) {
   }
 }
 
+async function removeEmptyParents(filePath, stopDir) {
+  let dir = path.dirname(filePath);
+  const resolvedStop = path.resolve(stopDir);
+  while (path.resolve(dir) !== resolvedStop) {
+    try {
+      const entries = await fs.readdir(dir);
+      if (entries.length > 0) break;
+      await fs.rmdir(dir);
+      dir = path.dirname(dir);
+    } catch {
+      break;
+    }
+  }
+}
+
 async function applyUpdate({ root, source, executableName, version, pid, cleanupDirectory }, hooks = {}) {
   const resolvedRoot = path.resolve(root);
   const resolvedSource = path.resolve(source);
@@ -191,10 +210,12 @@ async function applyUpdate({ root, source, executableName, version, pid, cleanup
   }
   if (pid) await waitForExit(pid);
   const sourceManifest = await validateSource(source, executableName);
+  const oldManifest = await readManifest(root);
   await ensureSafeReplacement(root, sourceManifest);
   const workspace = await fs.mkdtemp(path.join(path.dirname(root), ".plancheck-update-"));
   const stage = path.join(workspace, "stage");
   const backup = path.join(workspace, "previous");
+  const removedFiles = new Set();
   let originalMoved = false;
   let updatedMoved = false;
   let success = false;
@@ -207,13 +228,28 @@ async function applyUpdate({ root, source, executableName, version, pid, cleanup
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.copyFile(path.join(source, name), target);
     }
+    // Remove unmodified files from oldManifest that no longer exist in sourceManifest
+    for (const [key, oldEntry] of oldManifest.entries()) {
+      if (sourceManifest.has(key)) continue;
+      const stageTarget = path.join(stage, oldEntry.name);
+      try {
+        const currentHash = await hashFile(stageTarget);
+        if (currentHash === oldEntry.hash) {
+          await fs.rm(stageTarget, { force: true });
+          await removeEmptyParents(stageTarget, stage);
+          removedFiles.add(key);
+        }
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
     await validateSourceSubset(stage, sourceManifest);
     await renameWithRetry(root, backup);
     originalMoved = true;
     await renameWithRetry(stage, root);
     updatedMoved = true;
     await ensureSafeReplacement(backup, sourceManifest);
-    await verifyPreserved(backup, root, sourceManifest);
+    await verifyPreserved(backup, root, sourceManifest, removedFiles);
     await (hooks.launchAndWait || launchAndWait)(
       path.join(root, executableName), version, path.join(workspace, "ready"), cleanupDirectory
     );

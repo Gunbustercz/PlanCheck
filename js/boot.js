@@ -227,7 +227,7 @@
     const settingsList = document.querySelector("#settings-list");
     const partsStatus = document.querySelector("#parts-status");
     const characteristicsStatus = document.querySelector("#characteristics-status");
-    const APP_VERSION = "3.0.1";
+    const APP_VERSION = "3.1.0";
     document.querySelector("#about-version").textContent = APP_VERSION;
     const footerVersion = document.querySelector("#footer-version");
     if (footerVersion) footerVersion.textContent = APP_VERSION;
@@ -473,7 +473,7 @@
       if (activeCard) {
         activeCard.classList.add("is-keypad-active");
         if (typeof activeCard.scrollIntoView === "function") {
-          activeCard.scrollIntoView({ behavior: "smooth", block: "center" });
+          activeCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       }
       syncKeypadHeader();
@@ -521,7 +521,7 @@
           const card = nextField.closest?.(".measurement");
           const okBtn = card?.querySelector(".binary-choice-ok");
           if (typeof card?.scrollIntoView === "function") {
-            card.scrollIntoView({ behavior: "smooth", block: "center" });
+            card.scrollIntoView({ behavior: "smooth", block: "nearest" });
           }
           okBtn?.focus();
           return true;
@@ -542,7 +542,9 @@
         return;
       }
       if (key === "prev") {
-        moveMeasurementField(keypadTargetInput, -1);
+        if (!moveMeasurementField(keypadTargetInput, -1)) {
+          keypadTargetInput.focus();
+        }
         return;
       }
       if (key === "enter") {
@@ -838,6 +840,14 @@
       return Boolean(loadSettingsPinRecord());
     }
 
+    function getAdminName() {
+      try {
+        return localStorage.getItem(ADMIN_NAME_STORAGE_KEY) || "";
+      } catch {
+        return "";
+      }
+    }
+
     function saveAdminAndRegisterOperator(rawName) {
       const cleanName = typeof safeLine === "function"
         ? safeLine(String(rawName || ""), t("Jméno hlavního správce"))
@@ -858,6 +868,7 @@
         }
         if (typeof renderOperatorList === "function") renderOperatorList();
         if (typeof renderOperatorOptions === "function") renderOperatorOptions(cleanName);
+        if (typeof renderPartHeaderFields === "function") renderPartHeaderFields();
         if (typeof updateMeasurementAvailability === "function") updateMeasurementAvailability();
         if (typeof schedulePdfPreviewRefresh === "function") schedulePdfPreviewRefresh();
       }
@@ -1103,6 +1114,46 @@
     }
 
     updatePinLockUi();
+
+    // Auto-lock Settings after 10 minutes of inactivity when PIN lock is active
+    const SETTINGS_AUTO_LOCK_MS = 10 * 60 * 1000;
+    let settingsAutoLockTimer = null;
+    function resetSettingsAutoLockTimer() {
+      if (settingsAutoLockTimer) {
+        window.clearTimeout(settingsAutoLockTimer);
+        settingsAutoLockTimer = null;
+      }
+      if (!settingsUnlocked || !isSettingsPinConfigured() || !settingsPage || settingsPage.hidden) {
+        return;
+      }
+      settingsAutoLockTimer = window.setTimeout(() => {
+        if (settingsUnlocked && isSettingsPinConfigured() && !settingsPage.hidden) {
+          settingsUnlocked = false;
+          if (typeof setPage === "function") setPage("measurement");
+          showSettingsSaveToast(t("Nastavení bylo po nečinnosti automaticky uzamčeno."));
+        }
+      }, SETTINGS_AUTO_LOCK_MS);
+    }
+    for (const evtName of ["pointerdown", "keydown", "input"]) {
+      document.addEventListener(evtName, () => {
+        if (settingsUnlocked && settingsPage && !settingsPage.hidden && isSettingsPinConfigured()) {
+          resetSettingsAutoLockTimer();
+        }
+      }, { passive: true });
+    }
+
+    // Enter key shortcuts on standalone Settings inputs
+    const bindEnterToButton = (inputSel, buttonSel) => {
+      document.querySelector(inputSel)?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          document.querySelector(buttonSel)?.click();
+        }
+      });
+    };
+    bindEnterToButton("#new-operator", "#add-operator");
+    bindEnterToButton("#admin-name-input", "#save-admin-name");
+    bindEnterToButton("#pin-confirm-input", "#save-pin-lock");
 
     document.addEventListener("keydown", (event) => {
       if (getOpenAppModals().length > 0 || document.querySelector("dialog[open]")) {

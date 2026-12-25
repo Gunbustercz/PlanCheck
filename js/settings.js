@@ -7,6 +7,10 @@
       }
       const showSettings = page === "settings";
       const showHistory = page === "history";
+      if ((showSettings || showHistory) && typeof keypadTargetInput !== "undefined" && typeof updateKeypadVisibility === "function") {
+        keypadTargetInput = null;
+        updateKeypadVisibility();
+      }
       document.body.dataset.page = showSettings ? "settings" : showHistory ? "history" : "measurement";
       measurementPage.hidden = showSettings || showHistory;
       settingsPage.hidden = !showSettings;
@@ -20,6 +24,7 @@
       }
       if (showSettings) {
         updatePinLockUi();
+        if (typeof resetSettingsAutoLockTimer === "function") resetSettingsAutoLockTimer();
         resetDfqEditorDraft();
         if (typeof resetCharacteristicsDraft === "function") {
           resetCharacteristicsDraft();
@@ -495,8 +500,8 @@
       if (data.palette !== undefined) {
         entries.push([PALETTE_STORAGE_KEY, data.palette]);
       }
-      if (data.adminName !== undefined && typeof ADMIN_NAME_STORAGE_KEY === "string") {
-        entries.push([ADMIN_NAME_STORAGE_KEY, data.adminName]);
+      if (typeof data.adminName === "string" && data.adminName.trim() && typeof ADMIN_NAME_STORAGE_KEY === "string") {
+        entries.push([ADMIN_NAME_STORAGE_KEY, data.adminName.trim()]);
       }
       let previousValues;
       try {

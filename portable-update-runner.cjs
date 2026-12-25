@@ -1,5 +1,6 @@
 "use strict";
 
+const os = require("node:os");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
@@ -13,6 +14,7 @@ function notify(message) {
   const powershell = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const script = "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show($env:PLANCHECK_UPDATE_MESSAGE, 'PlanCheck') | Out-Null";
   const child = spawn(powershell, ["-NoProfile", "-Command", script], {
+    cwd: os.tmpdir(),
     detached: true,
     stdio: "ignore",
     windowsHide: true,
@@ -45,7 +47,10 @@ async function run() {
       const env = { ...process.env };
       delete env.ELECTRON_RUN_AS_NODE;
       const child = spawn(executable, [`--portable-update-cleanup=${cleanup}`], {
-        detached: true, stdio: "ignore", env
+        cwd: config.root,
+        detached: true,
+        stdio: "ignore",
+        env
       });
       child.on("error", (spawnError) => notify(`${message}\n${spawnError.message}`));
       child.unref();

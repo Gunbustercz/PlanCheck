@@ -287,6 +287,12 @@
         duplicateButton.textContent = t("Duplikovat");
         duplicateButton.setAttribute("aria-label", t("Duplikovat díl {0}", part.name));
         duplicateButton.addEventListener("click", () => duplicatePart(part.id));
+        const exportButton = document.createElement("button");
+        exportButton.type = "button";
+        exportButton.className = "secondary";
+        exportButton.textContent = t("Exportovat");
+        exportButton.setAttribute("aria-label", t("Exportovat díl {0}", part.name));
+        exportButton.addEventListener("click", () => exportSinglePart(part.id));
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
         deleteButton.className = "danger";
@@ -294,9 +300,47 @@
         deleteButton.disabled = false;
         deleteButton.setAttribute("aria-label", t("Smazat díl {0}", part.name));
         deleteButton.addEventListener("click", () => deletePart(part.id));
-        actions.append(editButton, duplicateButton, deleteButton);
+        actions.append(editButton, duplicateButton, exportButton, deleteButton);
         row.append(info, actions);
         list.append(row);
+      }
+    }
+
+    async function exportSinglePart(partId) {
+      const source = parts.find((item) => item.id === partId);
+      if (!source) return;
+      const payload = JSON.stringify({
+        format: "schlote-part-draft",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        part: structuredClone(source)
+      }, null, 2);
+      const safeName = String(source.name || "dil")
+        .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]+/g, "_")
+        .replace(/\s+/g, "_")
+        .slice(0, 60) || "dil";
+      const filename = `plancheck-dil-${safeName}.json`;
+      try {
+        if (window.electronAPI?.saveBackup) {
+          const savedPath = await window.electronAPI.saveBackup(filename, payload);
+          partsStatus.className = "hint success";
+          partsStatus.textContent = t("Díl „{0}“ byl exportován do: {1}", source.name, savedPath);
+          showSettingsSaveToast(t("Díl byl exportován."));
+          return;
+        }
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        partsStatus.className = "hint success";
+        partsStatus.textContent = t("Díl „{0}“ byl exportován.", source.name);
+        showSettingsSaveToast(t("Díl byl exportován."));
+      } catch (error) {
+        partsStatus.className = "hint error";
+        partsStatus.textContent = t("Díl se nepodařilo exportovat: {0}", error.message);
       }
     }
 
