@@ -711,44 +711,7 @@
       return PlanCheckCore.computeSpcMetrics(values, lower, upper);
     }
 
-    async function renderAnalysis() {
-      const token = ++analysisRequestToken;
-      hoveredChartIndex = -1;
-      const tooltipEl = document.querySelector("#analysis-tooltip");
-      if (tooltipEl) tooltipEl.hidden = true;
-      const status = document.querySelector("#analysis-status");
-      const stats = document.querySelector("#analysis-stats");
-      const canvas = document.querySelector("#analysis-chart");
-      stats.replaceChildren();
-      const part = analysisSelectedPart();
-      if (!part) {
-        lastAnalysisRender = { characteristic: null, points: [], limits: {} };
-        status.textContent = t("Pro analýzu nejprve založte díl a vyberte ho výše.");
-        drawAnalysisChart(canvas, null, [], {});
-        return;
-      }
-      const characteristicIndex = part.characteristics.findIndex((entry, index) => characteristicKey(entry, index) === analysisCharacteristicKey);
-      const resolvedIndex = characteristicIndex >= 0 ? characteristicIndex : 0;
-      const characteristic = part.characteristics[resolvedIndex] || null;
-      if (!characteristic) {
-        lastAnalysisRender = { characteristic: null, points: [], limits: {} };
-        status.textContent = t("Díl nemá žádnou měřenou charakteristiku.");
-        drawAnalysisChart(canvas, null, [], {});
-        return;
-      }
-      const items = historyMeasurements
-        .filter((item) => item.partId === part.id)
-        .sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
-      if (items.length === 0) {
-        lastAnalysisRender = { characteristic, points: [], limits: {} };
-        status.textContent = t("Pro vybraný díl zatím nejsou uložená žádná měření.");
-        drawAnalysisChart(canvas, characteristic, [], {});
-        return;
-      }
-      const { records, shownCount } = await loadRecordsForItems(items);
-      if (token !== analysisRequestToken) {
-        return;
-      }
+    function buildSpcPointsForCharacteristic(records, characteristic, resolvedIndex) {
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
       const limits = {
         lower: toNumberOrNull(characteristic.lowerLimit),
@@ -798,7 +761,8 @@
             serialNumber: record.serialNumber || "",
             operator: record.operator || "",
             value: ok ? 1 : 0,
-            ok
+            ok,
+            sourceRecord: record
           });
         } else {
           const numericValue = toNumberOrNull(result.rawValue ?? result.value);
@@ -811,10 +775,53 @@
             serialNumber: record.serialNumber || "",
             operator: record.operator || "",
             value: numericValue,
-            ok: evalOk === null ? result.ok === true : evalOk
+            ok: evalOk === null ? result.ok === true : evalOk,
+            sourceRecord: record
           });
         }
       }
+      return { binary, limits, points };
+    }
+
+    async function renderAnalysis() {
+      const token = ++analysisRequestToken;
+      hoveredChartIndex = -1;
+      const tooltipEl = document.querySelector("#analysis-tooltip");
+      if (tooltipEl) tooltipEl.hidden = true;
+      const status = document.querySelector("#analysis-status");
+      const stats = document.querySelector("#analysis-stats");
+      const canvas = document.querySelector("#analysis-chart");
+      stats.replaceChildren();
+      const part = analysisSelectedPart();
+      if (!part) {
+        lastAnalysisRender = { characteristic: null, points: [], limits: {} };
+        status.textContent = t("Pro analýzu nejprve založte díl a vyberte ho výše.");
+        drawAnalysisChart(canvas, null, [], {});
+        return;
+      }
+      const characteristicIndex = part.characteristics.findIndex((entry, index) => characteristicKey(entry, index) === analysisCharacteristicKey);
+      const resolvedIndex = characteristicIndex >= 0 ? characteristicIndex : 0;
+      const characteristic = part.characteristics[resolvedIndex] || null;
+      if (!characteristic) {
+        lastAnalysisRender = { characteristic: null, points: [], limits: {} };
+        status.textContent = t("Díl nemá žádnou měřenou charakteristiku.");
+        drawAnalysisChart(canvas, null, [], {});
+        return;
+      }
+      const items = historyMeasurements
+        .filter((item) => item.partId === part.id)
+        .sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
+      if (items.length === 0) {
+        lastAnalysisRender = { characteristic, points: [], limits: {} };
+        status.textContent = t("Pro vybraný díl zatím nejsou uložená žádná měření.");
+        drawAnalysisChart(canvas, characteristic, [], {});
+        return;
+      }
+      const { records, shownCount } = await loadRecordsForItems(items);
+      if (token !== analysisRequestToken) {
+        return;
+      }
+      const { binary, limits, points } = buildSpcPointsForCharacteristic(records, characteristic, resolvedIndex);
       const chartTitleEl = document.querySelector("#analysis-chart-title");
       const chartSubEl = document.querySelector("#analysis-chart-subtitle");
       const chartLegendEl = document.querySelector("#analysis-chart-legend");
@@ -1846,6 +1853,125 @@
           if (outcome?.saved) {
             statusEl.className = "hint success";
             statusEl.textContent = t("SPC protokol PDF byl uložen.");
+          } else {
+            statusEl.className = "hint";
+            statusEl.textContent = t("Export byl zrušen.");
+          }
+        }
+      } catch (error) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("SPC protokol PDF se nepodařilo vytvořit: {0}", error.message);
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.querySelector("#export-analysis-part-pdf")?.addEventListener("click", async (event) => {
+      const btn = event.currentTarget;
+      if (btn.disabled) return;
+      const statusEl = document.querySelector("#analysis-status");
+      const part = analysisSelectedPart();
+      if (!part) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Pro analýzu nejprve založte díl a vyberte ho výše.");
+        }
+        return;
+      }
+      if (!Array.isArray(part.characteristics) || part.characteristics.length === 0) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Díl nemá žádnou měřenou charakteristiku.");
+        }
+        return;
+      }
+      const items = historyMeasurements
+        .filter((item) => item.partId === part.id)
+        .sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
+      if (items.length === 0) {
+        if (statusEl) {
+          statusEl.className = "hint error";
+          statusEl.textContent = t("Pro vybraný díl zatím nejsou uložená žádná měření.");
+        }
+        return;
+      }
+      btn.disabled = true;
+      try {
+        if (statusEl) {
+          statusEl.className = "hint";
+          statusEl.textContent = t("Vytvářím kompletní SPC protokol PDF pro celý díl...");
+        }
+        const { records, shownCount } = await loadRecordsForItems(items);
+        const sections = [];
+        for (let idx = 0; idx < part.characteristics.length; idx++) {
+          const characteristic = part.characteristics[idx];
+          const { binary, limits, points } = buildSpcPointsForCharacteristic(records, characteristic, idx);
+          const metrics = !binary && points.length > 0
+            ? computeSpcMetrics(points.map((p) => p.value), limits.lower, limits.upper)
+            : null;
+          const cpkTarget = Number(typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(characteristic.cpkTarget) : (characteristic.cpkTarget || 1.33)) || 1.33;
+          const exportCanvas = document.createElement("canvas");
+          drawAnalysisChart(exportCanvas, characteristic, points, limits, true);
+          sections.push({
+            characteristic,
+            limits,
+            metrics,
+            points,
+            cpkTarget,
+            chartDataUrl: exportCanvas.toDataURL("image/png"),
+            canvas: exportCanvas
+          });
+        }
+        const createdAt = new Date();
+        const sampleLimitSelect = document.querySelector("#analysis-sample-limit");
+        const sampleRangeLabel = sampleLimitSelect?.selectedOptions?.[0]?.textContent?.trim()
+          || String(shownCount || records.length);
+        let pdfBlob;
+        if (window.electronAPI?.renderVectorPdf) {
+          const html = buildFullPartSpcReportPdfHtml({
+            partName: part.name,
+            sections,
+            createdAt,
+            sampleRangeLabel
+          });
+          const bytes = await window.electronAPI.renderVectorPdf(html);
+          pdfBlob = new Blob([bytes], { type: "application/pdf" });
+        } else {
+          // Fallback pro prohlížeč: jedna A4 stránka na každou charakteristiku.
+          const pageImages = [];
+          for (const sec of sections) {
+            const a4Canvas = document.createElement("canvas");
+            a4Canvas.width = 1240;
+            a4Canvas.height = 1754;
+            const a4Ctx = a4Canvas.getContext("2d");
+            a4Ctx.fillStyle = "#ffffff";
+            a4Ctx.fillRect(0, 0, a4Canvas.width, a4Canvas.height);
+            a4Ctx.fillStyle = "#17202b";
+            a4Ctx.font = "bold 28px system-ui, sans-serif";
+            a4Ctx.fillText(t("Kompletní SPC protokol dílu"), 60, 72);
+            const charTitle = [sec.characteristic.number, sec.characteristic.name].filter(Boolean).join(" – ");
+            a4Ctx.fillStyle = "#526071";
+            a4Ctx.font = "18px system-ui, sans-serif";
+            a4Ctx.fillText(`${part.name || "—"} · ${charTitle}`, 60, 108);
+            const targetW = a4Canvas.width - 120;
+            const targetH = Math.round((sec.canvas.height / sec.canvas.width) * targetW);
+            a4Ctx.drawImage(sec.canvas, 60, 140, targetW, targetH);
+            const jpegBlob = await new Promise((resolve, reject) => {
+              a4Canvas.toBlob((res) => (res ? resolve(res) : reject(new Error(t("SPC protokol se nepodařilo vytvořit.")))), "image/jpeg", 0.92);
+            });
+            pageImages.push(new Uint8Array(await jpegBlob.arrayBuffer()));
+          }
+          pdfBlob = createPdfBlob(pageImages, 1240, 1754);
+        }
+        const safePart = sanitizeExportSegment(part.name);
+        const filename = `plancheck-spc-${safePart}-komplet-${buildExportDateStamp(createdAt)}.pdf`;
+        const outcome = await saveExportedArtifact(filename, pdfBlob, "pdf");
+        if (statusEl) {
+          if (outcome?.saved) {
+            statusEl.className = "hint success";
+            statusEl.textContent = t("Kompletní SPC protokol PDF pro celý díl byl uložen.");
           } else {
             statusEl.className = "hint";
             statusEl.textContent = t("Export byl zrušen.");

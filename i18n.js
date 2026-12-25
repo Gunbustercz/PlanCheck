@@ -805,7 +805,15 @@
     "Díl „{0}“ byl exportován do: {1}": "Part “{0}” was exported to: {1}",
     "Díl „{0}“ byl exportován.": "Part “{0}” was exported.",
     "Díl byl exportován.": "Part exported.",
-    "Díl se nepodařilo exportovat: {0}": "Could not export part: {0}"
+    "Díl se nepodařilo exportovat: {0}": "Could not export part: {0}",
+    "SPC protokol PDF (celý díl)": "SPC PDF report (whole part)",
+    "Kompletní SPC protokol dílu": "Complete Part SPC Report",
+    "Souhrn všech charakteristik": "Summary of all characteristics",
+    "Počet charakteristik": "Characteristics count",
+    "Datum vytvoření": "Created",
+    "Pro tuto charakteristiku nejsou zatím uložená žádná měření.": "No measurements saved for this characteristic yet.",
+    "Vytvářím kompletní SPC protokol PDF pro celý díl...": "Creating complete SPC PDF report for the whole part...",
+    "Kompletní SPC protokol PDF pro celý díl byl uložen.": "Complete SPC PDF report for the whole part was saved."
   };
 
   const DE = {
@@ -1608,7 +1616,15 @@
     "Díl „{0}“ byl exportován do: {1}": "Teil „{0}“ wurde exportiert nach: {1}",
     "Díl „{0}“ byl exportován.": "Teil „{0}“ wurde exportiert.",
     "Díl byl exportován.": "Teil exportiert.",
-    "Díl se nepodařilo exportovat: {0}": "Teil konnte nicht exportiert werden: {0}"
+    "Díl se nepodařilo exportovat: {0}": "Teil konnte nicht exportiert werden: {0}",
+    "SPC protokol PDF (celý díl)": "SPC-PDF-Protokoll (ganzes Teil)",
+    "Kompletní SPC protokol dílu": "Vollständiges Teile-SPC-Protokoll",
+    "Souhrn všech charakteristik": "Übersicht aller Merkmale",
+    "Počet charakteristik": "Anzahl der Merkmale",
+    "Datum vytvoření": "Erstellungsdatum",
+    "Pro tuto charakteristiku nejsou zatím uložená žádná měření.": "Für dieses Merkmal sind noch keine Messungen gespeichert.",
+    "Vytvářím kompletní SPC protokol PDF pro celý díl...": "Vollständiges SPC-PDF-Protokoll für das ganze Teil wird erstellt...",
+    "Kompletní SPC protokol PDF pro celý díl byl uložen.": "Vollständiges SPC-PDF-Protokoll für das ganze Teil wurde gespeichert."
   };
 
   const SUPPORTED_LANGUAGES = ["cs", "en", "de"];

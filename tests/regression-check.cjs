@@ -331,6 +331,8 @@ assert.ok(pkg.build.flatpak.finishArgs.includes("--filesystem=xdg-documents/Plan
   assert.ok(bootJs.includes("function getAdminName()"), "js/boot.js musí definovat getAdminName() pro export zálohy.");
   assert.ok(exportJs.includes("formatDfqToleranceAscii"), "js/export.js musí převádět toleranci do ASCII bezpečného formátu pro Windows-1250.");
   assert.ok(pdfJs.includes("counter(page)"), "Vektorové PDF protokoly musí mít číslování stránek.");
+  assert.ok(html.includes('id="export-analysis-part-pdf"'), "Stránka Analýza musí obsahovat tlačítko pro kompletní SPC PDF celého dílu.");
+  assert.ok(pdfJs.includes("function buildFullPartSpcReportPdfHtml("), "js/pdf.js musí obsahovat generátor kompletního SPC PDF pro celý díl.");
   const roundedCap = resolveSpcCapabilityStatus(
     { n: 10, stdDev: 0.1, cp: 1.326, cpk: 1.326, average: 10 },
     1.33,

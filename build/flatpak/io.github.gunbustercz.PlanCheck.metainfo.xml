@@ -110,6 +110,13 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.1.1" date="2026-12-25">
+      <description>
+        <p>Release 3.1.1: adds combined full-part SPC PDF report export (summary cover page with all characteristics plus one dedicated SPC detail page per characteristic), reusable SPC point builder fixing clickable chart point mapping, and full CS/EN/DE translations.</p>
+        <p xml:lang="cs">Vydání 3.1.1: přidán export kompletního SPC PDF protokolu za celý díl (souhrnná úvodní strana se všemi charakteristikami a samostatná detailní SPC strana pro každou charakteristiku), oprava mapování klikatelných bodů v SPC grafu a kompletní překlady CS/EN/DE.</p>
+        <p xml:lang="de">Release 3.1.1: Export eines kombinierten SPC-PDF-Protokolls für das gesamte Teil (Übersichtsseite mit allen Merkmalen sowie eine eigene SPC-Detailseite pro Merkmal), verbesserte Zuordnung klickbarer Diagrammpunkte und vollständige CS/EN/DE-Übersetzungen.</p>
+      </description>
+    </release>
     <release version="3.1.0" date="2026-12-25">
       <description>
         <p>Release 3.1.0: fixes Windows portable update CWD cleanup lock and obsolete file removal, fixes administrator name preservation in JSON backups, ASCII-safe DFQ {{characteristicTolerance}} for one-sided limits, stricter Master DMC wildcard matching and pre-scan draft preservation, characteristic Undo isolation, locked async measurement submission with header snapshots, O(1) duplicate serial IPC check, Pp/Ppk alongside Cp/Cpk, clickable SPC chart points with dynamic Y-axis margin, vector PDF page numbers, 10-minute Settings auto-lock, single-part JSON export, improved touch keypad scrolling and accessibility, Flatpak Wayland app_id and portal fixes, hardened CI/sync-release verification, and refreshed v3.1.0 training PDFs.</p>

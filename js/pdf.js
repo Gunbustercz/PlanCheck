@@ -263,11 +263,103 @@
 </html>`;
     }
 
-    function buildSpcReportPdfHtml({ partName, characteristic, limits, metrics, points, chartDataUrl, createdAt, cpkTarget }) {
-      const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
-        dateStyle: "long",
-        timeStyle: "medium"
-      }).format(createdAt);
+    const SPC_PDF_LOGO_SVG = `<svg class="topbar-logo" width="42" height="42" viewBox="0 0 256 256">
+        <rect x="34" y="28" width="174" height="206" rx="24" fill="#202e3e"/>
+        <rect x="34" y="20" width="174" height="204" rx="24" fill="#415a77"/>
+        <rect x="44" y="30" width="154" height="184" rx="16" fill="#354b65" stroke="#243447" stroke-width="2"/>
+        <path d="M62 82 L68 62 L76 62 L76 82 L82 82 L82 146 L70 146 L62 126 Z" fill="#dce4ee"/>
+        <rect x="62" y="88" width="136" height="22" rx="3" fill="#eef3f8"/>
+        <path d="M98 82 L104 64 L112 64 L112 82 L128 82 L128 114 L112 114 L106 146 L96 146 L96 114 L92 114 L92 82 Z" fill="#dce4ee"/>
+        <circle cx="184" cy="184" r="46" fill="#1b7a4e"/>
+        <circle cx="184" cy="179" r="46" fill="#26a269"/>
+        <path d="M162 180l15 15 30-32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+
+    const SPC_PDF_STYLES = `
+  @page {
+    size: A4 portrait;
+    margin: 11mm 11mm 14mm 11mm;
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-family: "Segoe UI", "DejaVu Sans", system-ui, Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, system-ui, sans-serif; color: #17202b; background: #ffffff; font-size: 8.6pt; line-height: 1.35; }
+  .spc-page-break { page-break-before: always; break-before: page; }
+  .topbar { background: #1c2735; color: #f1f5f9; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; border-bottom: 3px solid #0f766e; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-logo { width: 42px; height: 42px; flex-shrink: 0; display: block; }
+  .topbar-brand { font-size: 13pt; font-weight: 800; letter-spacing: -0.02em; }
+  .topbar-sub { font-size: 8pt; color: #9eb0c4; margin-top: 2px; }
+  .topbar-right { text-align: right; flex-shrink: 0; }
+  .topbar-app { font-size: 10pt; font-weight: 800; color: #5eead4; }
+  .topbar-date { font-size: 7.6pt; color: #cbd5e1; margin-top: 2px; }
+  .meta-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; border: 1px solid #d8e0e8; border-radius: 7px; background: #f4f6f9; margin-bottom: 10px; }
+  .meta-item span { display: block; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; font-weight: 700; }
+  .meta-item strong { display: block; font-size: 8.6pt; color: #17202b; margin-top: 1px; }
+  .dashboard { display: grid; grid-template-columns: 1.78fr 1fr; gap: 10px; align-items: stretch; margin-bottom: 12px; }
+  .chart-card { border: 1px solid #d8e0e8; border-radius: 8px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; }
+  .chart-head { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 8px 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chart-title { font-size: 9.2pt; font-weight: 700; color: #17202b; }
+  .chart-sub { font-size: 7.4pt; color: #64748b; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 7pt; color: #475569; font-weight: 600; }
+  .leg { display: inline-flex; align-items: center; gap: 4px; }
+  .leg::before { content: ""; display: inline-block; width: 11px; height: 0; border-top: 2px solid #0f766e; }
+  .leg-limit::before { border-top: 1.8px dashed #be123c; }
+  .leg-mean::before { border-top: 1.8px dotted #b45309; }
+  .leg-nom::before { border-top: 1.8px dashed #64748b; }
+  .leg-ok::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: #15803d; }
+  .leg-nok::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: #be123c; }
+  .chart-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px; background: #ffffff; }
+  .chart-body img { width: 100%; height: auto; display: block; margin: 0 auto; }
+  .sidebar { display: grid; gap: 8px; }
+  .side-card { border: 1px solid #d8e0e8; border-radius: 8px; padding: 9px 11px; background: #f8fafc; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .card-title { font-size: 7pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+  .pill { padding: 1.5px 7px; border-radius: 999px; font-size: 7pt; font-weight: 700; background: #e5eaf0; color: #475569; white-space: nowrap; }
+  .pill.is-ok { background: #ecfdf3; color: #146534; border: 1px solid #86efac; }
+  .pill.is-warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
+  .pill.is-nok { background: #fff1f2; color: #9f1239; border: 1px solid #fda4af; }
+  .cap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .cap-box { border: 1px solid #d8e0e8; border-radius: 6px; padding: 6px 8px; background: #ffffff; }
+  .cap-box span { display: block; font-size: 7pt; font-weight: 700; color: #64748b; }
+  .cap-box strong { display: block; font-family: Consolas, monospace; font-size: 12pt; font-weight: 800; color: #17202b; margin-top: 1px; }
+  .cap-box.is-ok { background: #ecfdf3; border-color: #86efac; }
+  .cap-box.is-ok strong { color: #146534; }
+  .cap-box.is-warn { background: #fffbeb; border-color: #fcd34d; }
+  .cap-box.is-warn strong { color: #92400e; }
+  .cap-box.is-nok { background: #fff1f2; border-color: #fda4af; }
+  .cap-box.is-nok strong { color: #9f1239; }
+  .pass-block { display: grid; gap: 4px; }
+  .pass-top { display: flex; justify-content: space-between; font-size: 7.8pt; color: #475569; }
+  .pass-top strong { color: #17202b; }
+  .ratio-track { height: 5px; border-radius: 999px; background: #ffe4e6; overflow: hidden; }
+  .ratio-fill { height: 100%; background: #15803d; border-radius: 999px; }
+  .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid #e2e8f0; font-size: 7.9pt; }
+  .kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .kv-row span { color: #475569; }
+  .kv-row strong { font-family: Consolas, monospace; color: #17202b; font-weight: 700; text-align: right; }
+  table { width: 100%; border-collapse: collapse; border: 1px solid #d8e0e8; border-radius: 6px; overflow: hidden; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th { background: #1c2735; color: #f8fafc; font-weight: 700; text-align: left; padding: 5.5px 7px; font-size: 7.4pt; text-transform: uppercase; letter-spacing: 0.03em; }
+  td { padding: 4.5px 7px; border-bottom: 1px solid #e2e8f0; font-size: 7.9pt; }
+  tbody tr:nth-child(even) td { background: #f8fafc; }
+  tbody tr.row-nok td { background: #fff1f2; }
+  .num-col { color: #64748b; width: 6%; }
+  .mono-col { font-family: Consolas, monospace; font-weight: 600; }
+  .result-col { text-align: center; width: 10%; }
+  .res-badge { display: inline-block; min-width: 38px; padding: 1.5px 7px; border-radius: 999px; font-size: 7.2pt; font-weight: 800; text-align: center; }
+  .res-badge.ok { background: #ecfdf3; color: #146534; border: 1px solid #86efac; }
+  .res-badge.nok { background: #be123c; color: #ffffff; }
+  .summary-empty { padding: 16px; border: 1px dashed #cbd5e1; border-radius: 8px; text-align: center; color: #64748b; font-size: 8.6pt; margin-bottom: 10px; }
+  .footer { margin-top: 10px; font-size: 7.4pt; color: #64748b; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+`;
+
+    function renderSpcCharacteristicSectionInner({ partName, characteristic, limits, metrics, points, chartDataUrl, dateText, cpkTarget }) {
       const binary = characteristic.characteristicType === BINARY_CHARACTERISTIC_TYPE;
       const unit = characteristic.unit || "";
       const unitSuffix = unit ? ` ${unit}` : "";
@@ -276,7 +368,7 @@
         return typeof formatHistoryNumber === "function" ? formatHistoryNumber(val) : String(val);
       };
       const fmtDate = (iso) => (typeof formatHistoryDate === "function" ? formatHistoryDate(iso) : String(iso || "—"));
-      const safeMetrics = metrics || { n: points.length, min: null, max: null, average: null, stdDev: null, cp: null, cpk: null };
+      const safeMetrics = metrics || { n: points.length, min: null, max: null, average: null, stdDev: null, cp: null, cpk: null, pp: null, ppk: null };
       const targetCpk = Number(cpkTarget || (typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(characteristic.cpkTarget) : characteristic.cpkTarget) || 1.33);
       const okCount = points.filter((p) => p.ok).length;
       const nokCount = points.length - okCount;
@@ -303,6 +395,7 @@
             [t("Cílové Cpk"), `≥ ${fmtNum(targetCpk)}`],
             [t("Průměr (X̄)"), safeMetrics.average !== null ? `${fmtNum(Number(safeMetrics.average.toFixed(4)))}${unitSuffix}` : "—"],
             [t("Sm. odchylka (s)"), safeMetrics.stdDev !== null ? fmtNum(Number(safeMetrics.stdDev.toFixed(4))) : "—"],
+            [t("Pp / Ppk"), safeMetrics.ppk !== null && safeMetrics.ppk !== undefined ? `${safeMetrics.pp !== null && safeMetrics.pp !== undefined ? fmtNum(Number(safeMetrics.pp.toFixed(2))) : "—"} / ${fmtNum(Number(safeMetrics.ppk.toFixed(2)))}` : "—"],
             [t("Minimum"), safeMetrics.min !== null ? `${fmtNum(safeMetrics.min)}${unitSuffix}` : "—"],
             [t("Maximum"), safeMetrics.max !== null ? `${fmtNum(safeMetrics.max)}${unitSuffix}` : "—"],
             [t("Rozpětí (R)"), rangeVal !== null ? `${fmtNum(Number(rangeVal.toFixed(4)))}${unitSuffix}` : "—"],
@@ -361,106 +454,25 @@
       }).join("");
 
       const charTitle = [characteristic.number, characteristic.name].filter(Boolean).join(" – ") || "—";
-      return `<!doctype html>
-<html lang="${escapeHtmlText(PlanCheckI18n.language)}">
-<head>
-<meta charset="utf-8">
-<style>
-  @page {
-    size: A4 portrait;
-    margin: 11mm 11mm 14mm 11mm;
-    @bottom-right {
-      content: counter(page) " / " counter(pages);
-      font-family: "Segoe UI", "DejaVu Sans", system-ui, Arial, sans-serif;
-      font-size: 7.5pt;
-      color: #64748b;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Segoe UI", Arial, system-ui, sans-serif; color: #17202b; background: #ffffff; font-size: 8.6pt; line-height: 1.35; }
-  .topbar { background: #1c2735; color: #f1f5f9; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; border-bottom: 3px solid #0f766e; }
-  .topbar-left { display: flex; align-items: center; gap: 12px; }
-  .topbar-logo { width: 42px; height: 42px; flex-shrink: 0; display: block; }
-  .topbar-brand { font-size: 13pt; font-weight: 800; letter-spacing: -0.02em; }
-  .topbar-sub { font-size: 8pt; color: #9eb0c4; margin-top: 2px; }
-  .topbar-right { text-align: right; flex-shrink: 0; }
-  .topbar-app { font-size: 10pt; font-weight: 800; color: #5eead4; }
-  .topbar-date { font-size: 7.6pt; color: #cbd5e1; margin-top: 2px; }
-  .meta-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; border: 1px solid #d8e0e8; border-radius: 7px; background: #f4f6f9; margin-bottom: 10px; }
-  .meta-item span { display: block; font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; font-weight: 700; }
-  .meta-item strong { display: block; font-size: 8.6pt; color: #17202b; margin-top: 1px; }
-  .dashboard { display: grid; grid-template-columns: 1.78fr 1fr; gap: 10px; align-items: stretch; margin-bottom: 12px; }
-  .chart-card { border: 1px solid #d8e0e8; border-radius: 8px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; }
-  .chart-head { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 8px 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .chart-title { font-size: 9.2pt; font-weight: 700; color: #17202b; }
-  .chart-sub { font-size: 7.4pt; color: #64748b; }
-  .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 7pt; color: #475569; font-weight: 600; }
-  .leg { display: inline-flex; align-items: center; gap: 4px; }
-  .leg::before { content: ""; display: inline-block; width: 11px; height: 0; border-top: 2px solid #0f766e; }
-  .leg-limit::before { border-top: 1.8px dashed #be123c; }
-  .leg-mean::before { border-top: 1.8px dotted #b45309; }
-  .leg-nom::before { border-top: 1.8px dashed #64748b; }
-  .leg-ok::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: #15803d; }
-  .leg-nok::before { width: 7px; height: 7px; border: 0; border-radius: 50%; background: #be123c; }
-  .chart-body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px; background: #ffffff; }
-  .chart-body img { width: 100%; height: auto; display: block; margin: 0 auto; }
-  .sidebar { display: grid; gap: 8px; }
-  .side-card { border: 1px solid #d8e0e8; border-radius: 8px; padding: 9px 11px; background: #f8fafc; }
-  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
-  .card-title { font-size: 7pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
-  .pill { padding: 1.5px 7px; border-radius: 999px; font-size: 7pt; font-weight: 700; background: #e5eaf0; color: #475569; }
-  .pill.is-ok { background: #ecfdf3; color: #146534; border: 1px solid #86efac; }
-  .pill.is-warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
-  .pill.is-nok { background: #fff1f2; color: #9f1239; border: 1px solid #fda4af; }
-  .cap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-  .cap-box { border: 1px solid #d8e0e8; border-radius: 6px; padding: 6px 8px; background: #ffffff; }
-  .cap-box span { display: block; font-size: 7pt; font-weight: 700; color: #64748b; }
-  .cap-box strong { display: block; font-family: Consolas, monospace; font-size: 12pt; font-weight: 800; color: #17202b; margin-top: 1px; }
-  .cap-box.is-ok { background: #ecfdf3; border-color: #86efac; }
-  .cap-box.is-ok strong { color: #146534; }
-  .cap-box.is-warn { background: #fffbeb; border-color: #fcd34d; }
-  .cap-box.is-warn strong { color: #92400e; }
-  .cap-box.is-nok { background: #fff1f2; border-color: #fda4af; }
-  .cap-box.is-nok strong { color: #9f1239; }
-  .pass-block { display: grid; gap: 4px; }
-  .pass-top { display: flex; justify-content: space-between; font-size: 7.8pt; color: #475569; }
-  .pass-top strong { color: #17202b; }
-  .ratio-track { height: 5px; border-radius: 999px; background: #ffe4e6; overflow: hidden; }
-  .ratio-fill { height: 100%; background: #15803d; border-radius: 999px; }
-  .kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid #e2e8f0; font-size: 7.9pt; }
-  .kv-row:last-child { border-bottom: 0; padding-bottom: 0; }
-  .kv-row span { color: #475569; }
-  .kv-row strong { font-family: Consolas, monospace; color: #17202b; font-weight: 700; text-align: right; }
-  table { width: 100%; border-collapse: collapse; border: 1px solid #d8e0e8; border-radius: 6px; overflow: hidden; }
-  thead { display: table-header-group; }
-  tr { break-inside: avoid; page-break-inside: avoid; }
-  th { background: #1c2735; color: #f8fafc; font-weight: 700; text-align: left; padding: 5.5px 7px; font-size: 7.6pt; text-transform: uppercase; letter-spacing: 0.03em; }
-  td { padding: 4.5px 7px; border-bottom: 1px solid #e2e8f0; font-size: 8pt; }
-  tbody tr:nth-child(even) td { background: #f8fafc; }
-  tbody tr.row-nok td { background: #fff1f2; }
-  .num-col { color: #64748b; width: 6%; }
-  .mono-col { font-family: Consolas, monospace; font-weight: 600; }
-  .result-col { text-align: center; width: 10%; }
-  .res-badge { display: inline-block; min-width: 38px; padding: 1.5px 7px; border-radius: 999px; font-size: 7.2pt; font-weight: 800; text-align: center; }
-  .res-badge.ok { background: #ecfdf3; color: #146534; border: 1px solid #86efac; }
-  .res-badge.nok { background: #be123c; color: #ffffff; }
-  .footer { margin-top: 10px; font-size: 7.4pt; color: #64748b; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 6px; }
-</style>
-</head>
-<body>
-  <div class="topbar">
+      const tableOrEmpty = points.length > 0
+        ? `<table>
+    <thead>
+      <tr>
+        <th style="width: 6%">#</th>
+        <th style="width: 24%">${escapeHtmlText(t("Datum a čas"))}</th>
+        <th style="width: 24%">${escapeHtmlText(t("Sériové číslo"))}</th>
+        <th style="width: 20%">${escapeHtmlText(t("Obsluha"))}</th>
+        <th style="width: 16%">${escapeHtmlText(t("Naměřeno"))}</th>
+        <th style="width: 10%; text-align: center">${escapeHtmlText(t("Výsledek"))}</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>`
+        : `<div class="summary-empty">${escapeHtmlText(t("Pro tuto charakteristiku nejsou zatím uložená žádná měření."))}</div>`;
+
+      return `<div class="topbar">
     <div class="topbar-left">
-      <svg class="topbar-logo" width="42" height="42" viewBox="0 0 256 256">
-        <rect x="34" y="28" width="174" height="206" rx="24" fill="#202e3e"/>
-        <rect x="34" y="20" width="174" height="204" rx="24" fill="#415a77"/>
-        <rect x="44" y="30" width="154" height="184" rx="16" fill="#354b65" stroke="#243447" stroke-width="2"/>
-        <path d="M62 82 L68 62 L76 62 L76 82 L82 82 L82 146 L70 146 L62 126 Z" fill="#dce4ee"/>
-        <rect x="62" y="88" width="136" height="22" rx="3" fill="#eef3f8"/>
-        <path d="M98 82 L104 64 L112 64 L112 82 L128 82 L128 114 L112 114 L106 146 L96 146 L96 114 L92 114 L92 82 Z" fill="#dce4ee"/>
-        <circle cx="184" cy="184" r="46" fill="#1b7a4e"/>
-        <circle cx="184" cy="179" r="46" fill="#26a269"/>
-        <path d="M162 180l15 15 30-32" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      ${SPC_PDF_LOGO_SVG}
       <div>
         <div class="topbar-brand">${escapeHtmlText(t("SPC protokol analýzy měření"))}</div>
         <div class="topbar-sub">${escapeHtmlText(partName || "—")} · ${escapeHtmlText(charTitle)}</div>
@@ -500,24 +512,133 @@
       </div>
     </div>
   </div>
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 6%">#</th>
-        <th style="width: 24%">${escapeHtmlText(t("Datum a čas"))}</th>
-        <th style="width: 24%">${escapeHtmlText(t("Sériové číslo"))}</th>
-        <th style="width: 20%">${escapeHtmlText(t("Obsluha"))}</th>
-        <th style="width: 16%">${escapeHtmlText(t("Naměřeno"))}</th>
-        <th style="width: 10%; text-align: center">${escapeHtmlText(t("Výsledek"))}</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
+  ${tableOrEmpty}
   <div class="footer">
     <span>PlanCheck · ${escapeHtmlText(t("SPC protokol analýzy měření"))}</span>
     <span>${escapeHtmlText(dateText)}</span>
+  </div>`;
+    }
+
+    function buildSpcReportPdfHtml({ partName, characteristic, limits, metrics, points, chartDataUrl, createdAt, cpkTarget }) {
+      const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
+        dateStyle: "long",
+        timeStyle: "medium"
+      }).format(createdAt);
+      const inner = renderSpcCharacteristicSectionInner({
+        partName, characteristic, limits, metrics, points, chartDataUrl, dateText, cpkTarget
+      });
+      return `<!doctype html>
+<html lang="${escapeHtmlText(PlanCheckI18n.language)}">
+<head>
+<meta charset="utf-8">
+<style>${SPC_PDF_STYLES}</style>
+</head>
+<body>${inner}</body>
+</html>`;
+    }
+
+    function buildFullPartSpcReportPdfHtml({ partName, sections, createdAt, sampleRangeLabel }) {
+      const dateText = new Intl.DateTimeFormat(PlanCheckI18n.locale, {
+        dateStyle: "long",
+        timeStyle: "medium"
+      }).format(createdAt);
+      const fmtNum = (val) => {
+        if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+        return typeof formatHistoryNumber === "function" ? formatHistoryNumber(val) : String(val);
+      };
+      const summaryRowsHtml = sections.map((sec) => {
+        const ch = sec.characteristic;
+        const binary = ch.characteristicType === BINARY_CHARACTERISTIC_TYPE;
+        const okCount = sec.points.filter((p) => p.ok).length;
+        const total = sec.points.length;
+        const pct = total > 0 ? Math.round((okCount / total) * 100) : 0;
+        const targetCpk = Number(sec.cpkTarget || (typeof normalizeCpkTarget === "function" ? normalizeCpkTarget(ch.cpkTarget) : ch.cpkTarget) || 1.33);
+        const capState = binary
+          ? { label: total ? `${pct} % OK` : "—", tone: total > 0 && okCount === total ? "ok" : (total > 0 ? "nok" : ""), cpDisplay: "—", cpkDisplay: "—" }
+          : resolveSpcCapabilityStatus(sec.metrics || { n: total, stdDev: null, cp: null, cpk: null }, targetCpk, okCount, total, sec.limits);
+        const charTitle = [ch.number, ch.name].filter(Boolean).join(" – ") || "—";
+        const tolText = binary ? "OK / NOK" : (typeof formatToleranceDisplay === "function" ? formatToleranceDisplay(ch, true) : "—");
+        const meanText = !binary && sec.metrics?.average !== null && sec.metrics?.average !== undefined
+          ? fmtNum(Number(sec.metrics.average.toFixed(4)))
+          : "—";
+        const stdText = !binary && sec.metrics?.stdDev !== null && sec.metrics?.stdDev !== undefined
+          ? fmtNum(Number(sec.metrics.stdDev.toFixed(4)))
+          : "—";
+        return `<tr class="${capState.tone === "nok" ? "row-nok" : ""}">
+          <td><strong>${escapeHtmlText(charTitle)}</strong></td>
+          <td class="mono-col">${escapeHtmlText(tolText)}</td>
+          <td class="mono-col">${total}</td>
+          <td class="mono-col">${total ? `${okCount}/${total} (${pct} %)` : "—"}</td>
+          <td class="mono-col">${escapeHtmlText(meanText)}</td>
+          <td class="mono-col">${escapeHtmlText(stdText)}</td>
+          <td class="mono-col">${escapeHtmlText(capState.cpDisplay)}</td>
+          <td class="mono-col">${escapeHtmlText(capState.cpkDisplay)}</td>
+          <td><span class="pill ${capState.tone ? `is-${capState.tone}` : ""}">${escapeHtmlText(capState.label)}</span></td>
+        </tr>`;
+      }).join("");
+
+      const maxRecords = sections.reduce((m, s) => Math.max(m, s.points.length), 0);
+      const summaryPageHtml = `<div class="topbar">
+    <div class="topbar-left">
+      ${SPC_PDF_LOGO_SVG}
+      <div>
+        <div class="topbar-brand">${escapeHtmlText(t("Kompletní SPC protokol dílu"))}</div>
+        <div class="topbar-sub">${escapeHtmlText(partName || "—")} · ${escapeHtmlText(t("Souhrn všech charakteristik"))}</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-app">PlanCheck</div>
+      <div class="topbar-date">${escapeHtmlText(dateText)}</div>
+    </div>
   </div>
-</body>
+  <div class="meta-bar">
+    <div class="meta-item"><span>${escapeHtmlText(t("Díl"))}</span><strong>${escapeHtmlText(partName || "—")}</strong></div>
+    <div class="meta-item"><span>${escapeHtmlText(t("Počet charakteristik"))}</span><strong>${sections.length}</strong></div>
+    <div class="meta-item"><span>${escapeHtmlText(t("Rozsah vzorků"))}</span><strong>${escapeHtmlText(sampleRangeLabel || String(maxRecords))}</strong></div>
+    <div class="meta-item"><span>${escapeHtmlText(t("Datum vytvoření"))}</span><strong>${escapeHtmlText(dateText)}</strong></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%">${escapeHtmlText(t("Charakteristika"))}</th>
+        <th style="width: 14%">${escapeHtmlText(t("Tolerance"))}</th>
+        <th style="width: 5%">n</th>
+        <th style="width: 13%">OK / n</th>
+        <th style="width: 9%">X̄</th>
+        <th style="width: 9%">s</th>
+        <th style="width: 7%">Cp</th>
+        <th style="width: 7%">Cpk</th>
+        <th style="width: 12%">${escapeHtmlText(t("Stav"))}</th>
+      </tr>
+    </thead>
+    <tbody>${summaryRowsHtml}</tbody>
+  </table>
+  <div class="footer">
+    <span>PlanCheck · ${escapeHtmlText(t("Kompletní SPC protokol dílu"))}</span>
+    <span>${escapeHtmlText(dateText)}</span>
+  </div>`;
+
+      const detailPagesHtml = sections.map((sec) => {
+        const inner = renderSpcCharacteristicSectionInner({
+          partName,
+          characteristic: sec.characteristic,
+          limits: sec.limits,
+          metrics: sec.metrics,
+          points: sec.points,
+          chartDataUrl: sec.chartDataUrl,
+          dateText,
+          cpkTarget: sec.cpkTarget
+        });
+        return `<section class="spc-page-break">${inner}</section>`;
+      }).join("\n");
+
+      return `<!doctype html>
+<html lang="${escapeHtmlText(PlanCheckI18n.language)}">
+<head>
+<meta charset="utf-8">
+<style>${SPC_PDF_STYLES}</style>
+</head>
+<body>${summaryPageHtml}${detailPagesHtml}</body>
 </html>`;
     }
 
